@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BT = ROOT / "src/bluetooth"
 GLINK_FILES = ["glink_gate", "glink_mailbox", "ble_screen", "glink_snapshot", "ble_vocab", "ble_frame", "ble_json",
                "ble_disconnect", "ble_lead_in", "ble_forced_mode", "ble_result"]
-HEADER_ONLY = {"ble_vocab", "ble_forced_mode"}  # no .cpp of their own
+HEADER_ONLY = {"ble_forced_mode"}  # no .cpp of their own
 FORBIDDEN = re.compile(
     r"lvgl|\blv_\w+|\.\./ui/|ui_manager|UIManager|ui_settings|UiSettings|Preferences|"
     r"ProfileController|profile_controller|GrindController|grind_controller|portal_ui_controller|glink_controller"

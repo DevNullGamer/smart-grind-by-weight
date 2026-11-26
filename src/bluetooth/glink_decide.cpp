@@ -68,10 +68,6 @@ bool glink_gate(bool handshaken, bool request_pending, const GlinkRequest& reque
     return true;
 }
 
-bool glink_write_interval_ok(bool have_last, uint32_t last_store_ms, uint32_t now_ms) {
-    return !have_last || static_cast<uint32_t>(now_ms - last_store_ms) >= GLINK_WRITE_MIN_INTERVAL_MS;
-}
-
 bool glink_decide_update(GlinkScreen screen, const GlinkProfileState& current, const GlinkRequest& request,
                          bool write_interval_ok, GlinkUpdatePlan& plan, GlinkFailure& failure) {
     const int object = static_cast<int>(GlinkObject::GRIND_PROFILE);
@@ -179,37 +175,4 @@ bool glink_decide_start(GlinkScreen screen, const GlinkStartInputs& in, GlinkFai
     const GlinkError code = glink_start_block_error(in.block, &message);
     if (code != GlinkError::NONE) return glink_set_failure(failure, code, message, "", object);
     return true;
-}
-
-GlinkDevState glink_dev_state(GlinkScreen screen, GlinkStartBlock block) {
-    switch (screen) {
-        case GlinkScreen::LEAD_IN: return GlinkDevState::STARTING;
-        case GlinkScreen::UPDATING: return GlinkDevState::UPDATING;
-        case GlinkScreen::READY: return block == GlinkStartBlock::NONE ? GlinkDevState::IDLE : GlinkDevState::WARNING;
-        case GlinkScreen::MENU:
-        case GlinkScreen::EDIT:
-        case GlinkScreen::OTHER: return GlinkDevState::SETTING;
-        case GlinkScreen::GRINDING: return GlinkDevState::GRINDING;
-        case GlinkScreen::DONE: return GlinkDevState::DONE;
-        case GlinkScreen::COUNT: break;
-    }
-    return GlinkDevState::UNKNOWN;
-}
-
-GlinkError glink_blocked(GlinkDevState state, GlinkStartBlock block) {
-    switch (state) {
-        case GlinkDevState::IDLE: return GlinkError::NONE;
-        case GlinkDevState::STARTING: return GlinkError::COMMAND_IN_FLIGHT;
-        case GlinkDevState::UPDATING: return GlinkError::UPDATING;
-        case GlinkDevState::WARNING: {
-            const char* message = "";
-            return glink_start_block_error(block, &message);
-        }
-        case GlinkDevState::GRINDING:
-        case GlinkDevState::DONE:
-        case GlinkDevState::SETTING:
-        case GlinkDevState::UNKNOWN:
-        case GlinkDevState::COUNT: break;
-    }
-    return GlinkError::NOT_READY;
 }

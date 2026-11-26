@@ -62,11 +62,3 @@ bool glink_decide_start(GlinkScreen screen, const GlinkStartInputs& inputs, Glin
 
 // The error (and message) a start block stands for. NONE gives GlinkError::NONE.
 GlinkError glink_start_block_error(GlinkStartBlock block, const char** message);
-
-//------------------------------------------------------------------------------
-// devState and blocked (6.1, 6.5)
-//------------------------------------------------------------------------------
-GlinkDevState glink_dev_state(GlinkScreen screen, GlinkStartBlock block);
-
-// The `blocked` value of periodInfo: GlinkError::NONE = null.
-GlinkError glink_blocked(GlinkDevState state, GlinkStartBlock block);

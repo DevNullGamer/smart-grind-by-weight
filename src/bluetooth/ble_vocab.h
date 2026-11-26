@@ -7,8 +7,7 @@
 // the device-state / phase / result / origin / mode vocabularies, the profile / period / result records and the
 // screen classes of the write rules. Declarations only (names, enums, plain structs, one inline class), shared by the
 // GLink and the jaapp-gbw layers. Pure: no Arduino/ESP dependencies, no heap. The identifiers keep their historic
-// glink_ names until the GLink layer is removed; the functions declared here are still defined in glink_messages.cpp
-// and glink_decide.cpp.
+// glink_ names until the GLink layer is removed; the functions declared here are defined in ble_vocab.cpp.
 
 constexpr size_t GLINK_UNIT_BUF = GLINK_GRIND_UNIT_MAX_LEN + 1;
 constexpr size_t GLINK_FIELD_BUF = 48;              // "selector." plus a 32 character key, with room
@@ -195,6 +194,17 @@ private:
     bool have_last_ = false;
     uint32_t last_ms_ = 0;
 };
+
+//------------------------------------------------------------------------------
+// devState and blocked (6.1, 6.5)
+//------------------------------------------------------------------------------
+GlinkDevState glink_dev_state(GlinkScreen screen, GlinkStartBlock block);
+
+// The `blocked` value of periodInfo: GlinkError::NONE = null.
+GlinkError glink_blocked(GlinkDevState state, GlinkStartBlock block);
+
+// The error code a start block stands for (NONE gives GlinkError::NONE); the texts belong to each protocol.
+GlinkError ble_start_block_code(GlinkStartBlock block);
 
 //------------------------------------------------------------------------------
 // Neutral spellings (chg006 step 5)
