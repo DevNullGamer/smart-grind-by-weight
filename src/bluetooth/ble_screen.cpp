@@ -1,4 +1,4 @@
-#include "glink_screen.h"
+#include "ble_screen.h"
 #include <math.h>
 
 GlinkScreen glink_classify_screen(const GlinkStateInputs& in) {

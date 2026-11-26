@@ -1,4 +1,4 @@
-#include "glink_results.h"
+#include "ble_result.h"
 
 GlinkResultCode glink_result_code(GlinkOutcome outcome, GlinkAbortReason reason, bool stopped) {
     if (stopped && (outcome == GlinkOutcome::UNKNOWN || outcome == GlinkOutcome::TIMEOUT)) {
@@ -28,4 +28,10 @@ GlinkResultCode glink_result_code(GlinkOutcome outcome, GlinkAbortReason reason,
 
 bool glink_result_weight_settled(GlinkResultCode code) {
     return code == GlinkResultCode::OK || code == GlinkResultCode::OVERSHOOT || code == GlinkResultCode::MAX_PULSES;
+}
+
+GlinkOrigin glink_origin_of_session(uint32_t session_id, uint32_t ble_session_id, uint32_t web_session_id) {
+    if (session_id != 0 && session_id == ble_session_id) return GlinkOrigin::BLE;
+    if (session_id != 0 && session_id == web_session_id) return GlinkOrigin::WEB;
+    return GlinkOrigin::TOUCH;
 }

@@ -1,8 +1,8 @@
 #pragma once
 #include <stdint.h>
-#include "glink_messages.h"
+#include "ble_vocab.h"
 
-// Mapping of a finished grind session onto the GLink result code (docs/GLINK-PROTOCOL.md 6.3). Pure. The enums
+// Mapping of a finished grind session onto the link's result code (docs/GLINK-PROTOCOL.md 6.3). Pure. The enums
 // below mirror GrindController::GrindSessionResult and the abort reasons of the grind controller, kept here so this
 // module has no controller dependency; the glue code that publishes results maps the controller's values onto them
 // (bluetooth/glink_session_map.*).
@@ -56,3 +56,7 @@ private:
     bool have_sent_ = false;
     uint32_t sent_seq_ = 0;
 };
+
+// Who started the grind: a result carries BLE or WEB when its session id is the one a GLink / web start recorded, else TOUCH (button, auto
+// start). 0 = no such start (session ids are 1-based).
+GlinkOrigin glink_origin_of_session(uint32_t session_id, uint32_t ble_session_id, uint32_t web_session_id);

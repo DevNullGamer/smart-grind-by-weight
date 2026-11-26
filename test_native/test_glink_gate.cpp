@@ -4,7 +4,7 @@
 #include <string>
 #include "bluetooth/glink_decide.h"
 #include "bluetooth/glink_mailbox.h"
-#include "bluetooth/glink_screen.h"
+#include "bluetooth/ble_screen.h"
 #include "bluetooth/glink_snapshot.h"
 
 // Host tests of the GLink hand-over to the UI task (chg020 step 6a): the one-request mailbox, the snapshot freshness and

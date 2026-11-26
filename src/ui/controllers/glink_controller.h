@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "../../bluetooth/glink_decide.h"
 #include "../../bluetooth/glink_mailbox.h"
-#include "../../bluetooth/glink_screen.h"
+#include "../../bluetooth/ble_screen.h"
 #include "../../bluetooth/glink_snapshot.h"
 #include "../../network/portal_guard.h"
 #include "../../system/state_machine.h"

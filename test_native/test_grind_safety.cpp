@@ -2,7 +2,7 @@
 #include <limits>
 #include "controllers/grind_safety.h"
 #include "config/grind_control.h"
-#include "bluetooth/glink_results.h"
+#include "bluetooth/ble_result.h"
 #include "bluetooth/glink_session_map.h"
 #include <fstream>
 #include <string>

@@ -1,5 +1,5 @@
 #include "glink_session_map.h"
-#include "glink_screen.h"
+#include "ble_screen.h"
 
 GlinkOutcome glink_outcome_from_grind(uint8_t session_result) {
     if (session_result > static_cast<uint8_t>(GlinkOutcome::ERROR)) return GlinkOutcome::UNKNOWN;

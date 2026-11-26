@@ -13,7 +13,9 @@ SRC = ROOT / "src"
 
 
 def _read(rel):
-    return (SRC / rel).read_text(encoding="utf-8")
+    text = (SRC / rel).read_text(encoding="utf-8")
+    assert text.strip(), f"{rel} is empty"  # a guard that reads nothing must fail, not pass
+    return text
 
 
 def _body(text, signature):
@@ -25,6 +27,28 @@ def _body(text, signature):
 def _code(text):
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     return re.sub(r"//[^\n]*", "", text)
+
+
+# The pure start-path rules live in neutral modules since chg006 step 4; the guards below read them through these paths.
+START_PATH_FILES = [
+    "bluetooth/ble_lead_in.h", "bluetooth/ble_lead_in.cpp", "bluetooth/ble_forced_mode.h", "bluetooth/ble_result.h",
+    "bluetooth/ble_result.cpp", "bluetooth/ble_screen.h", "bluetooth/ble_screen.cpp", "bluetooth/glink_start.h",
+    "bluetooth/glink_start.cpp", "bluetooth/glink_decide.cpp",
+]
+
+
+def test_start_path_modules_exist_and_hold_their_rules():
+    for rel in START_PATH_FILES:
+        assert _code(_read(rel)).strip(), rel
+    assert "GlinkLeadInEvent glink_lead_in_step(" in _code(_read("bluetooth/ble_lead_in.h"))
+    assert "void arm()" in _code(_read("bluetooth/ble_forced_mode.h"))
+    assert "GlinkResultCode glink_result_code(" in _code(_read("bluetooth/ble_result.cpp"))
+    assert "glink_classify_screen(" in _code(_read("bluetooth/ble_screen.cpp"))
+    # the controller reaches them through the neutral headers
+    ctrl = _code(_read("ui/controllers/glink_controller.cpp"))
+    for header in ("ble_lead_in.h", "ble_result.h", "ble_screen.h", "ble_forced_mode.h"):
+        assert header in _read("ui/controllers/glink_controller.cpp"), header
+    assert "glink_lead_in_step(" in ctrl
 
 
 # ---- result seam (known gap closed: the TIMEOUT branch) ----

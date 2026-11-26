@@ -6,7 +6,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BT = ROOT / "src/bluetooth"
-GLINK_FILES = ["glink_gate", "glink_mailbox", "glink_screen", "glink_snapshot"]
+GLINK_FILES = ["glink_gate", "glink_mailbox", "ble_screen", "glink_snapshot", "ble_vocab", "ble_frame", "ble_json",
+               "ble_disconnect", "ble_lead_in", "ble_forced_mode", "ble_result"]
+HEADER_ONLY = {"ble_vocab", "ble_forced_mode"}  # no .cpp of their own
 FORBIDDEN = re.compile(
     r"lvgl|\blv_\w+|\.\./ui/|ui_manager|UIManager|ui_settings|UiSettings|Preferences|"
     r"ProfileController|profile_controller|GrindController|grind_controller|portal_ui_controller|glink_controller"
@@ -19,11 +21,22 @@ def _code(text):
 
 
 def test_new_glink_files_have_no_ui_or_storage_access():
+    scanned = 0
+    code_lines = 0
     for name in GLINK_FILES:
         for ext in ("h", "cpp"):
-            code = _code((BT / f"{name}.{ext}").read_text(encoding="utf-8"))
+            path = BT / f"{name}.{ext}"
+            if not path.exists():
+                assert name in HEADER_ONLY and ext == "cpp", f"{path.name} is missing"  # a rename must update this list
+                continue
+            code = _code(path.read_text(encoding="utf-8"))
             hits = FORBIDDEN.findall(code)
             assert not hits, f"{name}.{ext}: {hits}"
+            scanned += 1
+            code_lines += sum(1 for line in code.splitlines() if line.strip())
+    # a guard that scans nothing must fail, not pass
+    assert scanned >= 18, scanned
+    assert code_lines > 500, code_lines
 
 
 def test_manager_glink_code_has_no_ui_or_storage_access():

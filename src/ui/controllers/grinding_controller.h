@@ -1,6 +1,6 @@
 #pragma once
 #include <lvgl.h>
-#include "../../bluetooth/glink_start.h"
+#include "../../bluetooth/ble_forced_mode.h"
 #include "../../controllers/grind_mode.h"
 #include "../../controllers/grind_start_check.h"
 

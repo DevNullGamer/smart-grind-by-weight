@@ -16,7 +16,7 @@
 #include "glink_session.h"
 #include "glink_mailbox.h"
 #include "glink_snapshot.h"
-#include "glink_results.h"
+#include "ble_result.h"
 
 // Forward declaration to avoid circular dependency
 class UIManager;

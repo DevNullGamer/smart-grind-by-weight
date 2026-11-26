@@ -4,10 +4,12 @@
 #include <string>
 #include "bluetooth/glink_decide.h"
 #include "bluetooth/glink_mailbox.h"
-#include "bluetooth/glink_results.h"
-#include "bluetooth/glink_screen.h"
+#include "bluetooth/ble_result.h"
+#include "bluetooth/ble_screen.h"
 #include "bluetooth/glink_session_map.h"
 #include "bluetooth/glink_snapshot.h"
+#include "bluetooth/ble_forced_mode.h"
+#include "bluetooth/ble_lead_in.h"
 #include "bluetooth/glink_start.h"
 #include "network/portal_guard.h"
 

@@ -3,11 +3,11 @@
 #include <string.h>
 #include <string>
 #include "bluetooth/glink_decide.h"
-#include "bluetooth/glink_results.h"
+#include "bluetooth/ble_result.h"
 #include "glink_vectors.h"
 
 // Host tests of the GLink decisions (src/bluetooth/glink_decide.*) and the result code mapping
-// (src/bluetooth/glink_results.*): the state table of 7.1, the start order of 7.2, the write rules of 5.4 and 7.3,
+// (src/bluetooth/ble_result.*): the state table of 7.1, the start order of 7.2, the write rules of 5.4 and 7.3,
 // devState / blocked (6.1, 6.5).
 
 static GlinkScreen screen_from_name(const std::string& n) {

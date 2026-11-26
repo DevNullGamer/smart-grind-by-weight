@@ -5,8 +5,11 @@
 
 #include "../../bluetooth/glink_gate.h"
 #include "../../bluetooth/manager.h"
-#include "../../bluetooth/glink_screen.h"
+#include "../../bluetooth/ble_screen.h"
 #include "../../bluetooth/glink_session_map.h"
+#include "../../bluetooth/ble_forced_mode.h"
+#include "../../bluetooth/ble_lead_in.h"
+#include "../../bluetooth/ble_result.h"
 #include "../../bluetooth/glink_start.h"
 #include "../../config/constants.h"
 #include "../../controllers/grind_mode_traits.h"
@@ -18,12 +21,12 @@
 #include "../ui_manager.h"
 #include "autotune_controller.h"
 
-// The wire phase mapping relies on these GrindPhase numbers (bluetooth/glink_screen.cpp)
+// The wire phase mapping relies on these GrindPhase numbers (bluetooth/ble_screen.cpp)
 static_assert(static_cast<int>(GrindPhase::IDLE) == 0 && static_cast<int>(GrindPhase::INITIALIZING) == 1 &&
                   static_cast<int>(GrindPhase::TIME_ADDITIONAL_PULSE) == 11 &&
                   static_cast<int>(GrindPhase::COMPLETED) == 12 && static_cast<int>(GrindPhase::TIMEOUT) == 13 &&
                   static_cast<int>(GrindPhase::PRIME) == 14 && static_cast<int>(GrindPhase::PURGE_CONFIRM) == 16,
-              "GrindPhase order changed: update glink_phase_from_grind in bluetooth/glink_screen.cpp");
+              "GrindPhase order changed: update glink_phase_from_grind in bluetooth/ble_screen.cpp");
 static_assert(USER_DOSE_PROFILE_INDEX == GLINK_PROFILE_WRITABLE_INDEX && USER_PROFILE_COUNT == GLINK_PROFILE_COUNT_MAX,
               "GLink profile indices differ from the profile controller");
 

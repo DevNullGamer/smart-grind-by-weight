@@ -4,7 +4,7 @@
 #include <cstdint>
 
 // Why a grind ended in ERROR (GrindSessionResult::ERROR always carries one besides NONE). Same order as the mirror
-// enum GlinkAbortReason (bluetooth/glink_results.h); bluetooth/glink_session_map.* maps one onto the other.
+// enum GlinkAbortReason (bluetooth/ble_result.h); bluetooth/glink_session_map.* maps one onto the other.
 enum class GrindAbortReason : uint8_t {
     NONE = 0,
     SENSOR,           // load cell stale / no sample

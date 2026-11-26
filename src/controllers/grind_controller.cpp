@@ -4,7 +4,7 @@
 #include "../config/constants.h"
 #include "../hardware/sensor_health.h"
 #include "grind_safety.h"
-#include "../bluetooth/glink_results.h"
+#include "../bluetooth/ble_result.h"
 #include "../system/diagnostics_controller.h"
 #include "../system/statistics_manager.h"
 #include <Arduino.h>
