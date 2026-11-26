@@ -1,37 +1,12 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "ble_vocab.h"
 #include "glink_messages.h"
 
 // GLink write / start decisions (docs/GLINK-PROTOCOL.md sections 4.1 steps 6 and 7, 6.5, 7). Pure state tables and
 // rules: the UI task gathers the real state (screen, profile 3, start block, clock) and calls these; they decide
 // and produce the exact error (code, message, field). No Arduino/ESP dependencies, unit tested on the host.
-
-// The state classes of the table in 7.1.
-enum class GlinkScreen : uint8_t {
-    LEAD_IN,   // a remote start lead-in is running
-    UPDATING,  // any firmware update or its prompt
-    READY,     // READY screen without a dialog
-    MENU,
-    EDIT,
-    GRINDING,  // a grind, autotune or motor run in progress
-    DONE,      // grind-complete and timeout screens
-    OTHER,     // calibration, dialogs and every other screen
-    COUNT
-};
-
-enum class GlinkOpClass : uint8_t { GET, UPDATE, SELECT, START };
-
-// The grinder's own start block (7.2 items 7 to 11), in the order they are checked.
-enum class GlinkStartBlock : uint8_t {
-    NONE,
-    MOTOR_DISABLED,
-    UPDATE_LOCK,
-    LOAD_CELL_NOT_CONNECTED,
-    LOAD_CELL_NO_DATA,
-    LOAD_CELL_RATE_INVALID,
-    MOTOR_FAULT  // latched deadman fault; answered as NOT_READY (the protocol has no motor fault code)
-};
 
 // 7.1: refusal of an operation class in a screen state (message included). true = accept (for START this means
 // "continue with the decide chain"). `object` is the GlinkObject the failure is answered under.
@@ -40,24 +15,6 @@ bool glink_state_check(GlinkScreen screen, GlinkOpClass op, int object, GlinkFai
 // 4.1 steps 6 and 7: INVALID_STATE before the handshake (appHello and a stop pass), BUSY while a request is pending.
 // true = pass on. Call after glink_parse_request succeeded.
 bool glink_gate(bool handshaken, bool request_pending, const GlinkRequest& request, GlinkFailure& failure);
-
-// 7.3: may a stored change be made now? have_last false = none since boot. Wrap-safe millisecond clock.
-bool glink_write_interval_ok(bool have_last, uint32_t last_store_ms, uint32_t now_ms);
-
-// The UI task's memory of the last stored change: wraps glink_write_interval_ok with the clock value, so the rule is one
-// object a host test can drive with a fake clock. note_store() on every flash write attempt (a failed one counts too).
-class GlinkWriteLimiter {
-public:
-    bool ok(uint32_t now_ms) const { return glink_write_interval_ok(have_last_, last_ms_, now_ms); }
-    void note_store(uint32_t now_ms) {
-        have_last_ = true;
-        last_ms_ = now_ms;
-    }
-
-private:
-    bool have_last_ = false;
-    uint32_t last_ms_ = 0;
-};
 
 //------------------------------------------------------------------------------
 // grindProfile update (5.4) and select
