@@ -54,7 +54,7 @@ def test_grind_control_and_result_are_dispatched_since_6b():
     code = _code((BT / "manager.cpp").read_text(encoding="utf-8"))
     # stop runs on this task (portal_stop_now only, nothing else of the grind side) ...
     assert "GlinkObject::GRIND_CONTROL && request.op == GlinkOp::STOP" in code
-    assert code.count("portal_stop_now()") == 1
+    assert code.count("portal_stop_now()") == 2  # the GLink stop and the jaapp-gbw stop (test_jgbw_ble_guard.py)
     # ... grindResult get is served from the snapshot, start goes through the mailbox like select and update
     assert "GlinkObject::GRIND_RESULT" in code and "glink_serve_result_get(" in code
     assert code.count("glink_command_gate.submit(request)") == 1  # the final branch: profile select/update and start

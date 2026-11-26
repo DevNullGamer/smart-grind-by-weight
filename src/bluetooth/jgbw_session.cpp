@@ -2,6 +2,18 @@
 #include <string.h>
 
 //------------------------------------------------------------------------------
+// Modes and filter
+//------------------------------------------------------------------------------
+bool jgbw_char_access_allowed(BleLinkMode mode, BleChar ch, BleAccess access) {
+    if (static_cast<uint8_t>(ch) >= static_cast<uint8_t>(BleChar::COUNT)) return false;
+    if (mode == BleLinkMode::LINK_ONLY) {
+        if (ch == BleChar::JGBW_RX) return access == BleAccess::WRITE;
+        if (ch == BleChar::JGBW_TX) return access == BleAccess::READ || access == BleAccess::NOTIFY;
+    }
+    return ble_char_access_allowed(mode, ch, access);  // OFF, FULL and the GLink rows
+}
+
+//------------------------------------------------------------------------------
 // RX
 //------------------------------------------------------------------------------
 JgbwRx::JgbwRx() : reasm_(reasm_buf_, sizeof(reasm_buf_)) {}

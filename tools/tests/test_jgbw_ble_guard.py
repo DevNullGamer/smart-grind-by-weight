@@ -1,0 +1,106 @@
+"""Text guards (chg006 step 5): the jaapp-gbw service on the Bluetooth task.
+
+The firmware cannot be built on the host, so the rules that keep a partial build safe are pinned as text: the feature gate
+BLE_JGBW_UI_WIRED stays 0 until a UI controller answers the jaapp-gbw mailbox, baseInfo takes its capabilities only from the gate,
+a stop is never queued and never stops on a link drop, and the jaapp-gbw code never reaches the UI, the controllers or storage.
+"""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"
+BT = SRC / "bluetooth"
+
+
+def _read(path):
+    text = path.read_text(encoding="utf-8")
+    assert text.strip(), f"{path} is empty"  # a guard that reads nothing must fail, not pass
+    return text
+
+
+def _code(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def _body(text, signature):
+    start = text.index(signature)
+    end = text.index("\n}", start)
+    return text[start:end]
+
+
+def _gate_value():
+    match = re.search(r"^#define BLE_JGBW_UI_WIRED (\d+)", _read(SRC / "config/bluetooth.h"), flags=re.M)
+    assert match, "BLE_JGBW_UI_WIRED is not defined"
+    return int(match.group(1))
+
+
+def test_the_ui_gate_is_open_only_when_a_jgbw_controller_exists():
+    # Step 7 adds src/ui/controllers/jgbw_controller.* and flips the flag in the same change; until then the flag must be 0 so that
+    # no build advertises grind-by-weight or a profile transfer that nothing carries out.
+    controller = list((SRC / "ui/controllers").glob("jgbw_controller.*"))
+    if not controller:
+        assert _gate_value() == 0
+    else:
+        names = {p.name for p in controller}
+        assert {"jgbw_controller.h", "jgbw_controller.cpp"} <= names
+
+
+def test_nothing_attaches_the_jgbw_gate_while_the_flag_is_off():
+    attach = re.compile(r"jgbw_command_gate\s*\.\s*attach_ui\s*\(\s*true")
+    hits = [p for p in SRC.rglob("*.cpp") if attach.search(_code(_read(p)))]
+    if _gate_value() == 0:
+        assert not hits, [p.name for p in hits]
+
+
+def test_base_info_capabilities_come_only_from_the_gate():
+    code = _code(_read(BT / "manager.cpp"))
+    assert code.count("jgbw_encode_base_info(") == 1
+    # both the parser and baseInfo take the device capabilities from jgbw_device_caps(BLE_JGBW_UI_WIRED != 0), nothing else
+    assert code.count("jgbw_device_caps(BLE_JGBW_UI_WIRED != 0)") == 2
+    assert "caps.grind_by_weight = true" not in code and "caps.profile = true" not in code
+    assert not re.search(r"JgbwCaps\s+\w+\s*=\s*\{?\s*true", code)
+    decide = _code(_read(BT / "jgbw_decide.cpp"))
+    body = _body(decide, "JgbwCaps jgbw_device_caps(bool ui_wired)")
+    assert len(re.findall(r"caps\.\w+ = ui_wired;", body)) == 4  # each of the four flags follows the gate and nothing else
+    assert not re.search(r"caps\.\w+ = (true|false)", body)
+
+
+def test_jgbw_stop_is_never_queued_and_comes_before_the_update_refusal():
+    code = _code(_read(BT / "manager.cpp"))
+    m = re.search(r"case JgbwRoute::STOP:(.*?)break;", code, flags=re.S)
+    assert m, "stop branch not found"
+    assert "portal_stop_now();" in m.group(1) and "jgbw_encode_stop(" in m.group(1)
+    assert "submit(" not in m.group(1)
+    # the update refusal is part of the router (stop is routed before it), not of the manager
+    route = _code(_read(BT / "jgbw_decide.cpp"))
+    body = _body(route, "JgbwRoute jgbw_route(")
+    assert body.index("JgbwRoute::STOP") < body.index("if (update_active)")
+    assert body.index("jgbw_gate(") < body.index("JgbwRoute::STOP")
+
+
+def test_jgbw_requests_are_dispatched_through_the_router_and_one_submit():
+    code = _code(_read(BT / "manager.cpp"))
+    assert "jgbw_route(jgbw_session.handshaken()" in code
+    assert code.count("jgbw_command_gate.submit(request)") == 1
+    assert "jgbw_serve_result_get(" in code and "jgbw_serve_profile_get(" in code
+    assert code.count("jgbw_result_feed.on_handshake();") == 1
+    assert code.count("jgbw_result_feed.reset();") == 1
+
+
+def test_a_link_drop_does_not_stop_a_grind_through_jaapp_gbw():
+    code = _code(_read(BT / "manager.cpp"))
+    for name in ("jgbw_service_tick", "jgbw_poll_pending", "jgbw_disconnect_client"):
+        body = _body(code, "void BluetoothManager::" + name)
+        assert "portal_stop_now" not in body, name
+        assert "request_stop" not in body, name
+        assert "stop_grind" not in body, name
+
+
+def test_manager_jgbw_code_has_no_ui_or_storage_access():
+    code = _code(_read(BT / "manager.cpp"))
+    lines = [line for line in code.splitlines() if re.search(r"jgbw|Jgbw|JGBW", line)]
+    assert len(lines) > 60, len(lines)  # the guard must see the jaapp-gbw code
+    for line in lines:
+        assert not re.search(r"Preferences|grind_controller|GrindController|ProfileController|UiSettings|ui_settings|lv_", line), line
+    assert "jgbw_controller" not in code

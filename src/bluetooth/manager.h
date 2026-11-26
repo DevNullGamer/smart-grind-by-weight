@@ -17,6 +17,8 @@
 #include "glink_mailbox.h"
 #include "glink_snapshot.h"
 #include "ble_result.h"
+#include "jgbw_session.h"
+#include "jgbw_gate.h"
 
 // Forward declaration to avoid circular dependency
 class UIManager;
@@ -63,7 +65,7 @@ enum BLEDataStatus {
  * between OTA updates and data export operations.
  *
  * Modes (glink_session.h): OFF, FULL (the "Enabled" toggle: all services, auto-disable timers) and LINK_ONLY (the
- * touch-only GaggiMate link: only the GLink service works, no timer). `ble_enabled` means "the stack is serving"
+ * touch-only GaggiMate link: only the GLink and jaapp-gbw services work, no timer). `ble_enabled` means "the stack is serving"
  * (FULL or LINK_ONLY); `full_enabled` is the Enabled toggle and what is_enabled() reports.
  */
 class BluetoothManager : public BLEServerCallbacks, public BLECharacteristicCallbacks {
@@ -75,6 +77,7 @@ private:
     BLEService* debug_service;
     BLEService* sysinfo_service;
     BLEService* glink_service_;
+    BLEService* jgbw_service_;
     
     // OTA characteristics
     BLECharacteristic* ota_data_characteristic;
@@ -101,6 +104,10 @@ private:
     // GLink characteristics (service 53474257-0001-...): RX client -> device, TX device -> client
     BLECharacteristic* glink_rx_characteristic;
     BLECharacteristic* glink_tx_characteristic;
+
+    // jaapp-gbw characteristics (service 6a676277-0001-..., chg006 step 5): RX client -> device, TX device -> client
+    BLECharacteristic* jgbw_rx_characteristic;
+    BLECharacteristic* jgbw_tx_characteristic;
     
     // Connection state
     bool device_connected;
@@ -168,6 +175,30 @@ private:
     GlinkSnapshot glink_snapshot_;  // scratch copy of the UI task's snapshot (about 250 bytes)
     bool glink_sent_weight_valid_ = false;
     int32_t glink_sent_weight_tenths_ = 0;
+    // jaapp-gbw link state (chg006 step 5): the same shape as the GLink state above, one client for either service
+    std::atomic<bool> jgbw_tx_subscribed;   // CCCD of jaapp-gbw TX
+    std::atomic<bool> jgbw_rx_activity;     // a jaapp-gbw RX write arrived (starts the FULL handshake clock)
+    std::atomic<bool> jgbw_tx_failed;       // a jaapp-gbw notification failed: drop the rest of the message
+    portMUX_TYPE jgbw_rx_mux;
+    JgbwRx jgbw_rx;                         // guarded by jgbw_rx_mux
+    // Bluetooth task only
+    JgbwSession jgbw_session;
+    uint8_t jgbw_tx_buffer[JGBW_MAX_REPLY_BYTES];
+    JgbwTx jgbw_tx;
+    JgbwTxPacer jgbw_pacer;
+    BleResultFeed jgbw_result_feed;         // when a grindResult is broadcast
+    uint16_t jgbw_tx_sequence;
+    uint32_t jgbw_epoch_seen;
+    bool jgbw_disconnect_sent;
+    // A grindProfile set / grindRun start is with the UI task (the answer is polled from the gate)
+    bool jgbw_pending_ = false;
+    int jgbw_pending_object_ = -1;
+    uint32_t jgbw_pending_epoch_ = 0;
+    BlePeriodInfo jgbw_last_period_;        // the last snapshot value seen (sent as UNKNOWN when the UI task stopped publishing)
+    bool jgbw_have_period_ = false;
+    JgbwSnapshot jgbw_snapshot_;            // scratch copy of the UI task's snapshot
+    bool jgbw_sent_weight_valid_ = false;
+    int32_t jgbw_sent_weight_tenths_ = 0;
     // Radio diagnostics (chg023 1b): the RSSI timer and the connection (link_epoch) it was started for
     uint32_t rssi_due_ms_ = 0;
     uint32_t rssi_epoch_seen_ = 0;
@@ -187,6 +218,15 @@ private:
     void glink_fill_period(GlinkPeriodInfo& info);
     void glink_send_error(int object, GlinkError code, const char* message);
     void glink_disconnect_client(const char* reason);
+    void jgbw_on_rx_write(BLECharacteristic* characteristic, uint16_t conn_handle);
+    void jgbw_service_tick(uint32_t now_ms);
+    void jgbw_pump_tx(uint32_t now_ms);
+    void jgbw_process_request(uint32_t now_ms);
+    void jgbw_poll_pending();
+    bool jgbw_send_result_if_due();
+    void jgbw_fill_period(BlePeriodInfo& info);
+    void jgbw_send_error(int object, BleError code, const char* message);
+    void jgbw_disconnect_client(const char* reason);
     void update_ui_status(const char* status);
     void enqueue_ui_status(const char* status);
     void set_ota_status(BLEOTAStatus status);
@@ -262,7 +302,7 @@ public:
     bool is_active() const { return ble_enabled; }    // FULL or LINK_ONLY
     GlinkLinkMode link_mode() const { return glink_link_mode_resolve(ble_enabled, full_enabled); }
     bool is_connected() const { return device_connected; }
-    bool is_link_handshaken() const { return device_connected && glink_session.handshaken(); }
+    bool is_link_handshaken() const { return device_connected && (glink_session.handshaken() || jgbw_session.handshaken()); }
     bool is_updating() const { return ota_handler.is_ota_active(); }
     // Waits for a BLE OTA start in progress; used by the WiFi update guard to close the start race
     bool is_updating_synchronized() { return ota_handler.is_ota_active_synchronized(); }
@@ -315,7 +355,7 @@ public:
     void onDisconnect(BLEServer* server, ble_gap_conn_desc* desc) override;  // names the client that went away
     void onMtuChanged(BLEServer* server, ble_gap_conn_desc* desc, uint16_t mtu) override;
     void onWrite(BLECharacteristic* characteristic) override;
-    void onWrite(BLECharacteristic* characteristic, ble_gap_conn_desc* desc) override;  // GLink RX needs the connection
+    void onWrite(BLECharacteristic* characteristic, ble_gap_conn_desc* desc) override;  // GLink / jaapp-gbw RX need the connection
     void onRead(BLECharacteristic* characteristic) override;
     void onSubscribe(BLECharacteristic* characteristic, ble_gap_conn_desc* desc, uint16_t sub_value) override;
     void onStatus(BLECharacteristic* characteristic, Status status, uint32_t code) override;

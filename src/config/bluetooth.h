@@ -158,7 +158,7 @@
 // Feature gate (chg006 step 5): 1 only when a UI controller (step 7, JgbwUIController) answers the jaapp-gbw mailbox and publishes its
 // snapshot. While 0, baseInfo advertises every capability as false (jgbw_device_caps(), grind-by-weight, profile, grind size and rpm), the
 // parser answers UNKNOWN_OP to get / set / start, and nothing is ever taken from the mailbox: a client cannot enable weight grinding or a
-// profile transfer on a build where nothing carries them out. stop and grindResult get work either way. tools/tests/test_jgbw_feature_gate.py
+// profile transfer on a build where nothing carries them out. stop and grindResult get work either way. tools/tests/test_jgbw_ble_guard.py
 // keeps this at 0 until the UI controller exists.
 #define BLE_JGBW_UI_WIRED 0
 

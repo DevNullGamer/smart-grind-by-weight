@@ -18,6 +18,7 @@
 enum class GlinkLinkMode : uint8_t { OFF, FULL, LINK_ONLY };
 
 const char* glink_link_mode_name(GlinkLinkMode mode);  // "OFF", "FULL", "LINK_ONLY"
+using BleLinkMode = GlinkLinkMode;                     // neutral spelling for the jaapp-gbw layer (chg006 step 5)
 
 // FULL wins; LINK_ONLY only when the stack is serving (`active`) without FULL.
 GlinkLinkMode glink_link_mode_resolve(bool active, bool full_enabled);
@@ -40,6 +41,8 @@ enum class BleChar : uint8_t {
     SYSINFO_DIAGNOSTICS,
     GLINK_RX,
     GLINK_TX,
+    JGBW_RX,  // chg006 step 5: the jaapp-gbw service; its access matrix is jgbw_char_access_allowed() (jgbw_session.h)
+    JGBW_TX,
     COUNT
 };
 

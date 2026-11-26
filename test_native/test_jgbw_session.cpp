@@ -29,6 +29,66 @@ static std::string to_hex(const uint8_t* p, size_t n) {
     return s;
 }
 
+// ---- mode and filter table ----
+static bool expected_allowed(BleLinkMode mode, BleChar ch, BleAccess access) {
+    if (mode == BleLinkMode::OFF) return false;
+    if (mode == BleLinkMode::FULL) return true;
+    const bool read_or_notify = access == BleAccess::READ || access == BleAccess::NOTIFY;
+    return (ch == BleChar::GLINK_RX && access == BleAccess::WRITE) || (ch == BleChar::GLINK_TX && read_or_notify) ||
+           (ch == BleChar::JGBW_RX && access == BleAccess::WRITE) || (ch == BleChar::JGBW_TX && read_or_notify);
+}
+
+static void test_filter_table_every_characteristic_in_every_mode() {
+    const BleLinkMode modes[] = {BleLinkMode::OFF, BleLinkMode::FULL, BleLinkMode::LINK_ONLY};
+    const BleAccess accesses[] = {BleAccess::WRITE, BleAccess::READ, BleAccess::NOTIFY};
+    int allowed_link_only = 0;
+    for (BleLinkMode mode : modes) {
+        for (int c = 0; c < static_cast<int>(BleChar::COUNT); c++) {
+            for (BleAccess access : accesses) {
+                const BleChar ch = static_cast<BleChar>(c);
+                const bool want = expected_allowed(mode, ch, access);
+                char msg[96];
+                snprintf(msg, sizeof(msg), "%s %s access %d", glink_link_mode_name(mode), ble_char_name(ch), static_cast<int>(access));
+                TEST_ASSERT_EQUAL_MESSAGE(want, jgbw_char_access_allowed(mode, ch, access), msg);
+                if (mode == BleLinkMode::LINK_ONLY && want) allowed_link_only++;
+            }
+        }
+    }
+    TEST_ASSERT_EQUAL(6, allowed_link_only);  // RX write and TX read and notify of each of the two link services
+}
+
+static void test_filter_link_only_refuses_the_old_services_and_the_wrong_direction() {
+    const BleChar old_writes[] = {BleChar::OTA_DATA, BleChar::OTA_CONTROL, BleChar::DATA_CONTROL, BleChar::DEBUG_RX,
+                                  BleChar::SYSINFO_DIAGNOSTICS};
+    for (BleChar ch : old_writes) {
+        TEST_ASSERT_FALSE(jgbw_char_access_allowed(BleLinkMode::LINK_ONLY, ch, BleAccess::WRITE));
+    }
+    TEST_ASSERT_FALSE(jgbw_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::SYSINFO_SYSTEM, BleAccess::READ));
+    TEST_ASSERT_FALSE(jgbw_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::OTA_BUILD_NUMBER, BleAccess::READ));
+    TEST_ASSERT_FALSE(jgbw_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::JGBW_RX, BleAccess::READ));
+    TEST_ASSERT_FALSE(jgbw_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::JGBW_TX, BleAccess::WRITE));
+    TEST_ASSERT_FALSE(jgbw_char_access_allowed(BleLinkMode::FULL, BleChar::COUNT, BleAccess::WRITE));  // out of range
+    TEST_ASSERT_TRUE(jgbw_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::JGBW_RX, BleAccess::WRITE));
+    TEST_ASSERT_TRUE(jgbw_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::JGBW_TX, BleAccess::NOTIFY));
+}
+
+// GLink behaviour is identical: every row that is not a jaapp-gbw characteristic is the row of the GLink matrix
+static void test_filter_keeps_the_glink_rows() {
+    for (BleLinkMode mode : {BleLinkMode::OFF, BleLinkMode::FULL, BleLinkMode::LINK_ONLY}) {
+        for (int c = 0; c < static_cast<int>(BleChar::COUNT); c++) {
+            const BleChar ch = static_cast<BleChar>(c);
+            if (ch == BleChar::JGBW_RX || ch == BleChar::JGBW_TX) continue;
+            for (BleAccess access : {BleAccess::WRITE, BleAccess::READ, BleAccess::NOTIFY}) {
+                TEST_ASSERT_EQUAL(ble_char_access_allowed(mode, ch, access), jgbw_char_access_allowed(mode, ch, access));
+            }
+        }
+    }
+    // and the GLink matrix itself refuses the jaapp-gbw characteristics in LINK_ONLY: only the new function opens them
+    TEST_ASSERT_FALSE(ble_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::JGBW_RX, BleAccess::WRITE));
+    TEST_ASSERT_EQUAL_STRING("jgbw_rx", ble_char_name(BleChar::JGBW_RX));
+    TEST_ASSERT_EQUAL_STRING("jgbw_tx", ble_char_name(BleChar::JGBW_TX));
+}
+
 // ---- RX ----
 static std::vector<uint8_t> packet(uint16_t seq, uint16_t total, uint16_t offset, const std::string& payload) {
     std::vector<uint8_t> p(JGBW_FRAME_HEADER_BYTES + payload.size());
@@ -534,6 +594,9 @@ static void test_default_packets_carry_the_vector_numbers() {
 }
 
 void run_jgbw_session_tests() {
+    RUN_TEST(test_filter_table_every_characteristic_in_every_mode);
+    RUN_TEST(test_filter_link_only_refuses_the_old_services_and_the_wrong_direction);
+    RUN_TEST(test_filter_keeps_the_glink_rows);
     RUN_TEST(test_rx_delivers_a_complete_message_once);
     RUN_TEST(test_rx_second_request_before_release_is_an_overrun);
     RUN_TEST(test_rx_oversize_is_reported_once_and_rest_is_discarded);

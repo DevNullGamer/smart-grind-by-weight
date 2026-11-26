@@ -4,11 +4,22 @@
 #include "../config/bluetooth.h"
 #include "ble_frame.h"
 #include "ble_vocab.h"
+#include "glink_session.h"
 
 // jaapp-gbw link session (docs/JAAPP-GBW-PROTOCOL.md sections 2, 3.3, 7.4 and 8): the pure state the BluetoothManager drives
 // for the jaapp-gbw service. No Arduino/ESP dependencies, no heap, no locking (the manager serialises access), the clock is
-// injected (milliseconds, wrap-safe). Host-tested in test_native/test_jgbw_session.cpp. The link modes and the
-// per-characteristic access matrix are shared with GLink and live in glink_session.* (BleChar JGBW_RX / JGBW_TX).
+// injected (milliseconds, wrap-safe). Host-tested in test_native/test_jgbw_session.cpp. The link modes and the characteristic
+// list (BleChar, with JGBW_RX / JGBW_TX) are shared with GLink and live in glink_session.*.
+
+//------------------------------------------------------------------------------
+// Link modes and the per-characteristic filter
+//------------------------------------------------------------------------------
+// May `access` to `ch` be served in `mode`? The modes and the characteristic list are shared with GLink (glink_session.h):
+// OFF refuses everything, FULL filters nothing. LINK_ONLY (the touch-only "GaggiMate link", FULL off) serves the two link
+// services and nothing else: a write to GLink RX or jaapp-gbw RX, a read or notification of GLink TX or jaapp-gbw TX. OTA,
+// data export, debug and diagnostics stay closed, and reads of every other characteristic return nothing. Anything but the
+// jaapp-gbw characteristics is decided by ble_char_access_allowed(), so the GLink rows are exactly the ones it has.
+bool jgbw_char_access_allowed(BleLinkMode mode, BleChar ch, BleAccess access);
 
 //------------------------------------------------------------------------------
 // RX: fragments in (host task), one complete request out (Bluetooth task)

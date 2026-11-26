@@ -36,6 +36,8 @@ const char* ble_char_name(BleChar ch) {
         case BleChar::SYSINFO_DIAGNOSTICS: return "sysinfo_diagnostics";
         case BleChar::GLINK_RX: return "glink_rx";
         case BleChar::GLINK_TX: return "glink_tx";
+        case BleChar::JGBW_RX: return "jgbw_rx";
+        case BleChar::JGBW_TX: return "jgbw_tx";
         case BleChar::COUNT: break;
     }
     return "?";

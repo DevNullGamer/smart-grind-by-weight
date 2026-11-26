@@ -91,7 +91,8 @@ def test_a_link_drop_does_not_stop_a_grind():
         assert "portal_stop_now" not in body, name
         assert "request_stop" not in body, name
         assert "stop_grind" not in body, name
-    assert code.count("portal_stop_now()") == 1  # only the explicit stop request
+    # only the explicit stop requests: the GLink one and the jaapp-gbw one (tools/tests/test_jgbw_ble_guard.py pins the latter)
+    assert code.count("portal_stop_now()") == 2
 
 
 def test_glink_controller_never_stops_the_motor_itself():
