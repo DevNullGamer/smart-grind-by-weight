@@ -1562,3 +1562,37 @@ reboot in the same run the grinder went back to CALIBRATION and was not tapped.
 - The compatibility table is from the spec and host tests. Bench round 4 confirmed the 1.2 grinder row (dose, size, rpm and a dose-only profile); the 1.1 row was checked on the bench only for the log line (round 3).
 - The staged PlatformIO build of the plugin with rpm is recorded under Verification above (host and build numbers only).
 
+## jaapp-gbw message layer (chg006 step 5)
+
+The jaapp-gbw protocol (`docs/JAAPP-GBW-PROTOCOL.md`, vectors `tools/tests/jgbw_vectors.json`) is served beside GLink; GLink is untouched and is
+deleted in step 12. Layout: pure modules `jgbw_messages` (strict parser, encoders), `jgbw_decide` (state table, BLE-task routing, set plan,
+start order), `jgbw_session` (RX/TX/pacer/cadence/handshake clock, copies of the GLink classes), `jgbw_mailbox`, `jgbw_snapshot`, and the
+Arduino-side `jgbw_gate`. They use only the `Ble*` aliases of `ble_vocab.h` and `JGBW_*` / `BLE_JGBW_*`; the shared vocabulary function bodies
+live in `ble_vocab.cpp`. Host tests: `test_native/test_jgbw_{messages,decide,session,gate}.cpp` through the separate loader
+`test_native/jgbw_vectors.h`, which replay every vector list (reader, number, unit, rpm, select cases, the frame cases and every
+request/response pair through parser, router, decisions and encoders).
+
+- **Feature gate.** `BLE_JGBW_UI_WIRED` (`config/bluetooth.h`) is 0 until the UI task has a controller that answers the jaapp-gbw mailbox
+  (step 7). While 0: `jgbw_device_caps()` is all false, so `baseInfo.caps` advertises no capability and the parser answers `UNKNOWN_OP` to
+  `grindProfile get/set` and `grindRun start`; the mailbox is never attached (`submit()` fails, nothing is ever filed) and the snapshot is never
+  published (reads answer `UI_BUSY`, `periodInfo` is `UNKNOWN`). `appHello`, `stop` and `grindResult get` work either way. Three independent
+  layers (caps, parser, gate not attached), plus `tools/tests/test_jgbw_ble_guard.py`, which keeps the flag at 0 while no `jgbw_controller.*` exists.
+  Step 7 flips it together with the controller; no partial build can advertise weight grinding.
+- **Routing** is the pure `jgbw_route()`: handshake gate and pending rule first (a `stop` passes both), then `appHello`, `stop`
+  (`portal_stop_now()` on the Bluetooth task, never queued, also during an update), an update in progress (`UPDATING`), then reads from the
+  snapshot and writes through the mailbox.
+- **Profile rules carried over from `glink_decide`** (state table, rounding, compare-first, one stored change per second) with the two protocol changes:
+  `set` replaces the whole Profile Dose (absent size, unit, rpm are cleared; a unit is stored only with a size) and a menu page accepts `set`
+  (and so `select:true`). `select_page` = `select:true` and a stored change; the UI task (step 7) shows the PROFILE page only then. The GLink
+  table (`glink_decide`) is deliberately unchanged: it is pinned by `test_glink_contract.py`.
+- **Wire choices not spelled out by the spec.** `periodInfo.target` is written only for a weight grind (a time grind has no weight target);
+  the `target` of a time-mode result broadcast and `get` is `0.0`. The messages are the texts of the vectors (`jgbw_msg`, pinned by the host tests).
+- **One client, two services.** A connected client may use either service; `link_epoch` resets both sessions. The 10 s handshake clock of one
+  service is ignored when the client has handshaken on the other, so a GLink client is never dropped by the jaapp-gbw clock and the other way
+  round. In LINK_ONLY both sets of characteristics are served; the access matrix (`jgbw_char_access_allowed`) adds the jaapp-gbw RX write and TX
+  read/notify to the GLink ones and keeps every old service closed. FULL serves everything as before.
+- **Memory (measured from the builds, not on a board).** Default env: RAM 77040 -> 79720 bytes (+2680, static: RX 2 x 512 B, TX 1024 B, snapshot,
+  session state), flash 2550751 -> 2562555 bytes (+11.8 KB). Mock env: RAM 79760, flash 2669751. No new heap allocation in the jaapp-gbw code; the
+  stack peak of the Bluetooth task (8 KB) is the same call chain as GLink's (`jgbw_service_tick` -> `jgbw_process_request` -> `jgbw_parse_request`
+  with one `BleJsonDoc`, about 1.2 KB), and the two services never run nested. The NimBLE heap cost of one more service and two characteristics and
+  the BLE-task stack high-water mark are not measurable without a board (no flashing in this step): bench item for step 11.
