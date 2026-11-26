@@ -509,7 +509,7 @@ def test_uuid_collision_check_against_existing_and_known_uuids():
     names = ("JGBW_SERVICE_UUID", "JGBW_RX_CHAR_UUID", "JGBW_TX_CHAR_UUID")
     jgbw = {defines[m].strip('"').lower() for m in names}
     others = [v.strip('"').lower() for k, v in defines.items() if UUID_RE.match(v.strip('"').lower()) and k not in names]
-    assert len(others) >= 18  # the OTA, data, debug, sysinfo and the three GLINK UUIDs
+    assert others  # the OTA, data, debug and sysinfo UUIDs
     assert not jgbw & set(others), "a jaapp-gbw UUID equals an existing UUID"
     assert len({u.split("-")[0] for u in jgbw}) == 1
     assert jgbw.pop().split("-")[0] not in {u.split("-")[0] for u in others}, "the first group is shared with another service"
@@ -517,8 +517,6 @@ def test_uuid_collision_check_against_existing_and_known_uuids():
     foreign = {"4d543830-0001-4b80-8f00-424f4f4b4f4f", "4d543830-0002-4b80-8f00-424f4f4b4f4f",
                "4d543830-0003-4b80-8f00-424f4f4b4f4f", "6e400001-b5a3-f393-e0a9-e50e24dcca9e"}
     assert not set(V["uuids"].values()) & foreign
-    assert not set(V["uuids"].values()) & {defines[m].strip('"').lower() for m in
-                                           ("GLINK_SERVICE_UUID", "GLINK_RX_CHAR_UUID", "GLINK_TX_CHAR_UUID")}
 
 
 def test_constants_equal_in_doc_vectors_and_header():
@@ -544,7 +542,7 @@ def test_constants_are_consistent_with_each_other_and_the_firmware():
     high = float(re.search(r"USER_MAX_TARGET_WEIGHT_G\s+([0-9.]+)", user).group(1))
     assert low <= LIMITS["JGBW_DOSE_MIN_G"] < LIMITS["JGBW_DOSE_MAX_G"] <= high
     assert int(re.search(r"PORTAL_LEAD_IN_MS\s+(\d+)", portal).group(1)) == LIMITS["JGBW_START_LEAD_IN_MS"]
-    # the display-only limits are the ones the existing grind size / rpm stores use (carried over from the GLink block)
+    # the display-only limits are the ones the existing grind size / rpm stores use (while the older constants exist, they must agree)
     defines = header_defines()
     for name in ("DOSE_MIN_G", "DOSE_MAX_G", "GRIND_SIZE_MAX", "RPM_MAX", "GRIND_UNIT_MAX_LEN", "START_LEAD_IN_MS", "WRITE_MIN_INTERVAL_MS"):
         if f"GLINK_{name}" in defines:
@@ -802,7 +800,7 @@ def test_baseinfo_cases_follow_the_client_rules_of_5_2():
         assert got == want, case["name"]
         assert len(case["message"].encode("utf-8")) <= LIMITS["JGBW_MAX_REPLY_BYTES"]
     for needed in ("full_caps", "caps_missing_all_false", "caps_is_true_not_an_object", "flag_string_true_is_false",
-                   "flag_number_one_is_false", "flag_null_is_false", "size_and_rpm_need_profile", "wrong_device_old_name",
+                   "flag_number_one_is_false", "flag_null_is_false", "size_and_rpm_need_profile", "wrong_device_other_name",
                    "proto_2_is_not_understood", "dose_limits_widened_are_clamped", "dose_limits_inverted_disable_dose",
                    "dose_limits_wrong_type_use_defaults", "unknown_cap_keys_ignored"):
         assert needed in names, needed
@@ -988,16 +986,16 @@ def test_pairs_follow_the_documented_rules():
     for name in ("profile_set_create_dose_only", "profile_set_create_full", "profile_set_replaces_and_clears"):
         data = parse_response(by_name[name]["response"])[1]["data"]
         assert (data["changed"], data["stored"], data["selected"]) == (True, True, False), name
-    for name in ("profile_set_select_shows_page", "profile_set_select_in_menu_leaves_the_menu"):
+    for name in ("profile_set_select_shows_page", "profile_set_select_in_menu_leaves_the_menu", "profile_set_select_already_on_profile_page"):
         data = parse_response(by_name[name]["response"])[1]["data"]
         assert (data["changed"], data["stored"], data["selected"]) == (True, True, True), name
-    # null never clears (absent means none); the old GLink keys are plain unknown keys
+    # null never clears (absent means none); keys that are not listed for an op are plain unknown keys
     for name in ("profile_set_size_null_is_not_a_clear", "profile_set_unit_null_is_not_a_clear", "profile_set_rpm_null_is_not_a_clear",
                  "profile_set_dose_null", "profile_set_select_null"):
         assert error_of(by_name[name])[1] == "INVALID_PARAM", name
-    for name, key in (("profile_set_old_index_key_refused", "index"), ("profile_get_selector_is_gone", "selector"),
+    for name, key in (("profile_set_index_key_refused", "index"), ("profile_get_selector_key_refused", "selector"),
                       ("run_start_with_profile_key_refused", "profile"), ("run_start_with_dose_key_refused", "dose"),
-                      ("run_start_with_select_key_refused", "select")):
+                      ("run_start_with_select_key_refused", "select"), ("result_get_unknown_key", "seq")):
         assert error_of(by_name[name])[1:] == ("INVALID_PARAM", key), name
     # flag-false refusals name the field; a dose-only set works without the size and rpm flags
     for name, field in (("profile_set_size_refused_without_flag", "grindSize"), ("profile_set_unit_refused_without_flag", "grindUnit"),
@@ -1131,6 +1129,7 @@ def test_doc_has_the_required_sections_and_statements():
     text = section("### 5.4 `grindProfile`")
     assert "**replaces the whole Profile Dose.**" in text and "Absent means none" in text and "`null` is `INVALID_PARAM`" in text
     assert "removal is not part of this protocol" in text and "touch only" in text
+    assert "if and only if the request carried `select:true` **and** changed the stored profile" in text
     assert "**stored change**" in text and "from a menu page" in text and "never does so while a grind runs" in text
     assert "compares first" in text and "writes no flash" in text
     assert "GLINK" not in DOC

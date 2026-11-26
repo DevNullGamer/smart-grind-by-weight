@@ -84,9 +84,8 @@ difference and extension.
 UUID scheme (analogue of Motto80's `4d543830-0001-4b80-8f00-424f4f4b4f4f`): the first group `6a676277` is ASCII "jgbw",
 the last group `6a6161707021` is ASCII "jaapp!", the third and fourth group (`4aff`, `b7f7`) were drawn at random in the
 shape of a version-4 UUID with RFC variant bits, and the second group numbers the attributes (`0001` service, `0002` RX,
-`0003` TX). The three UUIDs are checked against all other UUIDs in `src/config/bluetooth.h` (the old GLink UUIDs included),
-the Motto80 UUIDs and the Nordic UART UUIDs: there is no collision, and the service differs from the old GLink service, so
-a client of one protocol never talks to a grinder that only speaks the other.
+`0003` TX). The three UUIDs are checked against every other UUID in `src/config/bluetooth.h`,
+the Motto80 UUIDs and the Nordic UART UUIDs: there is no collision.
 
 - **Discovery.** The advertised device name is `jaapp-gbw` (no serial suffix; two grinders in range are told apart by
   address and by `snCode`), the address is a public address. The service UUID is **not** in the advertisement, so a client
@@ -288,9 +287,9 @@ The device accepts only a conservative subset of JSON in requests. Violations ar
    `Infinity`, `+1`, `.5`, `5.`, `018`), and a number token has at most 15 characters.
 7. Literals are `true`, `false` and `null`, nothing else (lower case).
 
-After the reader, the business rules of section 5 apply. Unknown keys inside `grindProfile` and `grindRun` are refused
-with `INVALID_PARAM` and the key as `field` (`colour`), so a typo never silently does nothing; the old GLink keys (`index`,
-`selector`, `profile`, `expectDose`) are unknown keys too. The only exception is `stop` (4.1). Unknown keys inside `appHello`
+After the reader, the business rules of section 5 apply. Any key that is not listed for the operation is refused in
+`grindProfile`, `grindRun` and `grindResult` with `INVALID_PARAM` and the key as `field` (`colour`, `index`, `selector`,
+`profile`, `dose` on a start, `seq` on a result `get`), so a typo never silently does nothing. The only exception is `stop` (4.1). Unknown keys inside `appHello`
 are ignored.
 
 An **integer** field (`rpm`) accepts any number token whose value is a whole number: `600`, `600.0`, `-0` (zero).
@@ -459,7 +458,7 @@ changes nothing.
 
 The grinder compares first: a `set` that equals the stored profile (after rounding) writes no flash, shows nothing and
 answers `changed:false`. Success `data` is the resulting entry plus `changed` (a value differs from before), `stored` (flash was
-written; in v1 always equal to `changed`) and `selected` (the grinder moved to the PROFILE page for this request).
+written; in v1 always equal to `changed`) and `selected` (see below).
 
 ```json
 {"request":{"grindProfile":{"op":"set","dose":18.0,"grindSize":14.5,"grindUnit":"um","rpm":600,"select":true}}}
@@ -485,6 +484,10 @@ does not move. With `select:true` the grinder moves to the PROFILE page after a 
 from a menu page** (leaving the menu does not lose or half-apply a menu setting). It never does so while a grind runs or
 the result is shown, on the edit screen, in calibration or in a dialog (7.1), and an unchanged `set` shows nothing
 (`selected:false`).
+`selected` is true if and only if the request carried `select:true` **and** changed the stored profile, so that the
+PROFILE page is the selected page afterwards. If the grinder already shows the PROFILE page, a stored change with
+`select:true` still answers `selected:true` (the page is selected afterwards, nothing visibly moves); an unchanged `set`
+and a `set` without `select:true` always answer `selected:false`, wherever the grinder is.
 
 **Grind size and rpm are display only.** The grinder shows them as text on the PROFILE page and the edit screen. They have
 no effect on grinding and cannot be edited on the grinder.
@@ -771,8 +774,8 @@ example an `auth` handshake) and would not change the frame or the existing obje
 
 ## 10. Differences from Motto80
 
-Re-read against the original README and `mt80_gatt_client.py` (BooKooCode/OpenSource, `bookoo_motto80`) when the GLink
-predecessor of this protocol was written; the transport is unchanged.
+Re-read against the original Motto80 README and `mt80_gatt_client.py` (BooKooCode/OpenSource, `bookoo_motto80`); the
+transport is unchanged.
 
 | Topic | Motto80 | jaapp-gbw v1 |
 |---|---|---|
