@@ -1,6 +1,6 @@
 #include "glink_messages.h"
 #include <string.h>
-#include "glink_json.h"
+#include "ble_json.h"
 
 //------------------------------------------------------------------------------
 // Names
@@ -103,10 +103,10 @@ bool glink_set_failure(GlinkFailure& f, GlinkError code, const char* message, co
 namespace {
 
 // Field path "<prefix><key of node>" (the key charset is limited by the reader, so this is safe to echo).
-bool fail_key(GlinkFailure& f, const GlinkJsonDoc& doc, int node, const char* prefix, GlinkError code,
+bool fail_key(GlinkFailure& f, const BleJsonDoc& doc, int node, const char* prefix, GlinkError code,
               const char* message, int object) {
     char key[GLINK_JSON_KEY_MAX_LEN + 1];
-    glink_json_key(doc, node, key, sizeof(key));
+    ble_json_key(doc, node, key, sizeof(key));
     char path[GLINK_FIELD_BUF];
     size_t n = 0;
     for (const char* s = prefix; *s && n < sizeof(path) - 1; s++) path[n++] = *s;
@@ -116,15 +116,15 @@ bool fail_key(GlinkFailure& f, const GlinkJsonDoc& doc, int node, const char* pr
 }
 
 // Reads the "op" member of `obj` and matches it against the allowed operations.
-bool read_op(const GlinkJsonDoc& doc, int obj, int object_id, const GlinkOp* allowed, size_t n, GlinkOp& op,
+bool read_op(const BleJsonDoc& doc, int obj, int object_id, const GlinkOp* allowed, size_t n, GlinkOp& op,
              GlinkFailure& f) {
-    const int m = glink_json_find(doc, obj, "op");
+    const int m = ble_json_find(doc, obj, "op");
     if (m < 0) return fail_with(f, GlinkError::MISSING_FIELD, glink_msg::OP_MISSING, "op", object_id);
-    if (doc.nodes[m].type != GlinkJsonType::STRING) {
+    if (doc.nodes[m].type != BleJsonType::STRING) {
         return fail_with(f, GlinkError::INVALID_PARAM, glink_msg::OP_NOT_STRING, "op", object_id);
     }
     for (size_t i = 0; i < n; i++) {
-        if (glink_json_string_is(doc, m, glink_op_name(allowed[i]))) {
+        if (ble_json_string_is(doc, m, glink_op_name(allowed[i]))) {
             op = allowed[i];
             return true;
         }
@@ -133,21 +133,21 @@ bool read_op(const GlinkJsonDoc& doc, int obj, int object_id, const GlinkOp* all
 }
 
 // Unknown keys are refused (INVALID_PARAM, field = prefix + key), in message order.
-bool check_keys(const GlinkJsonDoc& doc, int obj, const char* const* allowed, size_t n, const char* prefix,
+bool check_keys(const BleJsonDoc& doc, int obj, const char* const* allowed, size_t n, const char* prefix,
                 int object_id, GlinkFailure& f) {
-    for (int m = glink_json_first_member(doc, obj); m >= 0; m = glink_json_next_member(doc, obj, m)) {
+    for (int m = ble_json_first_member(doc, obj); m >= 0; m = ble_json_next_member(doc, obj, m)) {
         bool known = false;
-        for (size_t i = 0; i < n && !known; i++) known = glink_json_key_is(doc, m, allowed[i]);
+        for (size_t i = 0; i < n && !known; i++) known = ble_json_key_is(doc, m, allowed[i]);
         if (!known) return fail_key(f, doc, m, prefix, GlinkError::INVALID_PARAM, glink_msg::UNKNOWN_FIELD, object_id);
     }
     return true;
 }
 
 // An integer in [lo, hi]. Not a number / not whole: INVALID_PARAM (not_int); outside: OUT_OF_RANGE (range).
-bool read_index(const GlinkJsonDoc& doc, int node, int64_t lo, int64_t hi, const char* field, const char* not_int,
+bool read_index(const BleJsonDoc& doc, int node, int64_t lo, int64_t hi, const char* field, const char* not_int,
                 const char* range, int object_id, GlinkFailure& f, uint8_t& out) {
     int64_t v = 0;
-    if (doc.nodes[node].type != GlinkJsonType::NUMBER || !glink_json_number_integer(doc, node, &v)) {
+    if (doc.nodes[node].type != BleJsonType::NUMBER || !ble_json_number_integer(doc, node, &v)) {
         return fail_with(f, GlinkError::INVALID_PARAM, not_int, field, object_id);
     }
     if (v < lo || v > hi) return fail_with(f, GlinkError::OUT_OF_RANGE, range, field, object_id);
@@ -156,10 +156,10 @@ bool read_index(const GlinkJsonDoc& doc, int node, int64_t lo, int64_t hi, const
 }
 
 // A whole number in [lo, hi] as int32 (read_index yields uint8 only). Same errors as read_index.
-bool read_int32(const GlinkJsonDoc& doc, int node, int32_t lo, int32_t hi, const char* field, const char* not_int,
+bool read_int32(const BleJsonDoc& doc, int node, int32_t lo, int32_t hi, const char* field, const char* not_int,
                 const char* range, int object_id, GlinkFailure& f, int32_t& out) {
     int64_t v = 0;
-    if (doc.nodes[node].type != GlinkJsonType::NUMBER || !glink_json_number_integer(doc, node, &v)) {
+    if (doc.nodes[node].type != BleJsonType::NUMBER || !ble_json_number_integer(doc, node, &v)) {
         return fail_with(f, GlinkError::INVALID_PARAM, not_int, field, object_id);
     }
     if (v < lo || v > hi) return fail_with(f, GlinkError::OUT_OF_RANGE, range, field, object_id);
@@ -168,13 +168,13 @@ bool read_int32(const GlinkJsonDoc& doc, int node, int32_t lo, int32_t hi, const
 }
 
 // A number rounded to tenths and range checked after rounding.
-bool read_tenths(const GlinkJsonDoc& doc, int node, int32_t lo, int32_t hi, const char* field, const char* not_number,
+bool read_tenths(const BleJsonDoc& doc, int node, int32_t lo, int32_t hi, const char* field, const char* not_number,
                  const char* range, int object_id, GlinkFailure& f, int32_t& out) {
-    if (doc.nodes[node].type != GlinkJsonType::NUMBER) {
+    if (doc.nodes[node].type != BleJsonType::NUMBER) {
         return fail_with(f, GlinkError::INVALID_PARAM, not_number, field, object_id);
     }
     int64_t t = 0;
-    glink_json_number_tenths(doc, node, &t);
+    ble_json_number_tenths(doc, node, &t);
     if (t < lo || t > hi) return fail_with(f, GlinkError::OUT_OF_RANGE, range, field, object_id);
     out = static_cast<int32_t>(t);
     return true;
@@ -186,16 +186,16 @@ bool unit_char_ok(char c) {
 }
 
 // grindUnit: string or null; trimmed (spaces); charset first, then length.
-bool read_unit(const GlinkJsonDoc& doc, int node, int object_id, GlinkFailure& f, GlinkRequest& req) {
+bool read_unit(const BleJsonDoc& doc, int node, int object_id, GlinkFailure& f, GlinkRequest& req) {
     req.has_grind_unit = true;
     req.grind_unit[0] = '\0';
-    const GlinkJsonType type = doc.nodes[node].type;
-    if (type == GlinkJsonType::NULL_VALUE) return true;
-    if (type != GlinkJsonType::STRING) {
+    const BleJsonType type = doc.nodes[node].type;
+    if (type == BleJsonType::NULL_VALUE) return true;
+    if (type != BleJsonType::STRING) {
         return fail_with(f, GlinkError::INVALID_PARAM, glink_msg::UNIT_NOT_STRING, "grindUnit", object_id);
     }
     char raw[GLINK_JSON_STRING_MAX_LEN + 1];
-    size_t n = glink_json_string(doc, node, raw, sizeof(raw));
+    size_t n = ble_json_string(doc, node, raw, sizeof(raw));
     size_t start = 0;
     while (start < n && raw[start] == ' ') start++;
     while (n > start && raw[n - 1] == ' ') n--;
@@ -212,26 +212,26 @@ bool read_unit(const GlinkJsonDoc& doc, int node, int object_id, GlinkFailure& f
     return true;
 }
 
-bool parse_get(const GlinkJsonDoc& doc, int obj, int oid, GlinkRequest& req, GlinkFailure& f) {
+bool parse_get(const BleJsonDoc& doc, int obj, int oid, GlinkRequest& req, GlinkFailure& f) {
     static const char* const keys[] = {"op", "selector"};
     if (!check_keys(doc, obj, keys, 2, "", oid, f)) return false;
-    const int sel = glink_json_find(doc, obj, "selector");
+    const int sel = ble_json_find(doc, obj, "selector");
     if (sel < 0) return true;  // all
-    if (doc.nodes[sel].type != GlinkJsonType::OBJECT) {
+    if (doc.nodes[sel].type != BleJsonType::OBJECT) {
         return fail_with(f, GlinkError::INVALID_PARAM, glink_msg::SELECTOR_NOT_OBJECT, "selector", oid);
     }
     static const char* const sel_keys[] = {"type", "value"};
     if (!check_keys(doc, sel, sel_keys, 2, "selector.", oid, f)) return false;
-    const int type = glink_json_find(doc, sel, "type");
+    const int type = ble_json_find(doc, sel, "type");
     if (type < 0) return fail_with(f, GlinkError::MISSING_FIELD, glink_msg::SELECTOR_TYPE_MISSING, "selector.type", oid);
-    const int value = glink_json_find(doc, sel, "value");
-    if (glink_json_string_is(doc, type, "all")) {
+    const int value = ble_json_find(doc, sel, "value");
+    if (ble_json_string_is(doc, type, "all")) {
         if (value >= 0) {
             return fail_with(f, GlinkError::INVALID_PARAM, glink_msg::SELECTOR_VALUE_NOT_ALLOWED, "selector.value", oid);
         }
         return true;
     }
-    if (!glink_json_string_is(doc, type, "index")) {
+    if (!ble_json_string_is(doc, type, "index")) {
         return fail_with(f, GlinkError::INVALID_PARAM, glink_msg::SELECTOR_TYPE_UNSUPPORTED, "selector.type", oid);
     }
     if (value < 0) return fail_with(f, GlinkError::MISSING_FIELD, glink_msg::SELECTOR_VALUE_MISSING, "selector.value", oid);
@@ -240,21 +240,21 @@ bool parse_get(const GlinkJsonDoc& doc, int obj, int oid, GlinkRequest& req, Gli
                       glink_msg::INDEX_RANGE, oid, f, req.selector_value);
 }
 
-bool read_required_index(const GlinkJsonDoc& doc, int obj, const char* key, const char* missing, const char* not_int,
+bool read_required_index(const BleJsonDoc& doc, int obj, const char* key, const char* missing, const char* not_int,
                          const char* range, int oid, GlinkRequest& req, GlinkFailure& f) {
-    const int m = glink_json_find(doc, obj, key);
+    const int m = ble_json_find(doc, obj, key);
     if (m < 0) return fail_with(f, GlinkError::MISSING_FIELD, missing, key, oid);
     return read_index(doc, m, 0, GLINK_PROFILE_COUNT_MAX - 1, key, not_int, range, oid, f, req.index);
 }
 
-bool parse_select(const GlinkJsonDoc& doc, int obj, int oid, GlinkRequest& req, GlinkFailure& f) {
+bool parse_select(const BleJsonDoc& doc, int obj, int oid, GlinkRequest& req, GlinkFailure& f) {
     static const char* const keys[] = {"op", "index"};
     return check_keys(doc, obj, keys, 2, "", oid, f) &&
            read_required_index(doc, obj, "index", glink_msg::INDEX_MISSING, glink_msg::INDEX_NOT_INT,
                                glink_msg::INDEX_RANGE, oid, req, f);
 }
 
-bool parse_update(const GlinkJsonDoc& doc, int obj, int oid, GlinkRequest& req, GlinkFailure& f) {
+bool parse_update(const BleJsonDoc& doc, int obj, int oid, GlinkRequest& req, GlinkFailure& f) {
     static const char* const keys[] = {"op", "index", "dose", "grindSize", "grindUnit", "rpm"};
     if (!check_keys(doc, obj, keys, 6, "", oid, f)) return false;
     if (!read_required_index(doc, obj, "index", glink_msg::INDEX_MISSING, glink_msg::INDEX_NOT_INT,
@@ -264,7 +264,7 @@ bool parse_update(const GlinkJsonDoc& doc, int obj, int oid, GlinkRequest& req, 
     if (req.index != GLINK_PROFILE_WRITABLE_INDEX) {
         return fail_with(f, GlinkError::PROFILE_READ_ONLY, glink_msg::READ_ONLY, "index", oid);
     }
-    const int dose = glink_json_find(doc, obj, "dose");
+    const int dose = ble_json_find(doc, obj, "dose");
     if (dose >= 0) {
         req.has_dose = true;
         if (!read_tenths(doc, dose, GLINK_DOSE_MIN_TENTHS, GLINK_DOSE_MAX_TENTHS, "dose", glink_msg::DOSE_NOT_NUMBER,
@@ -272,22 +272,22 @@ bool parse_update(const GlinkJsonDoc& doc, int obj, int oid, GlinkRequest& req, 
             return false;
         }
     }
-    const int size = glink_json_find(doc, obj, "grindSize");
+    const int size = ble_json_find(doc, obj, "grindSize");
     if (size >= 0) {
         req.has_grind_size = true;
-        if (doc.nodes[size].type == GlinkJsonType::NULL_VALUE) {
+        if (doc.nodes[size].type == BleJsonType::NULL_VALUE) {
             req.grind_size_null = true;
         } else if (!read_tenths(doc, size, 0, GLINK_GRIND_SIZE_MAX_TENTHS, "grindSize", glink_msg::SIZE_NOT_NUMBER,
                                 glink_msg::SIZE_RANGE, oid, f, req.grind_size_tenths)) {
             return false;
         }
     }
-    const int unit = glink_json_find(doc, obj, "grindUnit");
+    const int unit = ble_json_find(doc, obj, "grindUnit");
     if (unit >= 0 && !read_unit(doc, unit, oid, f, req)) return false;
-    const int rpm = glink_json_find(doc, obj, "rpm");
+    const int rpm = ble_json_find(doc, obj, "rpm");
     if (rpm >= 0) {
         req.has_rpm = true;
-        if (doc.nodes[rpm].type == GlinkJsonType::NULL_VALUE) {
+        if (doc.nodes[rpm].type == BleJsonType::NULL_VALUE) {
             req.rpm_null = true;
         } else if (!read_int32(doc, rpm, 0, GLINK_RPM_MAX_VALUE, "rpm", glink_msg::RPM_NOT_INT, glink_msg::RPM_RANGE, oid,
                                f, req.rpm)) {
@@ -300,14 +300,14 @@ bool parse_update(const GlinkJsonDoc& doc, int obj, int oid, GlinkRequest& req, 
     return true;
 }
 
-bool parse_start(const GlinkJsonDoc& doc, int obj, int oid, GlinkRequest& req, GlinkFailure& f) {
+bool parse_start(const BleJsonDoc& doc, int obj, int oid, GlinkRequest& req, GlinkFailure& f) {
     static const char* const keys[] = {"op", "profile", "expectDose"};
     if (!check_keys(doc, obj, keys, 3, "", oid, f)) return false;
     if (!read_required_index(doc, obj, "profile", glink_msg::PROFILE_MISSING, glink_msg::PROFILE_NOT_INT,
                              glink_msg::PROFILE_RANGE, oid, req, f)) {
         return false;
     }
-    const int expect = glink_json_find(doc, obj, "expectDose");
+    const int expect = ble_json_find(doc, obj, "expectDose");
     if (expect >= 0) {
         req.has_expect_dose = true;
         return read_tenths(doc, expect, GLINK_DOSE_MIN_TENTHS, GLINK_DOSE_MAX_TENTHS, "expectDose",
@@ -324,41 +324,41 @@ bool glink_parse_request(const char* text, size_t len, GlinkRequest& req, GlinkF
     if (len > GLINK_MAX_REQUEST_BYTES) {
         return fail_with(f, GlinkError::PAYLOAD_TOO_LARGE, glink_msg::TOO_LARGE, "", NO_OBJECT);
     }
-    GlinkJsonDoc doc;
-    if (!glink_json_parse(text, len, doc)) {
+    BleJsonDoc doc;
+    if (!ble_json_parse(text, len, doc)) {
         return fail_with(f, GlinkError::MALFORMED_JSON, glink_msg::MALFORMED, "", NO_OBJECT);
     }
 
     // Envelope (4.1 step 3): the first top-level member that is not "request" is refused.
-    for (int m = glink_json_first_member(doc, 0); m >= 0; m = glink_json_next_member(doc, 0, m)) {
-        if (!glink_json_key_is(doc, m, "request")) {
+    for (int m = ble_json_first_member(doc, 0); m >= 0; m = ble_json_next_member(doc, 0, m)) {
+        if (!ble_json_key_is(doc, m, "request")) {
             return fail_key(f, doc, m, "", GlinkError::INVALID_PARAM, glink_msg::UNKNOWN_TOP_LEVEL, NO_OBJECT);
         }
     }
-    const int request = glink_json_find(doc, 0, "request");
+    const int request = ble_json_find(doc, 0, "request");
     if (request < 0) return fail_with(f, GlinkError::MISSING_FIELD, glink_msg::REQUEST_MISSING, "request", NO_OBJECT);
-    if (doc.nodes[request].type != GlinkJsonType::OBJECT) {
+    if (doc.nodes[request].type != BleJsonType::OBJECT) {
         return fail_with(f, GlinkError::INVALID_PARAM, glink_msg::REQUEST_NOT_OBJECT, "request", NO_OBJECT);
     }
     const int count = doc.nodes[request].members;
     if (count == 0) return fail_with(f, GlinkError::MISSING_FIELD, glink_msg::NO_OBJECT, "request", NO_OBJECT);
     if (count > 1) return fail_with(f, GlinkError::INVALID_PARAM, glink_msg::ONE_OBJECT, "request", NO_OBJECT);
 
-    const int obj_node = glink_json_first_member(doc, request);
+    const int obj_node = ble_json_first_member(doc, request);
     int oid = NO_OBJECT;
     for (int i = 0; i < static_cast<int>(GlinkObject::COUNT); i++) {
-        if (glink_json_key_is(doc, obj_node, kObjectNames[i])) oid = i;
+        if (ble_json_key_is(doc, obj_node, kObjectNames[i])) oid = i;
     }
     if (oid == NO_OBJECT) return fail_with(f, GlinkError::UNKNOWN_OBJECT, glink_msg::UNKNOWN_OBJECT, "", NO_OBJECT);
-    if (doc.nodes[obj_node].type != GlinkJsonType::OBJECT) {
+    if (doc.nodes[obj_node].type != BleJsonType::OBJECT) {
         return fail_with(f, GlinkError::INVALID_PARAM, glink_msg::OBJECT_NOT_OBJECT, kObjectNames[oid], oid);
     }
     req.object = static_cast<GlinkObject>(oid);
 
     // A stop is executed whatever else the object contains (4.1 step 4).
     if (req.object == GlinkObject::GRIND_CONTROL) {
-        const int op = glink_json_find(doc, obj_node, "op");
-        if (op >= 0 && glink_json_string_is(doc, op, "stop")) {
+        const int op = ble_json_find(doc, obj_node, "op");
+        if (op >= 0 && ble_json_string_is(doc, op, "stop")) {
             req.op = GlinkOp::STOP;
             return true;
         }
@@ -395,21 +395,21 @@ bool glink_parse_request(const char* text, size_t len, GlinkRequest& req, GlinkF
 //------------------------------------------------------------------------------
 namespace {
 
-size_t finish(const GlinkJsonWriter& w, char* out, size_t cap) {
+size_t finish(const BleJsonWriter& w, char* out, size_t cap) {
     if (w.ok() && w.length() <= GLINK_MAX_REPLY_BYTES) return w.length();
     if (out != nullptr && cap > 0) out[0] = '\0';
     return 0;
 }
 
 // {"response":{"<object>":{"result":"success","data": ...
-void begin_success(GlinkJsonWriter& w, GlinkObject object) {
+void begin_success(BleJsonWriter& w, GlinkObject object) {
     w.begin_object().key("response").begin_object().key(glink_object_name(object)).begin_object();
     w.key("result").string("success").key("data");
 }
 
-void end_success(GlinkJsonWriter& w) { w.end_object().end_object().end_object(); }
+void end_success(BleJsonWriter& w) { w.end_object().end_object().end_object(); }
 
-void write_entry_fields(GlinkJsonWriter& w, const GlinkProfileEntry& e) {
+void write_entry_fields(BleJsonWriter& w, const GlinkProfileEntry& e) {
     w.key("index").integer(e.index);
     w.key("name").string(glink_profile_name(e.index));
     w.key("dose").tenths(e.dose_tenths);
@@ -429,7 +429,7 @@ void write_entry_fields(GlinkJsonWriter& w, const GlinkProfileEntry& e) {
     w.key("writable").boolean(e.index == GLINK_PROFILE_WRITABLE_INDEX);
 }
 
-void write_result_fields(GlinkJsonWriter& w, const GlinkResultInfo& r) {
+void write_result_fields(BleJsonWriter& w, const GlinkResultInfo& r) {
     w.key("seq").integer(r.seq);
     w.key("code").string(glink_result_code_name(r.code));
     w.key("origin").string(glink_origin_name(r.origin));
@@ -446,7 +446,7 @@ void write_result_fields(GlinkJsonWriter& w, const GlinkResultInfo& r) {
 }  // namespace
 
 size_t glink_encode_error(char* out, size_t cap, int object, GlinkError code, const char* message, const char* field) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     const char* name = (object >= 0 && object < static_cast<int>(GlinkObject::COUNT))
                            ? glink_object_name(static_cast<GlinkObject>(object))
                            : "error";
@@ -463,7 +463,7 @@ size_t glink_encode_failure(char* out, size_t cap, const GlinkFailure& f) {
 }
 
 size_t glink_encode_profile_list(char* out, size_t cap, const GlinkProfileEntry* entries, size_t count) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     begin_success(w, GlinkObject::GRIND_PROFILE);
     w.begin_array();
     for (size_t i = 0; i < count; i++) {
@@ -477,7 +477,7 @@ size_t glink_encode_profile_list(char* out, size_t cap, const GlinkProfileEntry*
 }
 
 size_t glink_encode_profile_entry(char* out, size_t cap, const GlinkProfileEntry& entry) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     begin_success(w, GlinkObject::GRIND_PROFILE);
     w.begin_object();
     write_entry_fields(w, entry);
@@ -487,7 +487,7 @@ size_t glink_encode_profile_entry(char* out, size_t cap, const GlinkProfileEntry
 }
 
 size_t glink_encode_profile_update(char* out, size_t cap, const GlinkProfileEntry& entry, bool changed, bool stored) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     begin_success(w, GlinkObject::GRIND_PROFILE);
     w.begin_object();
     write_entry_fields(w, entry);
@@ -498,7 +498,7 @@ size_t glink_encode_profile_update(char* out, size_t cap, const GlinkProfileEntr
 }
 
 size_t glink_encode_select(char* out, size_t cap, uint8_t select_profile) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     begin_success(w, GlinkObject::GRIND_PROFILE);
     w.begin_object().key("selectProfile").integer(select_profile).end_object();
     end_success(w);
@@ -506,7 +506,7 @@ size_t glink_encode_select(char* out, size_t cap, uint8_t select_profile) {
 }
 
 size_t glink_encode_start(char* out, size_t cap, uint32_t lead_in_ms) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     begin_success(w, GlinkObject::GRIND_CONTROL);
     w.begin_object().key("leadInMs").integer(lead_in_ms).end_object();
     end_success(w);
@@ -514,7 +514,7 @@ size_t glink_encode_start(char* out, size_t cap, uint32_t lead_in_ms) {
 }
 
 size_t glink_encode_stop(char* out, size_t cap) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     begin_success(w, GlinkObject::GRIND_CONTROL);
     w.begin_object().key("accepted").boolean(true).end_object();
     end_success(w);
@@ -522,7 +522,7 @@ size_t glink_encode_stop(char* out, size_t cap) {
 }
 
 size_t glink_encode_result_get(char* out, size_t cap, const GlinkResultInfo& result) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     begin_success(w, GlinkObject::GRIND_RESULT);
     w.begin_object();
     write_result_fields(w, result);
@@ -532,7 +532,7 @@ size_t glink_encode_result_get(char* out, size_t cap, const GlinkResultInfo& res
 }
 
 size_t glink_encode_base_info(char* out, size_t cap, const GlinkBaseInfo& info) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     w.begin_object().key("broadcast").begin_object().key("baseInfo").begin_object();
     w.key("releaseVer").integer(info.release_ver);
     w.key("snCode").string(info.sn_code);
@@ -550,7 +550,7 @@ size_t glink_encode_base_info(char* out, size_t cap, const GlinkBaseInfo& info) 
 }
 
 size_t glink_encode_period_info(char* out, size_t cap, const GlinkPeriodInfo& p) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     w.begin_object().key("broadcast").begin_object().key("periodInfo").begin_object();
     w.key("devState").string(glink_dev_state_name(p.dev_state));
     w.key("weight");
@@ -579,7 +579,7 @@ size_t glink_encode_period_info(char* out, size_t cap, const GlinkPeriodInfo& p)
 }
 
 size_t glink_encode_result_broadcast(char* out, size_t cap, const GlinkResultInfo& result) {
-    GlinkJsonWriter w(out, cap);
+    BleJsonWriter w(out, cap);
     w.begin_object().key("broadcast").begin_object().key("grindResult").begin_object();
     write_result_fields(w, result);
     w.end_object().end_object().end_object();

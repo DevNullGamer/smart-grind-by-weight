@@ -63,7 +63,7 @@ GlinkRx::GlinkRx() : reasm_(reasm_buf_, sizeof(reasm_buf_)) {}
 
 void GlinkRx::on_fragment(const uint8_t* packet, size_t len, uint32_t now_ms) {
     switch (reasm_.feed(packet, len, now_ms)) {
-        case GlinkFragmentResult::COMPLETE:
+        case BleFragmentResult::COMPLETE:
             if (pending_len_ != 0) {
                 overrun_ = true;
             } else {
@@ -71,14 +71,14 @@ void GlinkRx::on_fragment(const uint8_t* packet, size_t len, uint32_t now_ms) {
                 memcpy(pending_, reasm_.message(), pending_len_);
             }
             break;
-        case GlinkFragmentResult::BAD_FRAGMENT:
+        case BleFragmentResult::BAD_FRAGMENT:
             if (bad_window_.record(now_ms)) disconnect_ = true;
             break;
-        case GlinkFragmentResult::PAYLOAD_TOO_LARGE:
+        case BleFragmentResult::PAYLOAD_TOO_LARGE:
             too_large_ = true;
             break;
-        case GlinkFragmentResult::PARTIAL:
-        case GlinkFragmentResult::DISCARDED:
+        case BleFragmentResult::PARTIAL:
+        case BleFragmentResult::DISCARDED:
             break;
     }
 }
@@ -126,13 +126,13 @@ bool GlinkTx::commit(size_t len, uint16_t sequence) {
 
 size_t GlinkTx::peek(size_t packet_len, uint8_t* out, size_t out_cap) {
     if (len_ == 0) return 0;
-    const size_t packet = glink_packet_size(packet_len);
+    const size_t packet = ble_packet_size(packet_len);
     if (packet == 0) return 0;
     size_t payload = packet - GLINK_FRAME_HEADER_BYTES;
     if (payload > len_ - offset_) payload = len_ - offset_;
     const size_t total = GLINK_FRAME_HEADER_BYTES + payload;
     if (!out || out_cap < total) return 0;
-    glink_frame_header_write(out, sequence_, static_cast<uint16_t>(len_), static_cast<uint16_t>(offset_));
+    ble_frame_header_write(out, sequence_, static_cast<uint16_t>(len_), static_cast<uint16_t>(offset_));
     memcpy(out + GLINK_FRAME_HEADER_BYTES, buf_ + offset_, payload);
     peek_payload_ = payload;
     return total;

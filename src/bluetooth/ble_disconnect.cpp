@@ -1,4 +1,4 @@
-#include "glink_disconnect.h"
+#include "ble_disconnect.h"
 
 #include <cstdio>
 
@@ -28,14 +28,14 @@ constexpr NamedReason NAMED_REASONS[] = {
 
 }  // namespace
 
-const char* glink_disconnect_reason_name(uint8_t hci_code) {
+const char* ble_disconnect_reason_name(uint8_t hci_code) {
     for (const NamedReason& named : NAMED_REASONS) {
         if (named.code == hci_code) return named.name;
     }
     return nullptr;
 }
 
-void glink_disconnect_describe(char* out, size_t cap, int nimble_reason) {
+void ble_disconnect_describe(char* out, size_t cap, int nimble_reason) {
     if (out == nullptr || cap == 0) return;
     if (nimble_reason == 0) {
         snprintf(out, cap, "reason none");
@@ -47,7 +47,7 @@ void glink_disconnect_describe(char* out, size_t cap, int nimble_reason) {
         return;
     }
     const uint8_t hci = static_cast<uint8_t>(value - HCI_ERR_BASE);
-    const char* name = glink_disconnect_reason_name(hci);
+    const char* name = ble_disconnect_reason_name(hci);
     if (name != nullptr) {
         snprintf(out, cap, "reason 0x%02X (%s)", static_cast<unsigned>(hci), name);
     } else {
@@ -62,13 +62,13 @@ constexpr int TX_POWER_DBM[] = {-24, -21, -18, -15, -12, -9, -6, -3, 0, 3, 6, 9,
 
 }  // namespace
 
-bool glink_tx_power_level_dbm(int level, int* dbm) {
+bool ble_tx_power_level_dbm(int level, int* dbm) {
     if (dbm == nullptr || level < 0 || level >= static_cast<int>(sizeof(TX_POWER_DBM) / sizeof(TX_POWER_DBM[0]))) return false;
     *dbm = TX_POWER_DBM[level];
     return true;
 }
 
-void glink_format_dbm(char* out, size_t cap, int dbm) {
+void ble_format_dbm(char* out, size_t cap, int dbm) {
     if (out == nullptr || cap == 0) return;
     snprintf(out, cap, "%+d dBm", dbm);
 }

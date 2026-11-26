@@ -60,7 +60,7 @@ static void test_mode_resolve() {
 // ---- RX ----
 static std::vector<uint8_t> packet(uint16_t seq, uint16_t total, uint16_t offset, const std::string& payload) {
     std::vector<uint8_t> p(GLINK_FRAME_HEADER_BYTES + payload.size());
-    glink_frame_header_write(p.data(), seq, total, offset);
+    ble_frame_header_write(p.data(), seq, total, offset);
     memcpy(p.data() + GLINK_FRAME_HEADER_BYTES, payload.data(), payload.size());
     return p;
 }
@@ -150,8 +150,8 @@ static void test_tx_fragments_a_message_in_order() {
         const size_t n = tx.peek(20, out, sizeof(out));
         TEST_ASSERT_GREATER_THAN(GLINK_FRAME_HEADER_BYTES, n);
         TEST_ASSERT_TRUE(n <= 20);
-        GlinkFrameHeader h;
-        TEST_ASSERT_TRUE(glink_frame_header_parse(out, n, h));
+        BleFrameHeader h;
+        TEST_ASSERT_TRUE(ble_frame_header_parse(out, n, h));
         TEST_ASSERT_EQUAL(0x0102, h.sequence);
         TEST_ASSERT_EQUAL(msg.size(), h.total_length);
         TEST_ASSERT_EQUAL(rebuilt.size(), h.offset);
@@ -174,8 +174,8 @@ static void test_tx_follows_an_mtu_change_mid_message() {
     tx.advance();
     n = tx.peek(185, out, sizeof(out));  // the MTU grew: the rest goes in one packet
     TEST_ASSERT_EQUAL(GLINK_FRAME_HEADER_BYTES + 88, n);
-    GlinkFrameHeader h;
-    TEST_ASSERT_TRUE(glink_frame_header_parse(out, n, h));
+    BleFrameHeader h;
+    TEST_ASSERT_TRUE(ble_frame_header_parse(out, n, h));
     TEST_ASSERT_EQUAL(12, h.offset);
     tx.advance();
     TEST_ASSERT_TRUE(tx.idle());
@@ -349,8 +349,8 @@ static void test_effective_mtu_falls_back_to_the_stack_value() {
     s.set_mtu(glink_effective_mtu(0, 247));
     TEST_ASSERT_EQUAL(244, s.packet_len());
     // baseInfo (about 200 bytes) is then 1 packet instead of 17
-    TEST_ASSERT_EQUAL(1, glink_fragment_count(200, s.packet_len()));
-    TEST_ASSERT_EQUAL(17, glink_fragment_count(200, GLINK_DEFAULT_PACKET_BYTES));
+    TEST_ASSERT_EQUAL(1, ble_fragment_count(200, s.packet_len()));
+    TEST_ASSERT_EQUAL(17, ble_fragment_count(200, GLINK_DEFAULT_PACKET_BYTES));
 }
 
 static void test_session_handshake_timeout() {

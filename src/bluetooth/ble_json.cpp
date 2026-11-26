@@ -1,4 +1,4 @@
-#include "glink_json.h"
+#include "ble_json.h"
 #include <string.h>
 
 //------------------------------------------------------------------------------
@@ -10,7 +10,7 @@ struct Parser {
     const char* t;
     size_t n;
     size_t i;
-    GlinkJsonDoc* d;
+    BleJsonDoc* d;
 };
 
 bool is_ws(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
@@ -23,9 +23,9 @@ void skip_ws(Parser& p) {
     while (p.i < p.n && is_ws(p.t[p.i])) p.i++;
 }
 
-int new_node(Parser& p, GlinkJsonType type) {
-    if (p.d->count >= GLINK_JSON_MAX_NODES) return -1;
-    GlinkJsonNode& nd = p.d->nodes[p.d->count];
+int new_node(Parser& p, BleJsonType type) {
+    if (p.d->count >= BLE_JSON_MAX_NODES) return -1;
+    BleJsonNode& nd = p.d->nodes[p.d->count];
     nd.type = type;
     nd.key_len = 0;
     nd.end = static_cast<uint8_t>(p.d->count + 1);
@@ -36,7 +36,7 @@ int new_node(Parser& p, GlinkJsonType type) {
     return p.d->count++;
 }
 
-bool key_equals(const Parser& p, const GlinkJsonNode& a, size_t off, size_t len) {
+bool key_equals(const Parser& p, const BleJsonNode& a, size_t off, size_t len) {
     return a.key_len == len && memcmp(p.t + a.key_off, p.t + off, len) == 0;
 }
 
@@ -101,7 +101,7 @@ bool parse_number(Parser& p, int node) {
     return true;
 }
 
-bool parse_literal(Parser& p, int node, const char* word, GlinkJsonType type) {
+bool parse_literal(Parser& p, int node, const char* word, BleJsonType type) {
     const size_t len = strlen(word);
     if (p.n - p.i < len || memcmp(p.t + p.i, word, len) != 0) return false;
     p.i += len;
@@ -116,23 +116,23 @@ bool parse_value(Parser& p, int node, int depth) {
     const char c = p.t[p.i];
     if (c == '{') return parse_object(p, node, depth + 1);
     if (c == '"') {
-        p.d->nodes[node].type = GlinkJsonType::STRING;
+        p.d->nodes[node].type = BleJsonType::STRING;
         return parse_string(p, node);
     }
     if (c == '-' || is_digit(c)) {
-        p.d->nodes[node].type = GlinkJsonType::NUMBER;
+        p.d->nodes[node].type = BleJsonType::NUMBER;
         return parse_number(p, node);
     }
-    if (c == 't') return parse_literal(p, node, "true", GlinkJsonType::TRUE_VALUE);
-    if (c == 'f') return parse_literal(p, node, "false", GlinkJsonType::FALSE_VALUE);
-    if (c == 'n') return parse_literal(p, node, "null", GlinkJsonType::NULL_VALUE);
+    if (c == 't') return parse_literal(p, node, "true", BleJsonType::TRUE_VALUE);
+    if (c == 'f') return parse_literal(p, node, "false", BleJsonType::FALSE_VALUE);
+    if (c == 'n') return parse_literal(p, node, "null", BleJsonType::NULL_VALUE);
     return false;  // arrays and everything else
 }
 
 // p.i is at '{'; `node` is this object's node; depth counts this object (the root is 1).
 bool parse_object(Parser& p, int node, int depth) {
     if (depth > GLINK_JSON_MAX_DEPTH) return false;
-    p.d->nodes[node].type = GlinkJsonType::OBJECT;
+    p.d->nodes[node].type = BleJsonType::OBJECT;
     p.i++;
     skip_ws(p);
     if (p.i < p.n && p.t[p.i] == '}') {
@@ -143,7 +143,7 @@ bool parse_object(Parser& p, int node, int depth) {
     int members = 0;
     while (true) {
         skip_ws(p);
-        const int child = new_node(p, GlinkJsonType::NULL_VALUE);
+        const int child = new_node(p, BleJsonType::NULL_VALUE);
         if (child < 0) return false;
         if (!parse_key(p, child, node)) return false;
         skip_ws(p);
@@ -172,7 +172,7 @@ bool parse_object(Parser& p, int node, int depth) {
 
 }  // namespace
 
-bool glink_json_parse(const char* text, size_t len, GlinkJsonDoc& doc) {
+bool ble_json_parse(const char* text, size_t len, BleJsonDoc& doc) {
     doc.text = text;
     doc.len = len;
     doc.count = 0;
@@ -180,36 +180,36 @@ bool glink_json_parse(const char* text, size_t len, GlinkJsonDoc& doc) {
     Parser p{text, len, 0, &doc};
     skip_ws(p);
     if (p.i >= p.n || p.t[p.i] != '{') return false;
-    const int root = new_node(p, GlinkJsonType::OBJECT);
+    const int root = new_node(p, BleJsonType::OBJECT);
     if (root < 0 || !parse_object(p, root, 1)) return false;
     skip_ws(p);
     return p.i == p.n;
 }
 
-int glink_json_first_member(const GlinkJsonDoc& doc, int object) {
-    if (object < 0 || object >= doc.count || doc.nodes[object].type != GlinkJsonType::OBJECT) return -1;
+int ble_json_first_member(const BleJsonDoc& doc, int object) {
+    if (object < 0 || object >= doc.count || doc.nodes[object].type != BleJsonType::OBJECT) return -1;
     return doc.nodes[object].members > 0 ? object + 1 : -1;
 }
 
-int glink_json_next_member(const GlinkJsonDoc& doc, int object, int member) {
+int ble_json_next_member(const BleJsonDoc& doc, int object, int member) {
     const int next = doc.nodes[member].end;
     return next < doc.nodes[object].end ? next : -1;
 }
 
-int glink_json_find(const GlinkJsonDoc& doc, int object, const char* key) {
-    for (int m = glink_json_first_member(doc, object); m >= 0; m = glink_json_next_member(doc, object, m)) {
-        if (glink_json_key_is(doc, m, key)) return m;
+int ble_json_find(const BleJsonDoc& doc, int object, const char* key) {
+    for (int m = ble_json_first_member(doc, object); m >= 0; m = ble_json_next_member(doc, object, m)) {
+        if (ble_json_key_is(doc, m, key)) return m;
     }
     return -1;
 }
 
-bool glink_json_key_is(const GlinkJsonDoc& doc, int node, const char* key) {
-    const GlinkJsonNode& nd = doc.nodes[node];
+bool ble_json_key_is(const BleJsonDoc& doc, int node, const char* key) {
+    const BleJsonNode& nd = doc.nodes[node];
     return strlen(key) == nd.key_len && memcmp(doc.text + nd.key_off, key, nd.key_len) == 0;
 }
 
-size_t glink_json_key(const GlinkJsonDoc& doc, int node, char* out, size_t cap) {
-    const GlinkJsonNode& nd = doc.nodes[node];
+size_t ble_json_key(const BleJsonDoc& doc, int node, char* out, size_t cap) {
+    const BleJsonNode& nd = doc.nodes[node];
     size_t n = nd.key_len;
     if (cap == 0) return 0;
     if (n > cap - 1) n = cap - 1;
@@ -218,14 +218,14 @@ size_t glink_json_key(const GlinkJsonDoc& doc, int node, char* out, size_t cap) 
     return n;
 }
 
-bool glink_json_string_is(const GlinkJsonDoc& doc, int node, const char* value) {
-    const GlinkJsonNode& nd = doc.nodes[node];
-    return nd.type == GlinkJsonType::STRING && strlen(value) == nd.val_len &&
+bool ble_json_string_is(const BleJsonDoc& doc, int node, const char* value) {
+    const BleJsonNode& nd = doc.nodes[node];
+    return nd.type == BleJsonType::STRING && strlen(value) == nd.val_len &&
            memcmp(doc.text + nd.val_off, value, nd.val_len) == 0;
 }
 
-size_t glink_json_string(const GlinkJsonDoc& doc, int node, char* out, size_t cap) {
-    const GlinkJsonNode& nd = doc.nodes[node];
+size_t ble_json_string(const BleJsonDoc& doc, int node, char* out, size_t cap) {
+    const BleJsonNode& nd = doc.nodes[node];
     size_t n = nd.val_len;
     if (cap == 0) return 0;
     if (n > cap - 1) n = cap - 1;
@@ -234,8 +234,8 @@ size_t glink_json_string(const GlinkJsonDoc& doc, int node, char* out, size_t ca
     return n;
 }
 
-void glink_json_number_tenths(const GlinkJsonDoc& doc, int node, int64_t* tenths) {
-    const GlinkJsonNode& nd = doc.nodes[node];
+void ble_json_number_tenths(const BleJsonDoc& doc, int node, int64_t* tenths) {
+    const BleJsonNode& nd = doc.nodes[node];
     const char* s = doc.text + nd.val_off;
     const char* e = s + nd.val_len;
     bool neg = false;
@@ -254,8 +254,8 @@ void glink_json_number_tenths(const GlinkJsonDoc& doc, int node, int64_t* tenths
     *tenths = neg ? -t : t;
 }
 
-bool glink_json_number_integer(const GlinkJsonDoc& doc, int node, int64_t* value) {
-    const GlinkJsonNode& nd = doc.nodes[node];
+bool ble_json_number_integer(const BleJsonDoc& doc, int node, int64_t* value) {
+    const BleJsonNode& nd = doc.nodes[node];
     const char* s = doc.text + nd.val_off;
     const char* e = s + nd.val_len;
     bool neg = false;
@@ -278,11 +278,11 @@ bool glink_json_number_integer(const GlinkJsonDoc& doc, int node, int64_t* value
 //------------------------------------------------------------------------------
 // Writer
 //------------------------------------------------------------------------------
-GlinkJsonWriter::GlinkJsonWriter(char* buf, size_t cap) : buf_(buf), cap_(cap) {
+BleJsonWriter::BleJsonWriter(char* buf, size_t cap) : buf_(buf), cap_(cap) {
     if (cap_ > 0) buf_[0] = '\0';
 }
 
-void GlinkJsonWriter::put(char c) {
+void BleJsonWriter::put(char c) {
     if (len_ + 1 >= cap_) {  // keep room for the terminating NUL
         ok_ = false;
         return;
@@ -291,11 +291,11 @@ void GlinkJsonWriter::put(char c) {
     buf_[len_] = '\0';
 }
 
-void GlinkJsonWriter::put_text(const char* s) {
+void BleJsonWriter::put_text(const char* s) {
     while (*s) put(*s++);
 }
 
-void GlinkJsonWriter::value_start() {
+void BleJsonWriter::value_start() {
     if (after_key_) {
         after_key_ = false;
         return;
@@ -304,7 +304,7 @@ void GlinkJsonWriter::value_start() {
     need_comma_[depth_] = true;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::begin_object() {
+BleJsonWriter& BleJsonWriter::begin_object() {
     value_start();
     put('{');
     if (depth_ < MAX_DEPTH) {
@@ -316,13 +316,13 @@ GlinkJsonWriter& GlinkJsonWriter::begin_object() {
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::end_object() {
+BleJsonWriter& BleJsonWriter::end_object() {
     put('}');
     if (depth_ > 0) depth_--;
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::begin_array() {
+BleJsonWriter& BleJsonWriter::begin_array() {
     value_start();
     put('[');
     if (depth_ < MAX_DEPTH) {
@@ -334,13 +334,13 @@ GlinkJsonWriter& GlinkJsonWriter::begin_array() {
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::end_array() {
+BleJsonWriter& BleJsonWriter::end_array() {
     put(']');
     if (depth_ > 0) depth_--;
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::key(const char* name) {
+BleJsonWriter& BleJsonWriter::key(const char* name) {
     if (need_comma_[depth_]) put(',');
     need_comma_[depth_] = true;
     put('"');
@@ -351,7 +351,7 @@ GlinkJsonWriter& GlinkJsonWriter::key(const char* name) {
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::string(const char* value) {
+BleJsonWriter& BleJsonWriter::string(const char* value) {
     value_start();
     put('"');
     for (const char* s = value; *s; s++) {
@@ -372,7 +372,7 @@ GlinkJsonWriter& GlinkJsonWriter::string(const char* value) {
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::integer(int64_t value) {
+BleJsonWriter& BleJsonWriter::integer(int64_t value) {
     value_start();
     char tmp[24];
     int n = 0;
@@ -386,7 +386,7 @@ GlinkJsonWriter& GlinkJsonWriter::integer(int64_t value) {
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::tenths(int32_t value) {
+BleJsonWriter& BleJsonWriter::tenths(int32_t value) {
     value_start();
     int64_t v = value;
     if (v < 0) {
@@ -406,13 +406,13 @@ GlinkJsonWriter& GlinkJsonWriter::tenths(int32_t value) {
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::boolean(bool value) {
+BleJsonWriter& BleJsonWriter::boolean(bool value) {
     value_start();
     put_text(value ? "true" : "false");
     return *this;
 }
 
-GlinkJsonWriter& GlinkJsonWriter::null() {
+BleJsonWriter& BleJsonWriter::null() {
     value_start();
     put_text("null");
     return *this;

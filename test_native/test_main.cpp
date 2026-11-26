@@ -38,8 +38,8 @@ void run_grind_history_tests();
 void run_grind_history_store_tests();
 void run_portal_insights_tests();
 void run_screen_power_tests();
-void run_glink_frame_tests();
-void run_glink_json_tests();
+void run_ble_frame_tests();
+void run_ble_json_tests();
 void run_glink_messages_tests();
 void run_glink_decide_tests();
 void run_glink_session_tests();
@@ -47,7 +47,7 @@ void run_glink_gate_tests();
 void run_glink_start_tests();
 void run_grind_size_tests();
 void run_grind_rpm_tests();
-void run_glink_disconnect_tests();
+void run_ble_disconnect_tests();
 
 void setUp() {}
 void tearDown() {}
@@ -90,8 +90,8 @@ int main() {
     run_grind_history_store_tests();
     run_portal_insights_tests();
     run_screen_power_tests();
-    run_glink_frame_tests();
-    run_glink_json_tests();
+    run_ble_frame_tests();
+    run_ble_json_tests();
     run_glink_messages_tests();
     run_glink_decide_tests();
     run_glink_session_tests();
@@ -99,6 +99,6 @@ int main() {
     run_glink_start_tests();
     run_grind_size_tests();
     run_grind_rpm_tests();
-    run_glink_disconnect_tests();
+    run_ble_disconnect_tests();
     return UNITY_END();
 }

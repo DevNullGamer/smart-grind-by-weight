@@ -38,7 +38,7 @@ GRIND_UNIT_MAX_LEN = 6
 RPM_MAX = 9999
 START_LEAD_IN_MS = 3000
 WRITE_MIN_INTERVAL_MS = 1000
-MAX_NODES = 96  # mirrors GLINK_JSON_MAX_NODES; the C++ reader runs out of nodes beyond it
+MAX_NODES = 96  # mirrors BLE_JSON_MAX_NODES; the C++ reader runs out of nodes beyond it
 
 _U32 = 0xFFFFFFFF
 

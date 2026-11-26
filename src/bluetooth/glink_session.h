@@ -2,7 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "../config/bluetooth.h"
-#include "glink_frame.h"
+#include "ble_frame.h"
 #include "glink_messages.h"
 
 // GLink link session (docs/GLINK-PROTOCOL.md sections 2, 3.3, 7.4 and 8, plan chg020 4.7): the pure state the
@@ -80,8 +80,8 @@ public:
 private:
     uint8_t reasm_buf_[GLINK_MAX_REQUEST_BYTES];
     uint8_t pending_[GLINK_MAX_REQUEST_BYTES];
-    GlinkReassembler reasm_;
-    GlinkBadFrameWindow bad_window_;
+    BleReassembler reasm_;
+    BleBadFrameWindow bad_window_;
     size_t pending_len_ = 0;
     bool too_large_ = false;
     bool overrun_ = false;

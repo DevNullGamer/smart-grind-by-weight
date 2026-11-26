@@ -25,7 +25,7 @@
 #include "../controllers/grind_controller.h"
 #include "../network/portal_stop.h"
 #include "glink_decide.h"
-#include "glink_disconnect.h"
+#include "ble_disconnect.h"
 #include "glink_gate.h"
 #include <host/ble_hs.h>
 
@@ -140,7 +140,7 @@ static ble_gap_event_listener gap_event_listener;
 static int gap_event_listener_fn(ble_gap_event* event, void* arg) {
     if (event->type != BLE_GAP_EVENT_DISCONNECT) return 0;
     char reason[48];
-    glink_disconnect_describe(reason, sizeof(reason), event->disconnect.reason);
+    ble_disconnect_describe(reason, sizeof(reason), event->disconnect.reason);
     static_cast<BluetoothManager*>(arg)->log("BLE: disconnect %s, conn handle %u\n", reason,
                                              static_cast<unsigned>(event->disconnect.conn.conn_handle));
     return 0;
@@ -1639,8 +1639,8 @@ void BluetoothManager::radio_diag_tick(uint32_t now_ms) {
         rssi_failure_logged_ = false;
         int tx_dbm = 0;
         char tx_text[16];
-        if (glink_tx_power_level_dbm(static_cast<int>(esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT)), &tx_dbm)) {
-            glink_format_dbm(tx_text, sizeof(tx_text), tx_dbm);
+        if (ble_tx_power_level_dbm(static_cast<int>(esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT)), &tx_dbm)) {
+            ble_format_dbm(tx_text, sizeof(tx_text), tx_dbm);
             log("BLE: TX power %s\n", tx_text);
         } else {
             log("BLE: TX power unknown\n");
@@ -1660,7 +1660,7 @@ void BluetoothManager::radio_diag_tick(uint32_t now_ms) {
         return;
     }
     char rssi_text[16];
-    glink_format_dbm(rssi_text, sizeof(rssi_text), rssi);
+    ble_format_dbm(rssi_text, sizeof(rssi_text), rssi);
     log("BLE: RSSI %s, conn handle %u\n", rssi_text, static_cast<unsigned>(connection_id));
 }
 
