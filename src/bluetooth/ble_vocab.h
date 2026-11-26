@@ -195,3 +195,25 @@ private:
     bool have_last_ = false;
     uint32_t last_ms_ = 0;
 };
+
+//------------------------------------------------------------------------------
+// Neutral spellings (chg006 step 5)
+//------------------------------------------------------------------------------
+// The jaapp-gbw layer (jgbw_*) uses only these Ble* names and the JGBW_* / BLE_JGBW_* constants, so the GLink layer can be
+// deleted and the Glink* names flipped to these without touching it. Purely additive: nothing above changes.
+constexpr size_t BLE_UNIT_BUF = GLINK_UNIT_BUF;
+constexpr size_t BLE_FIELD_BUF = GLINK_FIELD_BUF;
+
+using BleError = GlinkError;
+using BleFailure = GlinkFailure;
+using BleDevState = GlinkDevState;
+using BlePhase = GlinkPhase;
+using BleResultCode = GlinkResultCode;
+using BleOrigin = GlinkOrigin;
+using BleMode = GlinkMode;
+using BleProfileEntry = GlinkProfileEntry;
+using BlePeriodInfo = GlinkPeriodInfo;
+using BleResultInfo = GlinkResultInfo;
+using BleScreen = GlinkScreen;
+using BleStartBlock = GlinkStartBlock;
+using BleWriteLimiter = GlinkWriteLimiter;
