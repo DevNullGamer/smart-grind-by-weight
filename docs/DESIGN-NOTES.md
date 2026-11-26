@@ -1575,7 +1575,7 @@ request/response pair through parser, router, decisions and encoders).
 - **Feature gate.** `BLE_JGBW_UI_WIRED` (`config/bluetooth.h`) is 0 until the UI task has a controller that answers the jaapp-gbw mailbox
   (step 7). While 0: `jgbw_device_caps()` is all false, so `baseInfo.caps` advertises no capability and the parser answers `UNKNOWN_OP` to
   `grindProfile get/set` and `grindRun start`; the mailbox is never attached (`submit()` fails, nothing is ever filed) and the snapshot is never
-  published (reads answer `UI_BUSY`, `periodInfo` is `UNKNOWN`). `appHello`, `stop` and `grindResult get` work either way. Three independent
+  published (reads answer `UI_BUSY`, `periodInfo` is `UNKNOWN`). Only `appHello` and `stop` work with the gate closed; `grindResult get` answers `UI_BUSY` and no `grindResult` is broadcast until the snapshot is published. Three independent
   layers (caps, parser, gate not attached), plus `tools/tests/test_jgbw_ble_guard.py`, which keeps the flag at 0 while no `jgbw_controller.*` exists.
   Step 7 flips it together with the controller; no partial build can advertise weight grinding.
 - **Routing** is the pure `jgbw_route()`: handshake gate and pending rule first (a `stop` passes both), then `appHello`, `stop`

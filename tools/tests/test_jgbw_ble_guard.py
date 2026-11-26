@@ -44,6 +44,10 @@ def test_the_ui_gate_is_open_only_when_a_jgbw_controller_exists():
     else:
         names = {p.name for p in controller}
         assert {"jgbw_controller.h", "jgbw_controller.cpp"} <= names
+        # an open gate needs the controller to attach the gate and publish its snapshot
+        text = _code("".join(_read(p) for p in controller if p.suffix == ".cpp"))
+        assert re.search(r"jgbw_command_gate\s*\.\s*attach_ui\s*\(\s*true", text)
+        assert re.search(r"jgbw_command_gate\s*\.\s*publish\s*\(", text)
 
 
 def test_nothing_attaches_the_jgbw_gate_while_the_flag_is_off():
@@ -58,7 +62,10 @@ def test_base_info_capabilities_come_only_from_the_gate():
     assert code.count("jgbw_encode_base_info(") == 1
     # both the parser and baseInfo take the device capabilities from jgbw_device_caps(BLE_JGBW_UI_WIRED != 0), nothing else
     assert code.count("jgbw_device_caps(BLE_JGBW_UI_WIRED != 0)") == 2
-    assert "caps.grind_by_weight = true" not in code and "caps.profile = true" not in code
+    assert code.count("info.caps") == 1  # baseInfo takes its caps in one place
+    assert "JgbwCaps{" not in code and "JgbwCaps(" not in code
+    for flag in ("grind_by_weight", "profile", "grind_size", "rpm"):
+        assert f"caps.{flag} = true" not in code, flag
     assert not re.search(r"JgbwCaps\s+\w+\s*=\s*\{?\s*true", code)
     decide = _code(_read(BT / "jgbw_decide.cpp"))
     body = _body(decide, "JgbwCaps jgbw_device_caps(bool ui_wired)")

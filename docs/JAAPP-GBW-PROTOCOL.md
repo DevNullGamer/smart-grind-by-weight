@@ -15,7 +15,7 @@ every object, operation and error code, number and grind size cases, hostile `ba
 |---|---|
 | Protocol name (`device` in `baseInfo`, also the advertised BLE name) | `jaapp-gbw` |
 | Protocol version (`proto` in `baseInfo`) | 1 |
-| Status | v1; the firmware serves the transport, the handshake, `stop` and `grindResult` and advertises every capability as false until its UI side is wired (chg006 step 7) |
+| Status | v1; the firmware serves the transport, the handshake and `stop`, reports `devState` UNKNOWN and advertises every capability as false until its UI side is wired (chg006 step 7) |
 | Conventions | the Bookoo Motto80 BLE protocol (transport, envelopes, handshake, broadcasts, error object) |
 | Document language | English; field names and codes are case-sensitive |
 

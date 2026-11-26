@@ -7,6 +7,7 @@
 #include <vector>
 #include "bluetooth/jgbw_decide.h"
 #include "bluetooth/ble_frame.h"
+#include "bluetooth/glink_decide.h"
 #include "jgbw_vectors.h"
 
 // Host tests of the jaapp-gbw decisions (src/bluetooth/jgbw_decide.*): the state table of 7.1 (against the vectors), the BLE-task
@@ -225,6 +226,16 @@ static void test_start_block_error() {
             found = found || b.s == ble_error_code(jgbw_start_block_error(static_cast<BleStartBlock>(i), &msg));
         }
         TEST_ASSERT_TRUE_MESSAGE(found, b.s.c_str());
+    }
+}
+
+// The neutral helper the shared blocked mapping and the jaapp-gbw texts use equals the GLink code for every start block
+static void test_start_block_code_equals_the_glink_one() {
+    const char* msg = nullptr;
+    for (int b = 0; b <= static_cast<int>(BleStartBlock::MOTOR_FAULT); b++) {
+        const BleStartBlock block = static_cast<BleStartBlock>(b);
+        TEST_ASSERT_EQUAL(glink_start_block_error(block, &msg), ble_start_block_code(block));
+        TEST_ASSERT_EQUAL(glink_start_block_error(block, &msg), jgbw_start_block_error(block, &msg));
     }
 }
 
@@ -559,6 +570,7 @@ void run_jgbw_decide_tests() {
     RUN_TEST(test_write_interval);
     RUN_TEST(test_start_order_matches_vectors);
     RUN_TEST(test_start_block_error);
+    RUN_TEST(test_start_block_code_equals_the_glink_one);
     RUN_TEST(test_blocked_equals_the_start_refusal_on_every_screen);
     RUN_TEST(test_set_replaces_the_whole_profile);
     RUN_TEST(test_set_compare_first_and_rate_limit);
