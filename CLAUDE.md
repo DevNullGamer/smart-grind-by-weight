@@ -72,7 +72,7 @@ Key components, grind phases, purge/prime, time-mode pulses, Grind Settings pref
 - "GaggiMate link" (Bluetooth page, touch-only, default off) = LINK_ONLY: no timers, only the GLink characteristics work; old OTA/data/sysinfo/diagnostics services stay closed.
 - GaggiMate's own Bluetooth tab reconnects the grinder (chg025), so the single BLE client slot stays taken: BLE tools and WiFi updates are blocked until Forget, standby or "GaggiMate link" off. No Disconnect button.
 - The grinder logs disconnect reason, TX power and RSSI (every 5 s); the GaggiMate driver logs the same on its serial output (no card). See "Auto-reconnect and link diagnostics (chg023)".
-- Files shared by `gaggimate-plugin/` and `src/bluetooth/` stay byte-identical (`test_gaggimate_plugin_contract.py`); `src/config/bluetooth.h` GLINK_ constants, the spec tables and `tools/tests/glink_vectors.json` move together (`test_glink_contract.py`).
+- `src/config/bluetooth.h` GLINK_ constants, the spec tables and `tools/tests/glink_vectors.json` move together (`test_glink_contract.py`).
 - The GaggiMate plugin is a driver for GaggiMate's BluetoothDevices grinder framework, pinned to 2e64abd with four patches (chg025, chg026; "GaggiMate grinder driver (chg025)"). Its staged checks run only in a fresh clone (never the user's checkout), and `pio` only from PowerShell (Git Bash corrupts tool-esptoolpy); see `docs/DEVELOPMENT.md`.
 - Save grind weight as dose (plugin, always on): the `grinder:grind:finished` handler only records; only `GLinkPlugin::applyPendingDose()` writes the profile dose, on the loop task, under `getProcessLock()`. Rules: `docs/DESIGN-NOTES.md` "GaggiMate grinder driver (chg025)".
 
@@ -100,4 +100,4 @@ Key components, grind phases, purge/prime, time-mode pulses, Grind Settings pref
 * When a feature has been added and tested, update the docs too.
 * Use the `src/config/constants.h` aggregation file to include constants and settings; do not refer to config files directly.
 * `LOG_BLE(...)` (`src/config/logging.h`) is just `Serial.printf`, not a BLE log; BLE-specific verbose output is `LOG_BLE_DEBUG` behind `ENABLE_BLE_DEBUG_VERBOSE`.
-* CI (`.github/workflows/ci.yml`, also gates `release.yml`) runs ruff (errors only), compileall, pytest (`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`) and the native tests; run them before pushing (commands in `docs/DEVELOPMENT.md`). The GaggiMate plugin host tests (`sh gaggimate-plugin/scripts/run_host_tests.sh`) are not in CI. `firmware_cache/<env>/` keeps the newest 20 builds; `tools/web-flasher/firmware/` is generated, never commit it.
+* CI (`.github/workflows/ci.yml`, also gates `release.yml`) runs ruff (errors only), compileall, pytest (`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`) and the native tests; run them before pushing (commands in `docs/DEVELOPMENT.md`). `firmware_cache/<env>/` keeps the newest 20 builds; `tools/web-flasher/firmware/` is generated, never commit it.

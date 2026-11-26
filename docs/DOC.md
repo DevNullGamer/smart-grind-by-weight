@@ -512,7 +512,7 @@ Bluetooth can be configured in **Menu → Bluetooth** with optional auto-startup
 
 ### GaggiMate link (GLink)
 
-**Menu → Bluetooth → GaggiMate link** (off by default, touchscreen only) lets a GaggiMate, or any program that speaks the GLink protocol, talk to the grinder over Bluetooth Low Energy. The protocol is specified in [GLINK-PROTOCOL.md](GLINK-PROTOCOL.md); the GaggiMate side is a prototype in [`gaggimate-plugin/`](../gaggimate-plugin/README.md).
+**Menu → Bluetooth → GaggiMate link** (off by default, touchscreen only) lets a GaggiMate, or any program that speaks the GLink protocol, talk to the grinder over Bluetooth Low Energy. The protocol is specified in [GLINK-PROTOCOL.md](GLINK-PROTOCOL.md); the GaggiMate side is a driver in GaggiMate's own repository (no longer kept in this one).
 
 - **What a connected device can do:** read the state and the live weight, read the profiles, select a profile, set the dose (and a display-only grind size and rpm) of the fourth profile, start a grind, and stop it.
 - **Persistent link:** with the link on, the grinder keeps advertising for GLink without the 30 and 5 minute Bluetooth timers. In this mode only GLink works: the Bluetooth update, data export and device-info services stay closed. The normal **Bluetooth → Enabled** switch behaves as before and also serves GLink. The Bluetooth page shows "GaggiMate: listening / connected / linked", and, only while Bluetooth Enabled is off, the Bluetooth symbol is grey while listening and green while a device is linked (with Enabled on, the normal colours apply).
