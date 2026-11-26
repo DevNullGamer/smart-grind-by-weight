@@ -147,6 +147,15 @@
 #define JGBW_PERIOD_GRINDING_SLOW_MS 1000                                      // periodInfo while GRINDING, ATT MTU below that
 #define JGBW_FAST_MTU_MIN 100                                                  // ATT MTU from which the fast grinding cadence is used
 
+// Device-side jaapp-gbw knobs that are not part of the protocol tables (twins of the BLE_GLINK_ block above, same values;
+// the BLE_ prefix keeps them out of the JGBW_ contract check in tools/tests/test_jgbw_contract.py).
+#define BLE_JGBW_TX_PACE_MS 20                                                 // Pacing window of notifications (the Bluetooth task ticks every 20 ms)
+#define BLE_JGBW_TX_FRAGMENTS_PER_PACE 2                                       // Fragments sent per pacing window
+#define BLE_JGBW_BASE_INFO_SN_HEX_LEN 12                                       // snCode: 12 lower-case hex digits of the factory MAC
+#define BLE_JGBW_SNAPSHOT_PUBLISH_MS 100                                       // The UI task republishes the snapshot at least this often while a client is linked
+#define BLE_JGBW_SNAPSHOT_STALE_MS 1000                                        // A snapshot older than this is not trusted (reads and periodInfo fall back, requests get UI_BUSY)
+#define BLE_JGBW_UI_RUN_TIMEOUT_MS 2000                                        // A request the UI task took but did not finish within this long is answered UI_BUSY
+
 //------------------------------------------------------------------------------
 // BLE TIMEOUT SETTINGS
 //------------------------------------------------------------------------------
