@@ -51,6 +51,7 @@ void run_ble_disconnect_tests();
 void run_jgbw_messages_tests();
 void run_jgbw_decide_tests();
 void run_jgbw_session_tests();
+void run_jgbw_gate_tests();
 
 void setUp() {}
 void tearDown() {}
@@ -106,5 +107,6 @@ int main() {
     run_jgbw_messages_tests();
     run_jgbw_decide_tests();
     run_jgbw_session_tests();
+    run_jgbw_gate_tests();
     return UNITY_END();
 }
