@@ -48,6 +48,7 @@ void run_glink_start_tests();
 void run_grind_size_tests();
 void run_grind_rpm_tests();
 void run_ble_disconnect_tests();
+void run_jgbw_messages_tests();
 
 void setUp() {}
 void tearDown() {}
@@ -100,5 +101,6 @@ int main() {
     run_grind_size_tests();
     run_grind_rpm_tests();
     run_ble_disconnect_tests();
+    run_jgbw_messages_tests();
     return UNITY_END();
 }
