@@ -227,3 +227,17 @@ using BleResultInfo = GlinkResultInfo;
 using BleScreen = GlinkScreen;
 using BleStartBlock = GlinkStartBlock;
 using BleWriteLimiter = GlinkWriteLimiter;
+
+// The same for the functions (forwarders, so 12d only has to rename the bodies).
+inline const char* ble_error_code(BleError error) { return glink_error_code(error); }
+inline bool ble_set_failure(BleFailure& failure, BleError code, const char* message, const char* field, int object) {
+    return glink_set_failure(failure, code, message, field, object);
+}
+inline const char* ble_dev_state_name(BleDevState state) { return glink_dev_state_name(state); }
+inline const char* ble_phase_name(BlePhase phase) { return glink_phase_name(phase); }
+inline const char* ble_result_code_name(BleResultCode code) { return glink_result_code_name(code); }
+inline bool ble_write_interval_ok(bool have_last, uint32_t last_store_ms, uint32_t now_ms) {
+    return glink_write_interval_ok(have_last, last_store_ms, now_ms);
+}
+inline BleDevState ble_dev_state(BleScreen screen, BleStartBlock block) { return glink_dev_state(screen, block); }
+inline BleError ble_blocked(BleDevState state, BleStartBlock block) { return glink_blocked(state, block); }

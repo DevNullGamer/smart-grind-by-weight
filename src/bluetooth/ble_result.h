@@ -60,3 +60,6 @@ private:
 // Who started the grind: a result carries BLE or WEB when its session id is the one a GLink / web start recorded, else TOUCH (button, auto
 // start). 0 = no such start (session ids are 1-based).
 GlinkOrigin glink_origin_of_session(uint32_t session_id, uint32_t ble_session_id, uint32_t web_session_id);
+
+// Neutral spelling for the jaapp-gbw layer (chg006 step 5; see ble_vocab.h): the same class.
+using BleResultFeed = GlinkResultFeed;
