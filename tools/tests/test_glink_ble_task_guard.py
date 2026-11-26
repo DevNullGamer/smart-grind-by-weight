@@ -35,7 +35,7 @@ def test_new_glink_files_have_no_ui_or_storage_access():
             scanned += 1
             code_lines += sum(1 for line in code.splitlines() if line.strip())
     # a guard that scans nothing must fail, not pass
-    assert scanned >= 18, scanned
+    assert scanned == 2 * len(GLINK_FILES) - len(HEADER_ONLY), scanned  # every listed file, header and source
     assert code_lines > 500, code_lines
 
 
