@@ -105,6 +105,49 @@
 #define BLE_GLINK_UI_RUN_TIMEOUT_MS 2000                                       // A request the UI task took but did not finish within this long is answered UI_BUSY
 
 //------------------------------------------------------------------------------
+// JGBW (jaapp-gbw v1) SERVICE: constants only, defined by docs/JAAPP-GBW-PROTOCOL.md
+//------------------------------------------------------------------------------
+// Scheme (analogue of the Bookoo Motto80 UUIDs): 6a676277 = ASCII "jgbw", tail 6a6161707021 = ASCII "jaapp!".
+// The two middle groups (4aff, b7f7) were drawn at random, in the shape of a version-4 UUID with the RFC variant bits.
+// Collision check (chg006 step 2): none of the UUIDs above, of the GLINK_ block, of Motto80 or of the Nordic UART service
+// equals one of these, and none shares the 6a676277 prefix.
+// tools/tests/test_jgbw_contract.py keeps this block, the spec tables and tools/tests/jgbw_vectors.json equal.
+#define JGBW_PROTOCOL_NAME "jaapp-gbw"                                         // baseInfo.device and the advertised name (the advertised name itself is BLE_DEVICE_NAME)
+#define JGBW_SERVICE_UUID "6a676277-0001-4aff-b7f7-6a6161707021"               // Primary service
+#define JGBW_RX_CHAR_UUID "6a676277-0002-4aff-b7f7-6a6161707021"               // RX (client -> device): Write, Write Without Response
+#define JGBW_TX_CHAR_UUID "6a676277-0003-4aff-b7f7-6a6161707021"               // TX (device -> client): Notify
+
+#define JGBW_PROTO_VERSION 1                                                   // "proto" in baseInfo
+#define JGBW_FRAME_MAGIC 0xA5                                                  // Fragment frame v1: first byte
+#define JGBW_FRAME_VERSION 0x01                                                // Fragment frame v1: second byte
+#define JGBW_FRAME_HEADER_BYTES 8                                              // magic, version, sequence, totalLength, offset
+#define JGBW_DEFAULT_PACKET_BYTES 20                                           // Packet size when the ATT MTU is unknown (MTU 23)
+#define JGBW_MAX_PACKET_BYTES 512                                              // Packet size is at most min(ATT MTU - 3, this)
+#define JGBW_MAX_MESSAGE_BYTES 4096                                            // totalLength above this is a bad frame (Motto80 limit)
+#define JGBW_MAX_REQUEST_BYTES 512                                             // Larger requests: PAYLOAD_TOO_LARGE
+#define JGBW_MAX_REPLY_BYTES 1024                                              // Largest response or broadcast
+#define JGBW_REASSEMBLY_TIMEOUT_MS 2000                                        // Gap between fragments after which a message is dropped
+#define JGBW_HANDSHAKE_TIMEOUT_MS 10000                                        // No appHello within this long after connect: disconnect
+#define JGBW_BAD_FRAME_LIMIT 10                                                // Bad fragments within the window that disconnect a client
+#define JGBW_BAD_FRAME_WINDOW_MS 10000                                         // Window for JGBW_BAD_FRAME_LIMIT
+#define JGBW_JSON_MAX_DEPTH 4                                                  // Object nesting in a request (the top-level object is depth 1)
+#define JGBW_JSON_KEY_MAX_LEN 32                                               // Longest key (charset A-Za-z0-9_)
+#define JGBW_JSON_STRING_MAX_LEN 32                                            // Longest string value, in bytes
+#define JGBW_JSON_NUMBER_MAX_LEN 15                                            // Longest number token, in characters
+#define JGBW_DOSE_MIN_G 5.0f                                                   // Range of grindProfile set dose and of grindRun start grams
+#define JGBW_DOSE_MAX_G 60.0f
+#define JGBW_GRIND_SIZE_MAX 999.9f                                             // grindSize range is 0.0 .. this (display only)
+#define JGBW_GRIND_UNIT_MAX_LEN 6                                              // grindUnit length after trimming
+#define JGBW_RPM_MAX 9999                                                      // rpm range is 0 .. this (display only)
+#define JGBW_START_LEAD_IN_MS 3000                                             // Touch-to-cancel lead-in of every BLE start
+#define JGBW_WRITE_MIN_INTERVAL_MS 1000                                        // Minimum time between two stored changes (RATE_LIMITED)
+#define JGBW_UI_REPLY_TIMEOUT_MS 1000                                          // UI task must answer within this, else UI_BUSY
+#define JGBW_PERIOD_HEARTBEAT_MS 2000                                          // periodInfo when nothing changed
+#define JGBW_PERIOD_GRINDING_FAST_MS 250                                       // periodInfo while GRINDING, ATT MTU >= JGBW_FAST_MTU_MIN
+#define JGBW_PERIOD_GRINDING_SLOW_MS 1000                                      // periodInfo while GRINDING, ATT MTU below that
+#define JGBW_FAST_MTU_MIN 100                                                  // ATT MTU from which the fast grinding cadence is used
+
+//------------------------------------------------------------------------------
 // BLE TIMEOUT SETTINGS
 //------------------------------------------------------------------------------
 #define BLE_AUTO_DISABLE_TIMEOUT_MS (30 * 60 * 1000)                          // Auto-disable BLE after inactivity
