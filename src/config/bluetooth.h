@@ -155,6 +155,12 @@
 #define BLE_JGBW_SNAPSHOT_PUBLISH_MS 100                                       // The UI task republishes the snapshot at least this often while a client is linked
 #define BLE_JGBW_SNAPSHOT_STALE_MS 1000                                        // A snapshot older than this is not trusted (reads and periodInfo fall back, requests get UI_BUSY)
 #define BLE_JGBW_UI_RUN_TIMEOUT_MS 2000                                        // A request the UI task took but did not finish within this long is answered UI_BUSY
+// Feature gate (chg006 step 5): 1 only when a UI controller (step 7, JgbwUIController) answers the jaapp-gbw mailbox and publishes its
+// snapshot. While 0, baseInfo advertises every capability as false (jgbw_device_caps(), grind-by-weight, profile, grind size and rpm), the
+// parser answers UNKNOWN_OP to get / set / start, and nothing is ever taken from the mailbox: a client cannot enable weight grinding or a
+// profile transfer on a build where nothing carries them out. stop and grindResult get work either way. tools/tests/test_jgbw_feature_gate.py
+// keeps this at 0 until the UI controller exists.
+#define BLE_JGBW_UI_WIRED 0
 
 //------------------------------------------------------------------------------
 // BLE TIMEOUT SETTINGS
