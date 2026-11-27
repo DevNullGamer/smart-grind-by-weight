@@ -155,7 +155,9 @@ def test_forced_weight_mode_is_armed_by_a_glink_start_and_restored_on_ready():
     assert "ui_manager_->current_mode = restored_mode;" in ready
     # the START button and the web start never arm it
     assert "forced_mode_.arm()" not in _body(text, "GrindStartBlock GrindingUIController::start_profile_grind(")
-    assert text.count("forced_mode_.arm()") == 1
+    # only the two remote starts arm it: GLink's and the jaapp-gbw one (start_remote_grind, test_grind_start_shared_body.py)
+    assert text.count("forced_mode_.arm()") == 2
+    assert "forced_mode_.arm()" in _body(text, "GrindStartBlock GrindingUIController::start_remote_grind(")
 
 
 # ---- result ----

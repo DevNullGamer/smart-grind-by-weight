@@ -258,6 +258,18 @@ GrindStartBlock GrindingUIController::start_glink_grind(int profile) {
     return block;
 }
 
+// jaapp-gbw start: weight-mode grind of the grams the request carries, through the same body. No stored value is read or
+// written; the forced weight mode is armed exactly as for a GLink start, so enter_ready_state() puts the user's mode back.
+GrindStartBlock GrindingUIController::start_remote_grind(float grams) {
+    if (!ui_manager_ || !ui_manager_->grind_controller || !std::isfinite(grams) || grams < JGBW_DOSE_MIN_G ||
+        grams > JGBW_DOSE_MAX_G) {
+        return GrindStartBlock::MOTOR_DISABLED;
+    }
+    const GrindStartBlock block = begin_grind(USER_DOSE_PROFILE_INDEX, grams, 0, GrindMode::WEIGHT);
+    if (block == GrindStartBlock::NONE) forced_mode_.arm();
+    return block;
+}
+
 GrindStartBlock GrindingUIController::begin_grind(uint8_t profile_id, float target_weight, uint32_t target_time_ms,
                                                   GrindMode mode) {
     ui_manager_->grind_controller->set_grind_profile_id(profile_id);
@@ -590,7 +602,7 @@ void GrindingUIController::dispatch_event(const GrindEventData& event_data) {
 }
 
 void GrindingUIController::enter_ready_state() {
-    // After a GLink grind (STOPPED, COMPLETED or TIMEOUT all end here): the user's grind mode, not the forced WEIGHT one
+    // After a GLink or jaapp-gbw grind (STOPPED, COMPLETED or TIMEOUT all end here): the user's grind mode, not the forced WEIGHT one
     GrindMode restored_mode;
     if (ui_manager_->profile_controller && forced_mode_.on_ready(ui_manager_->profile_controller->get_grind_mode(), &restored_mode)) {
         ui_manager_->current_mode = restored_mode;

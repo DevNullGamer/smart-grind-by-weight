@@ -53,6 +53,15 @@ void ReadyUIController::sync_pages() {
         return;
     }
 
+    rebuild_pages(want_dose_page);
+}
+
+// Rebuilds the READY screen with or without the PROFILE page and keeps the shown page and the menu row in step. Only
+// where nothing is using the screen: the callers check (sync_pages, select_dose_page).
+void ReadyUIController::rebuild_pages(bool want_dose_page) {
+    auto& ready = ui_manager_->ready_screen;
+    const bool in_menu = ui_manager_->state_machine->is_state(UIState::MENU);
+    const bool on_ready = ui_manager_->state_machine->is_state(UIState::READY);
     const bool had_dose_page = ready.has_dose_page();
     ready.rebuild(want_dose_page);
     register_screen_events();
@@ -68,6 +77,39 @@ void ReadyUIController::sync_pages() {
     if (ui_manager_->grinding_controller_) {
         ui_manager_->grinding_controller_->update_grind_button_icon();
     }
+}
+
+bool ReadyUIController::dose_page_needs_rebuild() const {
+    return ui_manager_ && ui_manager_->profile_controller &&
+           ui_manager_->ready_screen.has_dose_page() != ui_manager_->profile_controller->has_dose_profile();
+}
+
+bool ReadyUIController::idle_for_rebuild() const { return lv_display_get_inactive_time(nullptr) >= READY_REBUILD_IDLE_MS; }
+
+// Remote `select:true` (jaapp-gbw, UI task only): after a stored change the PROFILE page is the selected one. Callers have
+// decided that the screen is READY or a menu page and that a rebuild may happen now (jgbw_select_must_wait). From a menu
+// page the READY screen is shown with the PROFILE page active, through the same switch as the menu's BACK button, so a
+// menu setting is neither lost nor half-applied: toggles and radios store when changed, a slider only when released and
+// the caller waits while one is held.
+bool ReadyUIController::select_dose_page() {
+    if (!ui_manager_ || !ui_manager_->profile_controller || !ui_manager_->state_machine ||
+        !ui_manager_->profile_controller->has_dose_profile()) {
+        return false;
+    }
+    const bool in_menu = ui_manager_->state_machine->is_state(UIState::MENU);
+    if (!in_menu && !ui_manager_->state_machine->is_state(UIState::READY)) return false;
+
+    if (dose_page_needs_rebuild()) rebuild_pages(ui_manager_->profile_controller->has_dose_profile());
+
+    // Stores the selection (compare-first) and refreshes the values and the button icon, exactly as a swipe would
+    handle_tab_change(USER_DOSE_PROFILE_INDEX);
+    if (in_menu) {
+        ui_manager_->switch_to_state(UIState::READY);  // shows the READY screen with the page of current_tab
+    } else {
+        ui_manager_->ready_screen.set_active_tab(USER_DOSE_PROFILE_INDEX);
+    }
+    return ui_manager_->current_tab == USER_DOSE_PROFILE_INDEX &&
+           ui_manager_->profile_controller->get_current_profile() == USER_DOSE_PROFILE_INDEX;
 }
 
 void ReadyUIController::handle_tab_change(int tab) {

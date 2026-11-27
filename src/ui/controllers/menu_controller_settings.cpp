@@ -100,6 +100,15 @@ void MenuUIController::handle_setting_slider(SliderSetting id, bool released) {
     }
 }
 
+bool MenuUIController::slider_held() const {
+    if (!ui_manager_) return false;
+    for (size_t i = 0; i < SLIDER_SETTING_COUNT; i++) {
+        auto* slider = ui_manager_->menu_screen.get_setting_slider(static_cast<SliderSetting>(i));
+        if (slider && lv_obj_has_state(slider, LV_STATE_PRESSED)) return true;
+    }
+    return false;
+}
+
 void MenuUIController::register_setting_radio_events() {
     EventBridgeLVGL::register_handler(MenuScreen::setting_radio_event(RadioSetting::GRIND_MODE),
                                       [this](lv_event_t*) { handle_grind_mode_radio_button(); });
