@@ -1688,9 +1688,9 @@ void BluetoothManager::glink_service_tick(uint32_t now_ms) {
 //------------------------------------------------------------------------------
 // jaapp-gbw (chg006 step 5): the second service beside GLink. The Bluetooth task parses, answers and broadcasts; the host task
 // only copies fragments. The same single-client rule applies (one connection, either service). No payload is ever logged.
-// BLE_JGBW_UI_WIRED (config/bluetooth.h) is 0 until the UI task answers the mailbox: baseInfo then advertises no capability, the
-// parser refuses get / set / start (UNKNOWN_OP), grindResult get answers UI_BUSY (nothing attaches the gate or publishes a snapshot),
-// periodInfo reports UNKNOWN and no grindResult is broadcast; only appHello and stop are served.
+// BLE_JGBW_UI_WIRED (config/bluetooth.h) is 1 while JgbwUIController answers the mailbox. With the gate at 0 baseInfo would advertise
+// no capability, the parser would refuse get / set / start (UNKNOWN_OP), grindResult get would answer UI_BUSY, periodInfo would
+// report UNKNOWN and no grindResult would be broadcast; only appHello and stop would be served.
 //------------------------------------------------------------------------------
 void BluetoothManager::jgbw_on_rx_write(BLECharacteristic* characteristic, uint16_t conn_handle) {
     // Only the accepted client may talk to jaapp-gbw; a refused or unknown connection is ignored

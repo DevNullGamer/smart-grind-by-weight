@@ -639,7 +639,7 @@ First error only. `Kind` is `common` (the Motto80 common set), `jgbw` (specific 
 | `UNKNOWN_OP` | jgbw | `op` is not an operation of the object, or its capability flag is false |
 | `PAYLOAD_TOO_LARGE` | jgbw | a request above 512 bytes |
 | `BUSY` | jgbw | the previous request of this client is still being processed |
-| `UI_BUSY` | jgbw | the UI task did not answer within 1000 ms; the request was not applied |
+| `UI_BUSY` | jgbw | the UI task did not answer within 1000 ms; the request was not applied. Also a `set` with `select:true` that must wait (nothing stored): a menu slider is being held, or the READY screen was touched within 400 ms and has no PROFILE page yet; retry shortly |
 | `STORE_FAILED` | jgbw | the flash write failed; the RAM value is rolled back |
 | `RATE_LIMITED` | jgbw | a second stored change within 1000 ms |
 | `EDIT_IN_PROGRESS` | jgbw | `set` while the Profile Dose is edited on the grinder |
