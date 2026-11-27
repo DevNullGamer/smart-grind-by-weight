@@ -70,7 +70,7 @@ Key components, grind phases, purge/prime, time-mode pulses, Grind Settings pref
 - `BLE_JGBW_UI_WIRED` (`config/bluetooth.h`) is 1 exactly while `ui/controllers/jgbw_controller.*` exists (`test_jgbw_ble_guard.py`). At 0 `baseInfo.caps` is all false.
 - "GaggiMate link" (Bluetooth page, touch-only, default off; NVS `bluetooth/jgbw_link`, migrated once at boot from `glink` by `UiSettings::migrate_link_setting()`) = LINK_ONLY: no timers, only the jaapp-gbw characteristics work; the old OTA/data/sysinfo/diagnostics services stay closed.
 - GaggiMate's own Bluetooth tab reconnects the grinder, so the single BLE client slot stays taken: BLE tools and WiFi updates are blocked until Forget, standby or "GaggiMate link" off. The grinder logs disconnect reason, TX power and RSSI (every 5 s; "Auto-reconnect and link diagnostics (chg023)").
-- The in-repo GaggiMate plugin and the Python GLink tools are gone: tag `keep/glink-chg026`, branch `keep/own-glink-plugin-chg024` ("GaggiMate grinder driver (chg025)" in `docs/DESIGN-NOTES.md`). Run `pio` only from PowerShell (Git Bash corrupts tool-esptoolpy).
+- The in-repo GaggiMate plugin and the Python GLink tools are gone: tag `keep/glink-chg026`, branch `keep/own-glink-plugin-chg024` ("GLink era, condensed" in `docs/DESIGN-NOTES.md`). Run `pio` only from PowerShell (Git Bash corrupts tool-esptoolpy).
 
 **Profiles (chg020):** `USER_PROFILE_COUNT` is 4; index 3 (GaggiMate Profile Dose) exists only once stored (`ProfileController::has_dose_profile()`); the READY PROFILE page exists only then (`ReadyUIController::sync_pages()`). Menu tab index: `UIManager::menu_tab_index()`, never a literal. Profile writes are compare-first. Web panel and history stay at three profiles. Grind size is display-only.
 
