@@ -1170,7 +1170,16 @@ What still holds from that period:
   updates are blocked until it is forgotten, goes to standby or the "GaggiMate link" is switched off (user decision of chg023).
 - **Profile Dose:** profile index 3, the PROFILE page, "Remove GaggiMate profile", `grind_size.*`, `grind_rpm.*` and `USER_PROFILE_COUNT` 4 are
   independent of the protocol and stay (chg020 step 4 spike above, chg026 rpm).
-- **No authentication** was a decision of chg020 and is unchanged in jaapp-gbw.
+- **No authentication** was a decision of chg020 and is unchanged in jaapp-gbw. There is no "Allow remote start" switch either: the always-on
+  3 s touch-to-cancel lead-in is the only mitigation of a remote start, and Profile Dose writes need no switch.
+- **Link modes (still in the code):** `disable()` of Bluetooth Enabled moves FULL to LINK_ONLY when the link toggle is on; `set_jgbw_link(false)` shuts
+  the stack down (unless FULL is on); LINK_ONLY also starts at boot when the toggle is on and Startup is off; `enable()` with the stack up only flips
+  the mode. The handshake clock runs from the connect in LINK_ONLY and starts at the first jaapp-gbw activity in FULL, so `grinder.py` and the web
+  flasher, which never send `appHello`, are not dropped. `onRead` blanks a read the mode refuses (the per-characteristic filter of `jgbw_session`).
+  The Bluetooth page and the status icon show LISTENING and LINKED (grey while listening, green while linked, only with Enabled off). The
+  `-ble-stress` env walks every OFF, LINK_ONLY and FULL transition, 150 cycles per phase (a Core 1 task, then a Core 0 task).
+- **Open finding (chg023 bench):** the link broke with reason 0x08 (supervision timeout) about 25 s after connect when the screen was moved from
+  10-15 cm to 50-60 cm. The cause was not found and no fix is claimed.
 
 ## jaapp-gbw message layer (chg006 step 5)
 
@@ -1292,7 +1301,7 @@ Bluetooth task never touches LVGL, the controllers, the profile or NVS (text gua
 retargeted (`test_ble_task_guard`, `test_ble_rpm_guard`, `test_jgbw_start_guard`). The result mapping, result feed, lead-in and forced-mode tests
 were ported to `test_native/test_ble_result.cpp`, the screen, phase and period tests to `test_native/test_ble_screen.cpp`. 12e removed
 `docs/GLINK-PROTOCOL.md` and rewrote the docs. Not removed: Profile Dose, `USER_PROFILE_COUNT` 4, the PROFILE page, "Remove GaggiMate profile",
-`grind_size.*`, `grind_rpm.*`. The jaapp-gbw service is created last in `create_stack()`, so with GLink gone its attribute handles moved up (the
+`grind_size.*`, `grind_rpm.*`. The jaapp-gbw service is created last in `create_stack()`, so with GLink gone its attribute handles move (the
 service is found by UUID and name; a client with a cached GATT table needs a refresh). The `ble_vocab` error enum still holds `CONFLICT`,
 `PROFILE_READ_ONLY` and `PROFILE_NOT_SET`, which jaapp-gbw never sends; removing them would change the numbering.
 
