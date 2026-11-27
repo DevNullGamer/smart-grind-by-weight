@@ -14,10 +14,11 @@ DEVICE_NAMES = (DEFAULT_DEVICE_NAME, LEGACY_DEVICE_NAME)  # preference order
 def candidate_names(requested: str = DEFAULT_DEVICE_NAME) -> tuple:
     """Names to look for when the user asked for `requested`.
 
-    A known grinder name (the default is always passed by tools/grinder.py) searches all known
-    names, the current one first; any other name is matched exactly.
+    Only the default name (always passed by tools/grinder.py) expands to all known names, the
+    current one first. Any other name, including the legacy name, is matched exactly, so
+    --device <legacy name> targets a board on older firmware.
     """
-    if requested in DEVICE_NAMES:
+    if requested == DEFAULT_DEVICE_NAME:
         return DEVICE_NAMES
     return (requested,)
 

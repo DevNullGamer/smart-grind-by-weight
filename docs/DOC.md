@@ -680,7 +680,7 @@ python3 tools/grinder.py info            # Get device system information
 python3 tools/grinder.py export          # Export grind data to database
 ```
 
-The grinder advertises the Bluetooth name `jaapp-gbw`. A board that still runs older firmware advertises `GrindByWeight`; the tools and the web flasher find both, so such a board can be updated over Bluetooth. The WiFi host name `GrindByWeight.local` is unchanged.
+The grinder advertises the Bluetooth name `jaapp-gbw`. A board that still runs older firmware advertises `GrindByWeight`; the tools fall back to it when `jaapp-gbw` is not found and the web flasher accepts both, so such a board can be updated over Bluetooth (`--device GrindByWeight` targets it explicitly). The WiFi host name `GrindByWeight.local` is unchanged.
 
 ### How the export updates the database
 An export merges the sessions on the grinder into `tools/database/grinder_data.db`; it does not recreate the file. Sessions that are not on the grinder any more stay in the database, and a session that is already stored is replaced together with its events and measurements. Before any change the existing database is copied to `grinder_data.db.bak-<YYYYmmdd-HHMMSS>` (the newest 5 backups are kept), and the update runs in one transaction, so a failure leaves the database as it was. If a stored session id comes back with a different timestamp (the grinder reuses ids after its log is cleared), a warning is printed before the session is replaced. A database created by an older version of the tool is upgraded in place (missing columns are added), and if that is not possible the export stops with a message; move the file aside to start a fresh database. Session files that cannot be parsed are saved as `tools/database/failed_session_<id>.bin`.

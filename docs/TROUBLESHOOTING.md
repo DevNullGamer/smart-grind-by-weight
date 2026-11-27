@@ -394,7 +394,7 @@ If strangers might be within Bluetooth range, switch the link off: it has no aut
 
 ## The Tools Do Not Find the Grinder Over Bluetooth
 
-The grinder advertises `jaapp-gbw`; a board on older firmware advertises `GrindByWeight`. `grinder.py`, `grinder-ble.py` and the web flasher look for both, so either board can be updated. If neither is found, check that Bluetooth is on in the grinder menu, that no other device holds the single Bluetooth connection, and that the board is in range. A custom name passed with `--device` is matched exactly. The WiFi host name `GrindByWeight.local` did not change.
+The grinder advertises `jaapp-gbw`; a board on older firmware advertises `GrindByWeight`. `grinder.py` and `grinder-ble.py` look for `jaapp-gbw` first and fall back to `GrindByWeight`; the web flasher accepts both. To target a board on older firmware explicitly, pass `--device GrindByWeight`. If neither is found, check that Bluetooth is on in the grinder menu, that no other device holds the single Bluetooth connection, and that the board is in range. Any name other than the default, including `GrindByWeight`, is matched exactly. The WiFi host name `GrindByWeight.local` did not change.
 
 ## Getting Diagnostic Reports
 

@@ -79,7 +79,7 @@ def test_firmware_constant_matches_tool_default():
 
 def test_candidate_names():
     assert device_names.candidate_names(NEW) == (NEW, LEGACY)
-    assert device_names.candidate_names(LEGACY) == (NEW, LEGACY)
+    assert device_names.candidate_names(LEGACY) == (LEGACY,)
     assert device_names.candidate_names("MyGrinder") == ("MyGrinder",)
 
 
@@ -114,6 +114,12 @@ def test_find_device_prefers_new_when_both_present(ble):
     tool = _tool(ble, [LEGACY, NEW])
     with mock.patch.object(ble.asyncio, "wait_for", _passthrough_wait_for):
         assert _drive(tool.find_device(NEW)) == "AA:01"
+
+
+def test_find_device_explicit_legacy_name_is_exact(ble):
+    with mock.patch.object(ble.asyncio, "wait_for", _passthrough_wait_for):
+        assert _drive(_tool(ble, [NEW]).find_device(LEGACY)) is None
+        assert _drive(_tool(ble, [NEW, LEGACY]).find_device(LEGACY)) == "AA:01"
 
 
 def test_find_device_custom_name_is_exact(ble):

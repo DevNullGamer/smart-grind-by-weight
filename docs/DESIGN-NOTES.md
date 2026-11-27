@@ -1596,3 +1596,9 @@ request/response pair through parser, router, decisions and encoders).
   stack peak of the Bluetooth task (8 KB) is the same call chain as GLink's (`jgbw_service_tick` -> `jgbw_process_request` -> `jgbw_parse_request`
   with one `BleJsonDoc`, about 1.2 KB), and the two services never run nested. The NimBLE heap cost of one more service and two characteristics and
   the BLE-task stack high-water mark are not measurable without a board (no flashing in this step): bench item for step 11.
+
+## Advertised name jaapp-gbw (chg006 step 6)
+
+- `BLE_DEVICE_NAME` is `jaapp-gbw` and covers normal and OTA mode, GATT name, advertising and scan response. `manager.cpp` and the pinned legacy handler hashes are untouched. The mDNS host `GrindByWeight.local` is unchanged.
+- One list for the tools: `tools/device_names.py` (`DEVICE_NAMES`, new name first). Only the default name expands to both names (new preferred); an explicit `--device GrindByWeight` or any custom name matches exactly. `scan_devices()` uses `is_grinder_name`, so the scan lists both names. The web flasher filters (`flasher.js`, `wifi-setup.js`) list both names.
+- Guard: `tools/tests/test_device_names.py` fails if the older name appears as a literal outside `device_names.py`, the two flasher `.js` files (on `LEGACY_DEVICE_NAME` lines), the GLink client files (removed in 12c) and the test itself. `.local` host names are exempt, `.md` files are not scanned, and a scan of zero files fails the test. Drop the legacy entry in a later release.
