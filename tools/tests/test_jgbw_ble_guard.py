@@ -1,7 +1,7 @@
 """Text guards (chg006 step 5): the jaapp-gbw service on the Bluetooth task.
 
 The firmware cannot be built on the host, so the rules that keep a partial build safe are pinned as text: the feature gate
-BLE_JGBW_UI_WIRED stays 0 until a UI controller answers the jaapp-gbw mailbox, baseInfo takes its capabilities only from the gate,
+BLE_JGBW_UI_WIRED is 1 exactly when a UI controller answers the jaapp-gbw mailbox, baseInfo takes its capabilities only from the gate,
 a stop is never queued and never stops on a link drop, and the jaapp-gbw code never reaches the UI, the controllers or storage.
 """
 import re
@@ -35,26 +35,35 @@ def _gate_value():
     return int(match.group(1))
 
 
-def test_the_ui_gate_is_open_only_when_a_jgbw_controller_exists():
-    # Step 7 adds src/ui/controllers/jgbw_controller.* and flips the flag in the same change; until then the flag must be 0 so that
-    # no build advertises grind-by-weight or a profile transfer that nothing carries out.
+def test_the_ui_gate_is_open_exactly_when_a_jgbw_controller_exists():
+    # Step 7 added src/ui/controllers/jgbw_controller.* and flipped the flag in the same change. The flag and the controller stay
+    # tied both ways: no build advertises grind-by-weight or a profile transfer that nothing carries out, and a controller that
+    # exists but is not wired would answer nobody.
     controller = list((SRC / "ui/controllers").glob("jgbw_controller.*"))
     if not controller:
         assert _gate_value() == 0
-    else:
-        names = {p.name for p in controller}
-        assert {"jgbw_controller.h", "jgbw_controller.cpp"} <= names
-        # an open gate needs the controller to attach the gate and publish its snapshot
-        text = _code("".join(_read(p) for p in controller if p.suffix == ".cpp"))
-        assert re.search(r"jgbw_command_gate\s*\.\s*attach_ui\s*\(\s*true", text)
-        assert re.search(r"jgbw_command_gate\s*\.\s*publish\s*\(", text)
+        return
+    names = {p.name for p in controller}
+    assert {"jgbw_controller.h", "jgbw_controller.cpp"} <= names
+    assert _gate_value() == 1
+    # an open gate needs the controller to attach the gate and publish its snapshot
+    text = _code("".join(_read(p) for p in controller if p.suffix == ".cpp"))
+    assert re.search(r"jgbw_command_gate\s*\.\s*attach_ui\s*\(\s*true", text)
+    assert re.search(r"jgbw_command_gate\s*\.\s*publish\s*\(", text)
+    assert re.search(r"jgbw_command_gate\s*\.\s*attach_ui\s*\(\s*false", text)  # the destructor closes it again
+    # the UI manager owns it and polls it
+    manager = _code(_read(SRC / "ui/ui_manager.cpp"))
+    assert "std::make_unique<JgbwUIController>(this)" in manager
+    assert re.search(r"if \(jgbw_controller_\) \{\s*jgbw_controller_->update\(\);", manager)
 
 
-def test_nothing_attaches_the_jgbw_gate_while_the_flag_is_off():
+def test_only_the_jgbw_controller_attaches_the_jgbw_gate():
     attach = re.compile(r"jgbw_command_gate\s*\.\s*attach_ui\s*\(\s*true")
-    hits = [p for p in SRC.rglob("*.cpp") if attach.search(_code(_read(p)))]
+    hits = sorted(p.name for p in SRC.rglob("*.cpp") if attach.search(_code(_read(p))))
     if _gate_value() == 0:
-        assert not hits, [p.name for p in hits]
+        assert not hits, hits
+    else:
+        assert hits == ["jgbw_controller.cpp"], hits
 
 
 def test_base_info_capabilities_come_only_from_the_gate():

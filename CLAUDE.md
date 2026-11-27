@@ -77,8 +77,8 @@ Key components, grind phases, purge/prime, time-mode pulses, Grind Settings pref
 
 **jaapp-gbw (chg006, replaces GLink in step 12; spec `docs/JAAPP-GBW-PROTOCOL.md`, vectors `tools/tests/jgbw_vectors.json`; "jaapp-gbw message layer (chg006 step 5)"):**
 - A second GATT service beside GLink on the same one-client link. The pure `jgbw_*` modules use only the `Ble*` aliases (`ble_vocab.h`) and `JGBW_*` / `BLE_JGBW_*`; they are host-tested through `test_native/jgbw_vectors.h`. The Bluetooth task never calls LVGL, the controllers, the profile or NVS (`test_jgbw_ble_guard.py`).
-- `BLE_JGBW_UI_WIRED` (`config/bluetooth.h`) stays 0 until the UI task has a `jgbw_controller` that answers the mailbox: `baseInfo.caps` is then all false, so no client can enable weight grinding or a profile transfer. Only the step that adds the controller flips it.
-- `stop` is never queued (`portal_stop_now()` on the Bluetooth task, also before the handshake and during an update); a start carries its own grams and never reads or writes the Profile Dose; `set` replaces the whole Profile Dose. Same no-authentication trust model as GLink.
+- `BLE_JGBW_UI_WIRED` (`config/bluetooth.h`) is 1 exactly while `ui/controllers/jgbw_controller.*` exists (the UI-task side beside `glink_controller`, owned by `UIManager`; `test_jgbw_ble_guard.py`, `test_jgbw_controller_guard.py`). At 0 `baseInfo.caps` is all false.
+- `stop` is never queued (`portal_stop_now()` on the Bluetooth task, also before the handshake and during an update); a start carries its own grams (`start_remote_grind`) and never reads or writes the Profile Dose; `set` replaces the whole Profile Dose. Same no-authentication trust model as GLink.
 
 **Profiles (chg020):** `USER_PROFILE_COUNT` is 4; index 3 (GaggiMate Profile Dose) exists only once stored (`ProfileController::has_dose_profile()`); the READY PROFILE page exists only then (`ReadyUIController::sync_pages()`). Menu tab index: `UIManager::menu_tab_index()`, never a literal. Profile writes are compare-first. Web panel and history stay at three profiles. Grind size is display-only.
 

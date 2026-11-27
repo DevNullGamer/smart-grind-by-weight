@@ -154,6 +154,10 @@ void UIManager::update() {
     if (glink_controller_) {
         glink_controller_->update();
     }
+    // jaapp-gbw (second service beside GLink until GLink is removed): same mailbox and snapshot duty on its own gate
+    if (jgbw_controller_) {
+        jgbw_controller_->update();
+    }
 
     // WiFi update: Accept dialog and progress screen (consumes the frame while the progress screen is up)
     if (wifi_update_controller_ && wifi_update_controller_->update()) {
@@ -495,6 +499,7 @@ void UIManager::init_controllers() {
     wifi_update_controller_ = std::make_unique<WifiUpdateUIController>(this);
     portal_controller_ = std::make_unique<PortalUIController>(this);
     glink_controller_ = std::make_unique<GlinkUIController>(this);
+    jgbw_controller_ = std::make_unique<JgbwUIController>(this);
     diagnostics_controller_ = std::make_unique<DiagnosticsController>();
 
     // Initialize diagnostics controller

@@ -236,6 +236,7 @@ inline bool ble_set_failure(BleFailure& failure, BleError code, const char* mess
 inline const char* ble_dev_state_name(BleDevState state) { return glink_dev_state_name(state); }
 inline const char* ble_phase_name(BlePhase phase) { return glink_phase_name(phase); }
 inline const char* ble_result_code_name(BleResultCode code) { return glink_result_code_name(code); }
+inline const char* ble_origin_name(BleOrigin origin) { return glink_origin_name(origin); }
 inline bool ble_write_interval_ok(bool have_last, uint32_t last_store_ms, uint32_t now_ms) {
     return glink_write_interval_ok(have_last, last_store_ms, now_ms);
 }

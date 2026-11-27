@@ -1602,3 +1602,57 @@ request/response pair through parser, router, decisions and encoders).
 - `BLE_DEVICE_NAME` is `jaapp-gbw` and covers normal and OTA mode, GATT name, advertising and scan response. `manager.cpp` and the pinned legacy handler hashes are untouched. The mDNS host `GrindByWeight.local` is unchanged.
 - One list for the tools: `tools/device_names.py` (`DEVICE_NAMES`, new name first). Only the default name expands to both names (new preferred); an explicit `--device GrindByWeight` or any custom name matches exactly. `scan_devices()` uses `is_grinder_name`, so the scan lists both names. The web flasher filters (`flasher.js`, `wifi-setup.js`) list both names.
 - Guard: `tools/tests/test_device_names.py` fails if the older name appears as a literal outside `device_names.py`, the two flasher `.js` files (on `LEGACY_DEVICE_NAME` lines), the GLink client files (removed in 12c) and the test itself. `.local` host names are exempt, `.md` files are not scanned, and a scan of zero files fails the test. Drop the legacy entry in a later release.
+
+## jaapp-gbw UI controller (chg006 step 7)
+
+`ui/controllers/jgbw_controller.*` (`JgbwUIController`) is the UI-task side of jaapp-gbw. It is a second controller **beside** the untouched
+`glink_controller.*`: `UIManager` owns and polls both (`jgbw_controller_` after `glink_controller_`), each has its own gate, mailbox,
+snapshot, write limiter and stop counter, and the profile and start logic was carried over by copy (GLink is deleted in step 12, then
+this one carries the name). `BLE_JGBW_UI_WIRED` is 1 in the same change, so `baseInfo.caps` advertises weight grinding, profile, grind size
+and rpm. The controller uses only `Ble*` / `ble_*` / `jgbw_*` names (`test_jgbw_controller_guard.py`).
+
+- **Snapshot** (`jgbw_command_gate.publish`): screen class, `periodInfo` (devState, weight, phase, target, leadInMs, blocked, resultSeq,
+  profileRev), the Profile Dose and the last result, every `BLE_JGBW_SNAPSHOT_PUBLISH_MS` while a client is linked, on a screen change and
+  after every request (the answer is released only after a fresh copy). `profileRev` is the pure `JgbwProfileRevision`, fed every frame
+  with the stored Profile Dose whether or not a client is linked: it counts dose, size, unit, rpm and existence from any origin and
+  ignores the other profiles (GLink's counter counts all four).
+- **`set`** (`apply_set`): `jgbw_decide_set` on the real screen (state table, replace-and-clear, compare-first, rate limit), then
+  `jgbw_plan_store` says which parts differ (create, dose, size, rpm), then one function writes them in GLink's order with the same rollback
+  (create: dose first, size and rpm after; a failure removes the new profile; existing: size, rpm, dose, the earlier ones restored on a
+  failure). An unchanged set writes nothing and answers `changed:false, stored:false, selected:false`. `limiter_.note_store()` counts a failed
+  attempt too. The READY page is refreshed with `refresh_profiles()`; `sync_pages()` adds or removes the PROFILE page later in the frame, as
+  before. A set from the READY screen shows the PROFILE page without moving the selection (spec 5.4).
+- **`select:true`** (Q18): `select_page` = select and a stored change. Before anything is stored `jgbw_select_must_wait` may answer `UI_BUSY`
+  (nothing stored, the client retries shortly): on READY when the PROFILE page does not exist yet and the screen had input within
+  `READY_REBUILD_IDLE_MS`; on a menu page while a menu slider is held. After the store `ReadyUIController::select_dose_page()` rebuilds the
+  pages if due and makes tab 3 the active page through `handle_tab_change` (the same path as a swipe: the selection is stored compare-first);
+  from a menu page it then calls `switch_to_state(UIState::READY)`, the same switch as the menu's BACK button. **Why a menu setting is neither
+  lost nor half-applied:** toggles, radios and actions store when they change (`handle_setting_toggle`, the radio handlers), and a slider stores
+  only on release while dragging only previews (label, live brightness); so the one hazard is a held slider, which is why the push waits for the
+  release. Wi-Fi, board, motor-test and confirm actions run behind a blocking overlay or a dialog screen, which classifies as OTHER (refused,
+  `NOT_READY`). Leaving the menu otherwise discards nothing: the menu has no pending edit buffer. Needs a bench check (step 11 case 6): hold a
+  slider, push with select, release.
+- **`start`** (`apply_start`, `start_after_lead_in`): `jgbw_decide_start(screen, start block)` (no profile is read, written or selected), then
+  the 3 s overlay with the grams (`ble_lead_in_text_grams`) that a touch, its STOP button or a `stop` cancels (`ble_lead_in_step`). At GO the
+  decision is made again and `GrindingUIController::start_remote_grind(grams)` runs `begin_grind` in WEIGHT mode (the profile id of the session
+  is 3, the history clamps it to CUSTOM) and arms the forced-mode guard, so `enter_ready_state()` puts the user's mode back exactly as for a
+  GLink start. A refusal at GO opens the start-block dialog only for a start block (`jgbw_refusal_shows_dialog`). Touch and web starts are
+  untouched.
+- **Lead-in exclusivity:** `JgbwUIController::classify_screen` counts the web panel's and GLink's lead-in, `PortalUIController::gather_decision`
+  counts GLink's and jaapp-gbw's. GLink's own classification does not count jaapp-gbw's lead-in (that file is untouched); the overlay it
+  raises makes the screen OTHER for GLink, so a GLink start during a jaapp-gbw lead-in is refused `NOT_READY` instead of
+  `COMMAND_IN_FLIGHT`. A GLink lead-in seen through jaapp-gbw is `STARTING` without `leadInMs` and `target` (its timing is private to that
+  controller). Both limitations exist only while both services are served; a client uses one service at a time.
+- **Result:** `watch_result()` maps every finished grind, whoever started it (origin BLE for a jaapp-gbw start, WEB, TOUCH), through
+  `ble_result_from_record` into the snapshot; the Bluetooth task broadcasts it once per grind to the handshaken client (`BleResultFeed`).
+- **Threads:** everything above runs on the UI task. The Bluetooth task only copies the snapshot and files one mailbox request; `stop` is
+  `portal_stop_now()` on the Bluetooth task and the controller only reads the counter `portal_command_gate` raises. No LVGL call is made from
+  another task.
+- **Decision tables compared with GLink (`glink_decide`):** `test_jgbw_controller.cpp` replays every screen against both. GET, `set` (GLink
+  `UPDATE`) and START rows are identical (same accept or error code) on LEAD_IN, UPDATING, READY, MENU, EDIT, GRINDING, DONE and OTHER.
+  GLink's separate `SELECT` column differed in two cells that follow from `select` now being part of `set`: MENU accepts (GLink: `NOT_READY`) and
+  EDIT answers `EDIT_IN_PROGRESS` (GLink: `NOT_READY`). The start chain is the GLink one minus its profile checks (profile exists, dose range,
+  `expectDose`): 7.2 items 1 to 3, then the start block in the same order.
+- **Tests:** `test_native/test_jgbw_controller.cpp` (store plan, profileRev, select wait, tables, lead-in, mapping, mailbox), the text
+  guards `tools/tests/test_jgbw_controller_guard.py`, `test_jgbw_ble_guard.py` (flag tied to the controller both ways) and
+  `test_grind_start_shared_body.py` (`start_remote_grind`).
