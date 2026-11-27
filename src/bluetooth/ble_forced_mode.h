@@ -21,3 +21,6 @@ public:
 private:
     bool armed_ = false;
 };
+
+// Neutral spelling for the jaapp-gbw layer (chg006 step 7; see ble_vocab.h): the same class.
+using BleForcedMode = GlinkForcedMode;

@@ -32,3 +32,7 @@ struct GlinkGrindRecord {
 // The wire result (docs/GLINK-PROTOCOL.md 5.6): code from outcome / abort reason / stop (glink_result_code), settled
 // flag from the code, weights and the target rounded half away from zero to tenths (seconds in TIME mode).
 GlinkResultInfo glink_result_from_record(const GlinkGrindRecord& record);
+
+// Neutral spellings for the jaapp-gbw layer and its UI controller (chg006 step 7; see ble_vocab.h).
+using BleGrindRecord = GlinkGrindRecord;
+inline BleResultInfo ble_result_from_record(const BleGrindRecord& record) { return glink_result_from_record(record); }

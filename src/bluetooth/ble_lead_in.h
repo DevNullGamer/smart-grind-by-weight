@@ -44,3 +44,20 @@ inline bool glink_consume_idle_stop(bool lead_in_active, bool request_queued) { 
 
 // "Remote start: PROFILE 18.0 g in 3 s, touch to cancel" (dose in tenths of a gram)
 void glink_lead_in_text(char* out, size_t cap, const char* profile_name, int32_t dose_tenths, uint32_t remaining_s);
+
+// "Remote start: 18.0 g in 3 s, touch to cancel": the overlay text of a start that carries its own grams (jaapp-gbw; there is
+// no profile to name). `grams_tenths` in tenths of a gram.
+void ble_lead_in_text_grams(char* out, size_t cap, int32_t grams_tenths, uint32_t remaining_s);
+
+// Neutral spellings for the jaapp-gbw layer and its UI controller (chg006 step 7; see ble_vocab.h).
+using BleLeadInEvent = GlinkLeadInEvent;
+using BleLeadInInputs = GlinkLeadInInputs;
+inline BleLeadInEvent ble_lead_in_step(PortalLeadIn* lead_in, const BleLeadInInputs& inputs, uint32_t now_ms) {
+    return glink_lead_in_step(lead_in, inputs, now_ms);
+}
+inline uint32_t ble_lead_in_remaining_ms(const PortalLeadIn& lead_in, uint32_t now_ms) {
+    return glink_lead_in_remaining_ms(lead_in, now_ms);
+}
+inline bool ble_consume_idle_stop(bool lead_in_active, bool request_queued) {
+    return glink_consume_idle_stop(lead_in_active, request_queued);
+}

@@ -51,3 +51,11 @@ void glink_lead_in_text(char* out, size_t cap, const char* profile_name, int32_t
     snprintf(out, cap, "Remote start: %s %d.%d g in %u s, touch to cancel", profile_name ? profile_name : "", static_cast<int>(whole),
              static_cast<int>(frac), static_cast<unsigned>(remaining_s));
 }
+
+void ble_lead_in_text_grams(char* out, size_t cap, int32_t grams_tenths, uint32_t remaining_s) {
+    if (!out || cap == 0) return;
+    const int32_t whole = grams_tenths / 10;
+    const int32_t frac = (grams_tenths < 0 ? -grams_tenths : grams_tenths) % 10;
+    snprintf(out, cap, "Remote start: %d.%d g in %u s, touch to cancel", static_cast<int>(whole), static_cast<int>(frac),
+             static_cast<unsigned>(remaining_s));
+}

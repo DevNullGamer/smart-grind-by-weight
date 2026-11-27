@@ -53,6 +53,7 @@ void run_jgbw_decide_tests();
 void run_jgbw_session_tests();
 void run_jgbw_gate_tests();
 void run_jgbw_hostile_tests();
+void run_jgbw_controller_tests();
 
 void setUp() {}
 void tearDown() {}
@@ -110,5 +111,6 @@ int main() {
     run_jgbw_session_tests();
     run_jgbw_gate_tests();
     run_jgbw_hostile_tests();
+    run_jgbw_controller_tests();
     return UNITY_END();
 }

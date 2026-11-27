@@ -147,3 +147,35 @@ bool jgbw_decide_start(BleScreen screen, BleStartBlock block, BleFailure& failur
     if (code != BleError::NONE) return ble_set_failure(failure, code, message, "", object);
     return true;
 }
+
+JgbwStorePlan jgbw_plan_store(const JgbwProfileState& before, const BleProfileEntry& wanted) {
+    JgbwStorePlan plan;
+    if (!before.exists) {
+        plan.create = true;
+        plan.dose = true;
+        plan.size = wanted.has_grind_size;
+        plan.rpm = wanted.has_rpm;
+        return plan;
+    }
+    plan.dose = wanted.dose_tenths != before.dose_tenths;
+    plan.size = wanted.has_grind_size != before.has_grind_size ||
+                (wanted.has_grind_size && (wanted.grind_size_tenths != before.grind_size_tenths ||
+                                           strcmp(wanted.grind_unit, before.grind_unit) != 0));
+    plan.rpm = wanted.has_rpm != before.has_rpm || (wanted.has_rpm && wanted.rpm != before.rpm);
+    return plan;
+}
+
+bool jgbw_select_must_wait(BleScreen screen, bool page_missing, bool idle_enough, bool menu_input_active) {
+    switch (screen) {
+        case BleScreen::READY: return page_missing && !idle_enough;
+        case BleScreen::MENU: return menu_input_active;
+        default: break;  // every other screen refuses the set before this is asked
+    }
+    return false;
+}
+
+bool jgbw_refusal_shows_dialog(BleScreen screen, BleStartBlock block, const BleFailure& failure) {
+    if (screen != BleScreen::READY || block == BleStartBlock::NONE) return false;
+    // The state checks come before the block in 7.2: a refusal of one of them shows nothing
+    return failure.code != BleError::NONE && failure.code == jgbw_start_block_error(block, nullptr);
+}

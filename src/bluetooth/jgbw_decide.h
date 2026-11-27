@@ -82,3 +82,30 @@ bool jgbw_decide_start(BleScreen screen, BleStartBlock block, BleFailure& failur
 
 // The error (and message) a start block stands for. NONE gives BleError::NONE.
 BleError jgbw_start_block_error(BleStartBlock block, const char** message);
+
+//------------------------------------------------------------------------------
+// grindProfile set: what the UI task writes, and when `select:true` must wait (chg006 step 7)
+//------------------------------------------------------------------------------
+// Which stored values a set that passed jgbw_decide_set must write, so the UI task never writes a value that is unchanged.
+// A first dose creates the profile (clearing any size and rpm left from an earlier one), then writes the size and the rpm
+// only when the request carries them. On an existing profile each part is written only when it differs. For a plan with
+// `changed` true at least one part is true, and for `changed` false none is.
+struct JgbwStorePlan {
+    bool create = false;  // the Profile Dose does not exist yet: the dose write creates it
+    bool dose = false;
+    bool size = false;    // grind size and unit (also to clear them)
+    bool rpm = false;
+};
+JgbwStorePlan jgbw_plan_store(const JgbwProfileState& before, const BleProfileEntry& wanted);
+
+// `select:true` after a stored change moves the grinder to the PROFILE page. That may have to wait (the set is then
+// answered UI_BUSY and nothing is stored; the client retries shortly): on READY when the PROFILE page does not exist yet
+// and the screen was touched a moment ago (the READY screen is rebuilt only on an idle screen); on a menu page while the
+// user is dragging a setting (a slider stores its value only when released, so leaving now would lose it and leave a live
+// preview such as the brightness applied but never stored). `page_missing`: the READY screen has no PROFILE page now.
+// `idle_enough`: the screen has had no input for the rebuild idle time. `menu_input_active`: a menu control is pressed.
+bool jgbw_select_must_wait(BleScreen screen, bool page_missing, bool idle_enough, bool menu_input_active);
+
+// 5.5: when the decision at GO fails because of a start block, the grinder opens its confirmation dialog for it; every
+// other refusal shows nothing. `failure` is what jgbw_decide_start returned for `screen` and `block`.
+bool jgbw_refusal_shows_dialog(BleScreen screen, BleStartBlock block, const BleFailure& failure);

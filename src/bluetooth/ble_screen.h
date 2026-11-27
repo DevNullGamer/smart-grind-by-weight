@@ -48,3 +48,12 @@ GlinkPeriodInfo glink_build_period(const GlinkPeriodInputs& inputs);
 
 // Value rounded half away from zero to tenths (the wire resolution of every number)
 int32_t glink_tenths_from_float(float value);
+
+// Neutral spellings for the jaapp-gbw layer and its UI controller (chg006 step 7; see ble_vocab.h): the same types and
+// forwarders to the functions above, so 12d only renames bodies.
+using BleStateInputs = GlinkStateInputs;
+using BlePeriodInputs = GlinkPeriodInputs;
+inline BleScreen ble_classify_screen(const BleStateInputs& inputs) { return glink_classify_screen(inputs); }
+inline BleStartBlock ble_start_block_from_grind(GrindStartBlock block) { return glink_start_block_from_grind(block); }
+inline BlePeriodInfo ble_build_period(const BlePeriodInputs& inputs) { return glink_build_period(inputs); }
+inline int32_t ble_tenths_from_float(float value) { return glink_tenths_from_float(value); }
