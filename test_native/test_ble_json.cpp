@@ -5,7 +5,7 @@
 #include "bluetooth/ble_json.h"
 #include "jgbw_vectors.h"
 
-// Host tests of the GLink JSON reader and writer (src/bluetooth/ble_json.*): the conformance reader cases, the
+// Host tests of the JSON reader and writer (src/bluetooth/ble_json.*): the conformance reader cases, the
 // number helpers and fuzz-style malformed inputs.
 
 static bool parses(const std::string& text) {

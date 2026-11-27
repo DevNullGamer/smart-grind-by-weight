@@ -6,7 +6,7 @@
 #include "bluetooth/ble_frame.h"
 #include "jgbw_vectors.h"
 
-// Host tests of the GLink fragment frame (src/bluetooth/ble_frame.*) against the conformance vectors and the rules
+// Host tests of the fragment frame (src/bluetooth/ble_frame.*) against the conformance vectors and the rules
 // of docs/JAAPP-GBW-PROTOCOL.md section 3.
 
 static std::vector<uint8_t> from_hex(const std::string& hex) {
