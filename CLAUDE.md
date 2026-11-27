@@ -72,7 +72,7 @@ Key components, grind phases, purge/prime, time-mode pulses, Grind Settings pref
 - "GaggiMate link" (Bluetooth page, touch-only, default off) = LINK_ONLY: no timers, only the GLink characteristics work; old OTA/data/sysinfo/diagnostics services stay closed.
 - GaggiMate's own Bluetooth tab reconnects the grinder (chg025), so the single BLE client slot stays taken: BLE tools and WiFi updates are blocked until Forget, standby or "GaggiMate link" off. No Disconnect button.
 - The grinder logs disconnect reason, TX power and RSSI (every 5 s); the GaggiMate driver logs the same on its serial output (no card). See "Auto-reconnect and link diagnostics (chg023)".
-- `src/config/bluetooth.h` GLINK_ constants, the spec tables and `tools/tests/glink_vectors.json` move together (`test_glink_contract.py`).
+- The Python GLink tools and tests are gone (tag `keep/glink-chg026`); `glink_vectors.json` stays for the native tests until 12d.
 - The in-repo GaggiMate plugin (the GLink driver, its patches and host tests, "save grind weight as dose") is gone from this tree: the tag `keep/glink-chg026` and the branch `keep/own-glink-plugin-chg024` preserve it ("GaggiMate grinder driver (chg025)" in `docs/DESIGN-NOTES.md`). Run `pio` only from PowerShell (Git Bash corrupts tool-esptoolpy).
 
 **jaapp-gbw (chg006, replaces GLink in step 12; spec `docs/JAAPP-GBW-PROTOCOL.md`, vectors `tools/tests/jgbw_vectors.json`; "jaapp-gbw message layer (chg006 step 5)"):**

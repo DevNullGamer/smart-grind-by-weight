@@ -57,7 +57,7 @@
 // Scheme (analogue of the Bookoo Motto80 UUIDs): 53474257 = ASCII "SGBW", tail 4752494e4421 = ASCII "GRIND!".
 // The two middle groups (4632, 901b) were drawn at random, in the shape of a version-4 UUID with the RFC variant bits.
 // Collision check (step 1 of chg020): none of the UUIDs above equals one of these, and none shares the 53474257 prefix.
-// tools/tests/test_glink_contract.py keeps this block, the spec tables and tools/tests/glink_vectors.json equal.
+// tools/tests/glink_vectors.json (read by the native tests) holds the vectors for this block until the wire layer is removed.
 #define GLINK_SERVICE_UUID "53474257-0001-4632-901b-4752494e4421"              // Primary service
 #define GLINK_RX_CHAR_UUID "53474257-0002-4632-901b-4752494e4421"              // RX (client -> device): Write, Write Without Response
 #define GLINK_TX_CHAR_UUID "53474257-0003-4632-901b-4752494e4421"              // TX (device -> client): Notify
@@ -96,7 +96,7 @@
 #define GLINK_FAST_MTU_MIN 100                                                 // ATT MTU from which the fast grinding cadence is used
 
 // Device-side GLink knobs that are not part of the frozen protocol tables (docs/GLINK-PROTOCOL.md section 8 states the
-// pacing; the BLE_ prefix keeps them out of the GLINK_ contract check in tools/tests/test_glink_contract.py).
+// pacing; the BLE_ prefix keeps them apart from the GLINK_ block).
 #define BLE_GLINK_TX_PACE_MS 20                                                // Pacing window of notifications (the Bluetooth task ticks every 20 ms)
 #define BLE_GLINK_TX_FRAGMENTS_PER_PACE 2                                      // Fragments sent per pacing window
 #define BLE_GLINK_BASE_INFO_SN_HEX_LEN 12                                      // snCode: 12 lower-case hex digits of the factory MAC

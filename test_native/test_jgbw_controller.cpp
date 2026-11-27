@@ -336,7 +336,7 @@ static void test_select_is_accepted_where_set_is_and_glink_select_differs_only_o
         const bool gok = glink_state_check(screen, GlinkOpClass::SELECT, 2, g);
         if (screen == BleScreen::MENU) {
             TEST_ASSERT_TRUE(jok);   // the deliberate change (Q18): a push may take the user out of a menu page
-            TEST_ASSERT_FALSE(gok);  // GLink stays as it was (pinned by test_glink_contract.py)
+            TEST_ASSERT_FALSE(gok);  // GLink stays as it was (pinned by glink_vectors.json write_rules)
         } else if (screen == BleScreen::EDIT) {
             TEST_ASSERT_FALSE(jok);
             TEST_ASSERT_FALSE(gok);

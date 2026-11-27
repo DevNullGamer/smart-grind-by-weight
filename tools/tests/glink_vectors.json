@@ -1,6 +1,6 @@
 {
  "version": 1,
- "comment": "Conformance vectors for GLink v1 (every implementation must run all lists, reader_cases included) (docs/GLINK-PROTOCOL.md). Read by tools/tests/test_glink_contract.py; later steps run the same data against the C++ codec and the Python mirror. Strings in request/response/message fields are the exact UTF-8 bytes of the message.",
+ "comment": "Conformance vectors for GLink v1 (every implementation must run all lists, reader_cases included) (docs/GLINK-PROTOCOL.md). Read by the native tests. Strings in request/response/message fields are the exact UTF-8 bytes of the message.",
  "uuids": {
   "service": "53474257-0001-4632-901b-4752494e4421",
   "rx": "53474257-0002-4632-901b-4752494e4421",

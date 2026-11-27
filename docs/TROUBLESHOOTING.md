@@ -384,7 +384,7 @@ The link is experimental: the GaggiMate side is a prototype and the remote start
 | The OTA / data export / `grinder.py` commands find nothing with only the link on | The link mode opens only the GLink service | Turn **Bluetooth → Enabled** on |
 | A remote start shows "touch to cancel" and then nothing happens | Cancelled by a touch, or refused when the 3 s are up (screen changed, start block, update). The client was already told "accepted" and only sees `periodInfo` return to IDLE with no result; the log has the reason | Look for the grinder's start-block dialog, the only explanation on screen. Errors such as `NOT_READY`, `MOTOR_DISABLED` or `LOAD_CELL_NO_DATA` are answered at once, before the 3 s start |
 | A remote start waits and never grinds | Purge mode is waiting for a tap (PURGE_CONFIRM) | Tap the grinder, or switch Grind Settings → Purging to Prime |
-| No PROFILE page | It exists only after a GaggiMate has set a dose | Set a dose from GaggiMate (or `grinder-ble.py glink-profile --dose 18`) |
+| No PROFILE page | It exists only after a GaggiMate has set a dose | Set a dose from GaggiMate |
 | Profile Dose rejected (`OUT_OF_RANGE`, `RATE_LIMITED`, `NOT_READY`, `EDIT_IN_PROGRESS`) | Dose outside 5.0 to 60.0 g, a second stored change within 1 s, or the grinder is not on READY/menu | Retry with a valid dose, slower, from the READY screen |
 | Grinder shows a PROFILE page you do not want | A GaggiMate set a dose | **Menu → Bluetooth → Remove GaggiMate profile** |
 

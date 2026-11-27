@@ -167,9 +167,6 @@ LEGACY_LIST_FILES = {
     "tools/device_names.py": None,
     "tools/web-flasher/flasher.js": "LEGACY_DEVICE_NAME",
     "tools/web-flasher/wifi-setup.js": "LEGACY_DEVICE_NAME",
-    # Removed with the GLink tools (step 12c).
-    "tools/ble/glink_client.py": None,
-    "tools/tests/test_glink_client.py": None,
     # This guard builds its patterns from the constant, but the file documents the name.
     "tools/tests/test_device_names.py": None,
 }

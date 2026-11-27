@@ -257,13 +257,7 @@ pio test -c platformio-native.ini -e native-test       # host tests in test_nati
 
 After editing anything in `web/portal/`, run `python3 tools/portal/build_page.py` to regenerate `index.html`; the build strips comments and indentation from the inlined parts (the sources keep them), and a test fails on a stale page.
 
-GLink (GaggiMate link, chg020): the pure `src/bluetooth/glink_*`, `src/bluetooth/ble_*` and `src/bluetooth/jgbw_*` modules are in the native suite (the jaapp-gbw ones against `tools/tests/jgbw_vectors.json` through `test_native/jgbw_vectors.h`) (`test_native/`), and `tools/tests/test_glink_*.py` keep the spec `docs/GLINK-PROTOCOL.md`, the constants in `src/config/bluetooth.h`, `tools/tests/glink_vectors.json` and the Python client/simulator (`tools/ble/glink_*.py`) equal; `test_glink_ble_task_guard.py` and `test_glink_start_guard.py` are text guards (Bluetooth task never calls LVGL/NVS/controllers; the start path). The GaggiMate driver now lives in GaggiMate's repository (the former `gaggimate-plugin/` is preserved by the tag `keep/glink-chg026` and the branch `keep/own-glink-plugin-chg024`). Use the client against the simulated grinder, no hardware:
-
-```bash
-python3 tools/ble/grinder-ble.py glink-info --sim
-```
-
-Use `tools/ble/grinder-ble.py glink-*` directly if `tools/grinder.py` cannot create its venv (it prints a noisy `detools` pip build error before working).
+GLink (GaggiMate link, chg020): the pure `src/bluetooth/glink_*`, `src/bluetooth/ble_*` and `src/bluetooth/jgbw_*` modules are in the native suite (the jaapp-gbw ones against `tools/tests/jgbw_vectors.json` through `test_native/jgbw_vectors.h`) (`test_native/`), and `tools/tests/test_jgbw_contract.py` keeps the spec `docs/JAAPP-GBW-PROTOCOL.md`, the constants in `src/config/bluetooth.h` and `tools/tests/jgbw_vectors.json` equal; the Python GLink client/simulator and its tests were removed (tag `keep/glink-chg026`); `test_glink_ble_task_guard.py` and `test_glink_start_guard.py` are text guards (Bluetooth task never calls LVGL/NVS/controllers; the start path). The GaggiMate driver now lives in GaggiMate's repository (the former `gaggimate-plugin/` is preserved by the tag `keep/glink-chg026` and the branch `keep/own-glink-plugin-chg024`). Use `tools/ble/grinder-ble.py` directly if `tools/grinder.py` cannot create its venv (it prints a noisy `detools` pip build error before working).
 
 `tools/tests/test_nvs_single_source.py` (part of pytest) fails if a menu NVS key literal appears outside `src/system/ui_settings.*` (plus the A4 exceptions `grind_controller.h` and `profile_controller.cpp`, and the walk harness) or UI code uses `Preferences` (except `grinding_screen.*` and the walk harness). The menu bench walk (`DEBUG_MENU_WALK`, env `waveshare-esp32s3-touch-amoled-164-menu-walk`, bench board only) and its golden diff are described in `docs/DESIGN-NOTES.md` "Menu refactor (chg006 item 23)".
 
