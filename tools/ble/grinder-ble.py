@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from firmware_variants import FIRMWARE_ENV, LEGACY_V2_ENV, DEPRECATED_VARIANT_CHOICES, VARIANT_DEPRECATED_MSG
 import wifi_provision
+from device_names import DEFAULT_DEVICE_NAME, is_grinder_name, pick_device
 import glink_client  # GLink client (GaggiMate link); imports bleak only when it connects
 
 def ensure_venv_requirements():
@@ -152,7 +153,7 @@ BLE_DATA_EXPORTING = 0x21
 BLE_DATA_COMPLETE = 0x22
 BLE_DATA_ERROR = 0x23
 
-DEVICE_NAME = "GrindByWeight"
+DEVICE_NAME = DEFAULT_DEVICE_NAME  # a board on the older advertised name is found too (device_names.py)
 CHUNK_SIZE = 512
 DATA_CHUNK_SIZE = 500
 
@@ -474,7 +475,7 @@ class GrinderBLETool:
             grinder_devices = []
             
             for device, adv_data in devices_with_adv.values():
-                if device.name and "grind" in device.name.lower():
+                if is_grinder_name(device.name):
                     grinder_devices.append(device)
                 self.safe_print(f"   [DEVICE] Found: {device.name} ({device.address}) - RSSI: {adv_data.rssi} dBm")
             
@@ -492,10 +493,10 @@ class GrinderBLETool:
                 BleakScanner.discover(timeout=timeout, return_adv=True),
                 timeout=timeout + 5
             )
-            for device, adv_data in devices_with_adv.values():
-                if device.name == device_name:
-                    self.safe_print(f"[OK] Found {device_name}")
-                    return device.address
+            found = pick_device(device_name, [(d.name, d) for d, _ in devices_with_adv.values()])
+            if found is not None:
+                self.safe_print(f"[OK] Found {found.name}")
+                return found.address
             self.safe_print(f"[ERROR] {device_name} not found")
             return None
         except asyncio.TimeoutError:

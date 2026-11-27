@@ -14,6 +14,7 @@
 - [After Updating: Re-run Auto-Tune](#after-updating-re-run-auto-tune)
 - [WiFi Updates and the Update Failed Screen](#wifi-updates-and-the-update-failed-screen)
 - [GaggiMate Link (GLink)](#gaggimate-link-glink)
+- [The Tools Do Not Find the Grinder Over Bluetooth](#the-tools-do-not-find-the-grinder-over-bluetooth)
 - [Getting Diagnostic Reports](#getting-diagnostic-reports)
 
 ---
@@ -390,6 +391,10 @@ The link is experimental: the GaggiMate side is a prototype and the remote start
 If strangers might be within Bluetooth range, switch the link off: it has no authentication.
 
 ---
+
+## The Tools Do Not Find the Grinder Over Bluetooth
+
+The grinder advertises `jaapp-gbw`; a board on older firmware advertises `GrindByWeight`. `grinder.py`, `grinder-ble.py` and the web flasher look for both, so either board can be updated. If neither is found, check that Bluetooth is on in the grinder menu, that no other device holds the single Bluetooth connection, and that the board is in range. A custom name passed with `--device` is matched exactly. The WiFi host name `GrindByWeight.local` did not change.
 
 ## Getting Diagnostic Reports
 

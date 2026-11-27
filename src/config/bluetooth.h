@@ -18,7 +18,7 @@
 #define BLE_OTA_INACTIVITY_TIMEOUT_MS 15000                                    // Abort a started OTA when no data chunk arrives for this long
 
 // Device Settings
-#define BLE_DEVICE_NAME "GrindByWeight"                                       // Bluetooth device name (GATT + advertising)
+#define BLE_DEVICE_NAME "jaapp-gbw"                                            // Bluetooth device name (GATT, advertising, scan response, OTA mode); older firmware used another name, see tools/device_names.py
 #define BLE_OTA_DEVICE_NAME BLE_DEVICE_NAME                                    // Bluetooth device name when in OTA mode
 
 //------------------------------------------------------------------------------
