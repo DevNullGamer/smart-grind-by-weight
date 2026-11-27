@@ -115,9 +115,26 @@ def test_a_link_drop_does_not_stop_a_grind_through_jaapp_gbw():
 
 def test_manager_jgbw_code_has_no_ui_or_storage_access():
     code = _code(_read(BT / "manager.cpp"))
-    # (the link setting is read once at boot by enable_during_bootup(), through UiSettings: not service code)
-    lines = [line for line in code.splitlines() if re.search(r"jgbw|Jgbw|JGBW", line) and "jgbw_link" not in line]
+    # the one exception: enable_during_bootup() reads the link setting through UiSettings (not service code)
+    exempt = "jgbw_link_wanted = ui_settings.jgbw_link();"
+    assert code.count(exempt) == 1
+    assert exempt in _body(code, "void BluetoothManager::enable_during_bootup()")
+    lines = [line for line in code.splitlines() if re.search(r"jgbw|Jgbw|JGBW", line) and exempt not in line]
     assert len(lines) > 60, len(lines)  # the guard must see the jaapp-gbw code
     for line in lines:
         assert not re.search(r"Preferences|grind_controller|GrindController|ProfileController|UiSettings|ui_settings|lv_", line), line
     assert "jgbw_controller" not in code
+
+
+def test_manager_has_no_ui_or_profile_access_anywhere():
+    code = _code(_read(BT / "manager.cpp"))
+    # the single exception is the boot-time read of the link toggle in enable_during_bootup()
+    exempt = "jgbw_link_wanted = ui_settings.jgbw_link();"
+    assert code.count(exempt) == 1
+    scanned = [line for line in code.splitlines() if line.strip() and exempt not in line]
+    assert len(scanned) > 1000, len(scanned)  # a guard that scans nothing must fail
+    for line in scanned:
+        for pat in (r"lvgl", r"lv_\w+", r"\.\./ui/", r"ui_manager", r"UIManager", r"ProfileController", r"UiSettings",
+                    r"jgbw_controller"):
+            assert not re.search(pat, line), (pat, line)
+

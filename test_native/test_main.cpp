@@ -41,6 +41,7 @@ void run_screen_power_tests();
 void run_ble_frame_tests();
 void run_ble_json_tests();
 void run_ble_screen_tests();
+void run_ble_result_tests();
 void run_grind_size_tests();
 void run_grind_rpm_tests();
 void run_ble_disconnect_tests();
@@ -95,6 +96,7 @@ int main() {
     run_ble_frame_tests();
     run_ble_json_tests();
     run_ble_screen_tests();
+    run_ble_result_tests();
     run_grind_size_tests();
     run_grind_rpm_tests();
     run_ble_disconnect_tests();
