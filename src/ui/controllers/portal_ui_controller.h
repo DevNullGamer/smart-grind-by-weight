@@ -44,12 +44,12 @@ public:
     ~PortalUIController();
 
     void update();
-    // A remote start (web panel) is in its touch-to-cancel lead-in; GLink reports it as STARTING / refuses writes
+    // A remote start (web panel) is in its touch-to-cancel lead-in; the Bluetooth link reports it as STARTING / refuses writes
     bool lead_in_active() const { return lead_in_.active; }
-    // For GLink's periodInfo while STARTING: the web panel's lead-in and the profile it will grind
+    // For the periodInfo of the Bluetooth link while STARTING: the web panel's lead-in and the profile it will grind
     const PortalLeadIn& lead_in_state() const { return lead_in_; }
     int lead_in_profile() const { return lead_in_profile_; }
-    // Grind session of the last remote start the web panel made (0 = none); GLink reports origin WEB for its result
+    // Grind session of the last remote start the web panel made (0 = none); the Bluetooth link reports origin WEB for its result
     uint32_t web_session_id() const { return web_session_id_; }
 
 private:

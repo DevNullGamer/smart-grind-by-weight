@@ -12,7 +12,7 @@ constexpr Refusal ACCEPT = {BleError::NONE, ""};
 constexpr uint8_t PROFILE_DOSE_INDEX = 3;  // the Profile Dose is profile 3 on the grinder; the protocol never names it
 
 // The table of 7.1, one row per screen state and one column per operation class. `set` is accepted on the READY screen and
-// on a menu page (a push may pull the user out of a menu page to the PROFILE page); the GLink table refused that.
+// on a menu page (a push may pull the user out of a menu page to the PROFILE page).
 Refusal state_refusal(BleScreen screen, JgbwOpClass op) {
     switch (screen) {
         case BleScreen::LEAD_IN:

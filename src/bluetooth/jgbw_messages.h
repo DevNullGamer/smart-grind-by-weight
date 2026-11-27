@@ -19,20 +19,10 @@ constexpr int32_t JGBW_GRIND_SIZE_MAX_TENTHS = 9999;  // JGBW_GRIND_SIZE_MAX * 1
 constexpr int32_t JGBW_RPM_MAX_VALUE = JGBW_RPM_MAX;  // whole number, not tenths
 static_assert(JGBW_DOSE_MIN_G * 10 == 50.0f && JGBW_DOSE_MAX_G * 10 == 600.0f, "dose limits in tenths");
 
-// The shared modules (ble_json, ble_frame, ble_vocab buffers) still read the GLINK_* twins until step 12d: the jaapp-gbw limits
-// must equal them, and every buffer must hold what the limits allow.
+// Every buffer must hold what the limits allow.
 static_assert(BLE_UNIT_BUF == JGBW_GRIND_UNIT_MAX_LEN + 1, "grindUnit buffer");
 static_assert(JGBW_GRIND_UNIT_MAX_LEN <= JGBW_JSON_STRING_MAX_LEN, "a unit fits the reader's string limit");
 static_assert(BLE_FIELD_BUF >= JGBW_JSON_KEY_MAX_LEN + 1, "an echoed key fits the error field");
-static_assert(JGBW_JSON_KEY_MAX_LEN == GLINK_JSON_KEY_MAX_LEN && JGBW_JSON_STRING_MAX_LEN == GLINK_JSON_STRING_MAX_LEN &&
-                  JGBW_JSON_NUMBER_MAX_LEN == GLINK_JSON_NUMBER_MAX_LEN && JGBW_JSON_MAX_DEPTH == GLINK_JSON_MAX_DEPTH,
-              "reader limits equal the ones ble_json enforces");
-static_assert(JGBW_FRAME_HEADER_BYTES == GLINK_FRAME_HEADER_BYTES && JGBW_FRAME_MAGIC == GLINK_FRAME_MAGIC &&
-                  JGBW_FRAME_VERSION == GLINK_FRAME_VERSION && JGBW_MAX_PACKET_BYTES == GLINK_MAX_PACKET_BYTES &&
-                  JGBW_MAX_MESSAGE_BYTES == GLINK_MAX_MESSAGE_BYTES && JGBW_MAX_REQUEST_BYTES == GLINK_MAX_REQUEST_BYTES &&
-                  JGBW_REASSEMBLY_TIMEOUT_MS == GLINK_REASSEMBLY_TIMEOUT_MS && JGBW_BAD_FRAME_LIMIT == GLINK_BAD_FRAME_LIMIT &&
-                  JGBW_BAD_FRAME_WINDOW_MS == GLINK_BAD_FRAME_WINDOW_MS,
-              "frame limits equal the ones ble_frame enforces");
 static_assert(JGBW_MAX_REQUEST_BYTES / 6 + 1 <= BLE_JSON_MAX_NODES, "a full request fits the reader's node table");
 static_assert(JGBW_MAX_REPLY_BYTES <= JGBW_MAX_MESSAGE_BYTES, "a reply fits the frame limit");
 

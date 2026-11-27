@@ -3,12 +3,12 @@
 #include <stdint.h>
 #include "../config/bluetooth.h"
 
-// Bounded, allocation-free JSON reader and writer for GLink (docs/GLINK-PROTOCOL.md section 4.2). Pure: no
+// Bounded, allocation-free JSON reader and writer for jaapp-gbw (docs/JAAPP-GBW-PROTOCOL.md section 4.2). Pure: no
 // Arduino/ESP dependencies, unit tested on the host.
 //
 // The reader accepts only the strict subset of the spec: one object, no string escapes, keys A-Za-z0-9_ (1 to
-// GLINK_JSON_KEY_MAX_LEN), no duplicate keys, string values up to GLINK_JSON_STRING_MAX_LEN bytes, at most
-// GLINK_JSON_MAX_DEPTH nested objects, no arrays, numbers without exponent (at most GLINK_JSON_NUMBER_MAX_LEN
+// JGBW_JSON_KEY_MAX_LEN), no duplicate keys, string values up to JGBW_JSON_STRING_MAX_LEN bytes, at most
+// JGBW_JSON_MAX_DEPTH nested objects, no arrays, numbers without exponent (at most JGBW_JSON_NUMBER_MAX_LEN
 // characters), literals true/false/null. The parsed document is a flat node table that points into the input text
 // (the text must outlive the document).
 
@@ -16,7 +16,7 @@
 // Reader
 //------------------------------------------------------------------------------
 // Upper bound of nodes: a member needs at least 6 bytes of text ("a":1,), so a request of at most
-// GLINK_MAX_REQUEST_BYTES holds at most 86 members plus the root; longer input simply fails if it runs out.
+// JGBW_MAX_REQUEST_BYTES holds at most 86 members plus the root; longer input simply fails if it runs out.
 constexpr int BLE_JSON_MAX_NODES = 96;
 
 enum class BleJsonType : uint8_t { OBJECT, STRING, NUMBER, TRUE_VALUE, FALSE_VALUE, NULL_VALUE };
@@ -64,7 +64,7 @@ bool ble_json_number_integer(const BleJsonDoc& doc, int node, int64_t* value);
 // Writer
 //------------------------------------------------------------------------------
 // Compact JSON into a caller buffer, never beyond its capacity. After an overflow ok() is false and the output is
-// not to be used. Strings are escaped defensively (quote, backslash, control bytes), although GLink only ever
+// not to be used. Strings are escaped defensively (quote, backslash, control bytes), although jaapp-gbw only ever
 // writes fixed vocabulary and the validated grindUnit.
 class BleJsonWriter {
 public:

@@ -2,7 +2,7 @@
 
 The UI code cannot be built on the host, so the rules that matter for a grinder at a person's bench are pinned as text: a start
 never touches the stored profile, a stop is never queued, `select:true` decides before it stores and never leaves a menu page
-under a held slider, every profile write sits in one function behind the rate limit, the lead-ins of the three remote starts count
+under a held slider, every profile write sits in one function behind the rate limit, the lead-ins of the remote starts count
 each other, and the controller uses only the neutral Ble* names.
 """
 import re
@@ -50,7 +50,7 @@ def test_a_start_never_reads_or_writes_a_profile():
         for name in ("profile_controller", "dose_profile_state", "get_profile_weight", "profile_exists"):
             assert name not in body, (signature, name)
     start = _body(CONTROLLER, "void JgbwUIController::start_after_lead_in(")
-    assert "start_remote_grind(" in start and "start_glink_grind" not in start and "start_profile_grind" not in start
+    assert "start_remote_grind(" in start and "start_profile_grind" not in start
 
 
 def test_the_decision_is_made_again_at_go_and_before_the_grind_starts():
@@ -112,12 +112,11 @@ def test_select_dose_page_leaves_a_menu_page_through_the_back_buttons_switch():
     assert ready.count("rebuild_pages(") == 3  # sync_pages, select_dose_page and the definition
 
 
-def test_the_three_remote_start_lead_ins_count_each_other():
+def test_the_two_remote_start_lead_ins_count_each_other():
     classify = _body(CONTROLLER, "BleScreen JgbwUIController::classify_screen(")
-    assert "lead_in_.active" in classify and "portal->lead_in_active()" in classify and "glink->lead_in_active()" in classify
+    assert "lead_in_.active" in classify and "portal->lead_in_active()" in classify
     portal = _code(_read(CONTROLLERS / "portal_ui_controller.cpp"))
     assert "ui_manager_->jgbw_controller_->lead_in_active()" in portal
-    assert "ui_manager_->glink_controller_->lead_in_active()" in portal
 
 
 def test_the_result_is_published_for_every_origin():
@@ -130,14 +129,12 @@ def test_the_result_is_published_for_every_origin():
 
 def test_the_controller_uses_only_neutral_spellings():
     code = CONTROLLER + HEADER
-    # the one member name of the old controller (ui_manager_->glink_controller_) is how the lead-in of GLink is counted
-    stripped = code.replace("glink_controller_", "").replace("glink_session_map.h", "")  # a file name until 12d renames it
-    found = re.findall(r"Glink[A-Z]\w*|glink_\w+|GLINK_\w+", stripped)
+    found = re.findall(r"Glink[A-Z]\w*|glink_\w+|GLINK_\w+", code)
     assert not found, found
 
 
-def test_the_ui_manager_owns_the_controller_beside_glink():
+def test_the_ui_manager_owns_the_controller():
     manager_h = _code(_read(UI / "ui_manager.h"))
     assert "friend class JgbwUIController;" in manager_h
     assert "std::unique_ptr<JgbwUIController> jgbw_controller_;" in manager_h
-    assert "std::unique_ptr<GlinkUIController> glink_controller_;" in manager_h  # GLink stays until step 12
+    assert "GlinkUIController" not in manager_h

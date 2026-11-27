@@ -53,9 +53,9 @@ SETTING_MENU_ENTRY = {
 }
 # Radio groups of the menu that the web API deliberately does not expose
 RADIO_NOT_EXPOSED = {"BOARD_OVERRIDE"}
-# chg020: the GaggiMate link toggle is touch-only (never in /api/settings or /api/schema)
-TOUCH_ONLY_GETTERS = {"glink_link"}
-TOUCH_ONLY_TOGGLES = {"GLINK_LINK"}
+# the GaggiMate link toggle is touch-only (never in /api/settings or /api/schema)
+TOUCH_ONLY_GETTERS = {"jgbw_link"}
+TOUCH_ONLY_TOGGLES = {"JGBW_LINK"}
 PROFILE_KEYS = [f"{p}_{k}" for p in ("single", "double", "custom") for k in ("weight_g", "time_s")]
 
 
@@ -599,7 +599,7 @@ def test_diagnostics_route_is_wired_through_its_own_slot():
     gather = re.search(r"PortalDiagnostics PortalUIController::gather_diagnostics\(.*?\n\}\n", controller, re.S).group(0)
     for call in ("is_calibrated()", "get_calibration_factor()", "get_standard_deviation_g(GRIND_SCALE_PRECISION_SETTLING_TIME_MS)",
                  "noise_level_diagnostic()", "get_detected_sample_rate_sps()", "get_motor_response_latency()",
-                 "wifi_manager.is_connected()", "wifi_manager.rssi()", "link_mode() == GlinkLinkMode::LINK_ONLY",
+                 "wifi_manager.is_connected()", "wifi_manager.rssi()", "link_mode() == BleLinkMode::LINK_ONLY",
                  "is_link_handshaken()", "bluetooth->is_enabled()", "board().name()", "board().source_name()",
                  "wifi_manager.push_enabled()"):
         assert call in gather, call

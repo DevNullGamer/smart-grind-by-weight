@@ -6,8 +6,7 @@
 #include "bluetooth/ble_lead_in.h"
 #include "bluetooth/ble_result.h"
 #include "bluetooth/ble_screen.h"
-#include "bluetooth/glink_decide.h"
-#include "bluetooth/glink_session_map.h"
+#include "bluetooth/ble_session_map.h"
 #include "bluetooth/jgbw_decide.h"
 #include "bluetooth/jgbw_mailbox.h"
 #include "bluetooth/jgbw_snapshot.h"
@@ -15,7 +14,7 @@
 
 // Host tests of the pure rules behind the UI task's jaapp-gbw controller (src/ui/controllers/jgbw_controller.*, chg006 step 7):
 // what a set writes (replace, clear, compare-first, rate limit), profileRev, when `select:true` must wait, the decision table
-// against the GLink one it was carried over from, the lead-in with a fake clock, the shared start/web exclusion, the result
+// the lead-in with a fake clock, the shared start/web exclusion, the result
 // mapping and the periodInfo of a lead-in and a grind. The controller itself needs the UI and is checked as text
 // (tools/tests/test_jgbw_controller_guard.py).
 
@@ -302,87 +301,19 @@ static void test_select_never_waits_on_screens_that_refuse_the_set_anyway() {
     }
 }
 
-// ---- the decision table against the GLink one it was copied from ----
-static void test_set_decisions_equal_the_glink_update_decisions_on_every_screen() {
-    const BleScreen screens[] = {BleScreen::LEAD_IN, BleScreen::UPDATING, BleScreen::READY, BleScreen::MENU,
-                                 BleScreen::EDIT, BleScreen::GRINDING, BleScreen::DONE, BleScreen::OTHER};
-    TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(BleScreen::COUNT), sizeof(screens) / sizeof(screens[0]));
-    const struct {
-        JgbwOpClass j;
-        GlinkOpClass g;
-    } ops[] = {{JgbwOpClass::GET, GlinkOpClass::GET},
-               {JgbwOpClass::SET, GlinkOpClass::UPDATE},
-               {JgbwOpClass::START, GlinkOpClass::START}};
-    for (BleScreen screen : screens) {
-        for (const auto& op : ops) {
-            BleFailure j;
-            GlinkFailure g;
-            const bool jok = jgbw_state_check(screen, op.j, 2, j);
-            const bool gok = glink_state_check(screen, op.g, 2, g);
-            TEST_ASSERT_EQUAL(gok, jok);
-            if (!jok) TEST_ASSERT_EQUAL(static_cast<int>(g.code), static_cast<int>(j.code));
-        }
-    }
-}
-
-static void test_select_is_accepted_where_set_is_and_glink_select_differs_only_on_the_menu_and_edit_rows() {
-    // jaapp-gbw `select:true` is part of `set` (7.1: exactly where set is). The GLink select op had its own column: READY only.
-    const BleScreen screens[] = {BleScreen::LEAD_IN, BleScreen::UPDATING, BleScreen::READY, BleScreen::MENU,
-                                 BleScreen::EDIT, BleScreen::GRINDING, BleScreen::DONE, BleScreen::OTHER};
-    for (BleScreen screen : screens) {
-        BleFailure j;
-        GlinkFailure g;
-        const bool jok = jgbw_state_check(screen, JgbwOpClass::SET, 2, j);
-        const bool gok = glink_state_check(screen, GlinkOpClass::SELECT, 2, g);
-        if (screen == BleScreen::MENU) {
-            TEST_ASSERT_TRUE(jok);   // the deliberate change (Q18): a push may take the user out of a menu page
-            TEST_ASSERT_FALSE(gok);  // GLink stays as it was (pinned by glink_vectors.json write_rules)
-        } else if (screen == BleScreen::EDIT) {
-            TEST_ASSERT_FALSE(jok);
-            TEST_ASSERT_FALSE(gok);
-            TEST_ASSERT_EQUAL(BleError::EDIT_IN_PROGRESS, j.code);  // set says why; GLink select said NOT_READY
-            TEST_ASSERT_EQUAL(GlinkError::NOT_READY, g.code);
-        } else {
-            TEST_ASSERT_EQUAL(gok, jok);
-            if (!jok) TEST_ASSERT_EQUAL(static_cast<int>(g.code), static_cast<int>(j.code));
-        }
-    }
+// ---- the decision table: a set is accepted exactly where the write table says ----
+static void test_select_is_accepted_where_set_is_and_a_menu_page_takes_it() {
+    // jaapp-gbw `select:true` is part of `set` (7.1: exactly where set is)
+    BleFailure j;
+    TEST_ASSERT_TRUE(jgbw_state_check(BleScreen::MENU, JgbwOpClass::SET, 2, j));  // the deliberate change (Q18): a push may take the user out of a menu page
+    TEST_ASSERT_FALSE(jgbw_state_check(BleScreen::EDIT, JgbwOpClass::SET, 2, j));
+    TEST_ASSERT_EQUAL(BleError::EDIT_IN_PROGRESS, j.code);
     // never during a grind, on the done screen, in calibration or a dialog, a lead-in or an update
     BleFailure f;
     TEST_ASSERT_FALSE(jgbw_state_check(BleScreen::GRINDING, JgbwOpClass::SET, 2, f));
     TEST_ASSERT_FALSE(jgbw_state_check(BleScreen::DONE, JgbwOpClass::SET, 2, f));
     TEST_ASSERT_FALSE(jgbw_state_check(BleScreen::OTHER, JgbwOpClass::SET, 2, f));
     TEST_ASSERT_TRUE(jgbw_state_check(BleScreen::READY, JgbwOpClass::SET, 2, f));
-}
-
-static void test_start_decision_chain_matches_the_glink_order() {
-    // 7.2 items 1 to 3 (state), then the start block in its order; the profile checks of GLink do not exist for a grams start
-    const BleStartBlock blocks[] = {BleStartBlock::NONE,
-                                    BleStartBlock::MOTOR_DISABLED,
-                                    BleStartBlock::UPDATE_LOCK,
-                                    BleStartBlock::LOAD_CELL_NOT_CONNECTED,
-                                    BleStartBlock::LOAD_CELL_NO_DATA,
-                                    BleStartBlock::LOAD_CELL_RATE_INVALID,
-                                    BleStartBlock::MOTOR_FAULT};
-    const BleScreen screens[] = {BleScreen::LEAD_IN, BleScreen::UPDATING, BleScreen::READY, BleScreen::MENU,
-                                 BleScreen::EDIT, BleScreen::GRINDING, BleScreen::DONE, BleScreen::OTHER};
-    for (BleScreen screen : screens) {
-        for (BleStartBlock block : blocks) {
-            BleFailure j;
-            GlinkFailure g;
-            GlinkStartInputs in;
-            in.profile_exists = true;
-            in.stored_dose_tenths = 180;
-            in.block = block;
-            const bool jok = jgbw_decide_start(screen, block, j);
-            const bool gok = glink_decide_start(screen, in, g);
-            TEST_ASSERT_EQUAL(gok, jok);
-            if (!jok) {
-                TEST_ASSERT_EQUAL(static_cast<int>(g.code), static_cast<int>(j.code));
-                TEST_ASSERT_EQUAL_INT(static_cast<int>(JgbwObject::GRIND_RUN), j.object);
-            }
-        }
-    }
 }
 
 static void test_start_never_looks_at_a_profile() {
@@ -733,9 +664,7 @@ void run_jgbw_controller_tests() {
     RUN_TEST(test_select_waits_on_ready_only_for_a_missing_page_on_a_busy_screen);
     RUN_TEST(test_select_waits_on_a_menu_page_only_while_a_control_is_held);
     RUN_TEST(test_select_never_waits_on_screens_that_refuse_the_set_anyway);
-    RUN_TEST(test_set_decisions_equal_the_glink_update_decisions_on_every_screen);
-    RUN_TEST(test_select_is_accepted_where_set_is_and_glink_select_differs_only_on_the_menu_and_edit_rows);
-    RUN_TEST(test_start_decision_chain_matches_the_glink_order);
+    RUN_TEST(test_select_is_accepted_where_set_is_and_a_menu_page_takes_it);
     RUN_TEST(test_start_never_looks_at_a_profile);
     RUN_TEST(test_lead_in_text_names_the_grams);
     RUN_TEST(test_lead_in_goes_after_exactly_the_protocol_time);

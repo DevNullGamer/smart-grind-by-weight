@@ -3,7 +3,7 @@
 #include <string.h>
 #include <string>
 #include "bluetooth/ble_json.h"
-#include "glink_vectors.h"
+#include "jgbw_vectors.h"
 
 // Host tests of the GLink JSON reader and writer (src/bluetooth/ble_json.*): the conformance reader cases, the
 // number helpers and fuzz-style malformed inputs.
@@ -14,8 +14,8 @@ static bool parses(const std::string& text) {
 }
 
 static void test_reader_cases() {
-    const GJson& cases = glink_vectors().at("reader_cases");
-    for (const GJson& c : cases.a) {
+    const JJson& cases = jgbw_vectors().at("reader_cases");
+    for (const JJson& c : cases.a) {
         TEST_ASSERT_EQUAL_MESSAGE(c.at("accepted").b, parses(c.at("text").s), c.at("name").s.c_str());
     }
 }

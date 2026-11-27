@@ -211,11 +211,11 @@ public:
 
     // Authoritative record of one finished grind (a normal end, an abort or a stop). A session keeps its first result,
     // except that a real outcome replaces a stop that raced it (grind_result_may_replace()); a skipped publish does not
-    // move result_count(). Consumer rules (GLink):
+    // move result_count(). Consumer rules (remote start):
     //  - key on a change of result_count() plus session_id; retry on the next tick while read_last_result() is false;
     //  - the phase becomes COMPLETED/TIMEOUT slightly before the result is published (same control cycle);
     //  - a stop in the ~20 ms before the phase leaves IDLE publishes nothing: never wait forever for a result;
-    //  - a GLink start forces WEIGHT mode for its session; the consumer must restore UIManager::current_mode and the
+    //  - a remote start forces WEIGHT mode for its session; the consumer must restore UIManager::current_mode and the
     //    grinding screen's mode when the screen returns to READY (STOPPED/COMPLETED/TIMEOUT events).
     // A stop (stop_grind()) is reported as outcome UNKNOWN with stopped = true, never as ERROR. An ERROR outcome
     // always has an abort_reason other than NONE.

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// Names the disconnect reason of a GLink link for the log (chg023). NimBLE reports a disconnect as BLE_HS_HCI_ERR(hci),
+// Names the disconnect reason of a Bluetooth link for the log (chg023). NimBLE reports a disconnect as BLE_HS_HCI_ERR(hci),
 // that is 0x200 + the HCI reason code (Bluetooth Core spec, Vol 2 Part F 1.3); other values are NimBLE host errors.
 // Pure: no Arduino, no NimBLE, no heap.
 

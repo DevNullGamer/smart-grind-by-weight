@@ -63,22 +63,14 @@ Key components, grind phases, purge/prime, time-mode pulses, Grind Settings pref
 - `UIManager::init` needs an initialised display; if the display fails the UI stays off (update() no-op).
 - Menu NVS keys only in `system/ui_settings.*` (UI never opens `Preferences`); rows are in `menu_setting_table`.
 
-**GLink / GaggiMate link (chg020; spec `docs/GLINK-PROTOCOL.md` is frozen at 1.1, extended only additively by 1.2 (chg026: optional `rpm`, `baseInfo.protoMinor`); "GaggiMate link (chg020)"):**
-- No authentication, by decision: anyone in radio range with the link or Bluetooth on can read, write the Profile Dose, stop and start. Never describe it as secure; keep the spec 1.1 list in step with any new capability.
-- The Bluetooth task never calls LVGL, the controllers, `ProfileController`, `UiSettings` or NVS. Reads use the UI task's snapshot; writes and starts go through the `glink_command_gate` mailbox to `GlinkUIController`.
-- Stop is never queued: `portal_stop_now()` on the Bluetooth task, always accepted.
-- A BLE start uses the same checks as the web panel's start plus the profile checks, always behind the 3 s touch-to-cancel lead-in; it grinds in WEIGHT mode and restores the user's mode on return to READY. The lead-in is exclusive with the web panel's.
-- Only profile 3 (Profile Dose) is writable over BLE. One BLE client; a connected client blocks WiFi updates.
-- "GaggiMate link" (Bluetooth page, touch-only, default off) = LINK_ONLY: no timers, only the GLink characteristics work; old OTA/data/sysinfo/diagnostics services stay closed.
-- GaggiMate's own Bluetooth tab reconnects the grinder (chg025), so the single BLE client slot stays taken: BLE tools and WiFi updates are blocked until Forget, standby or "GaggiMate link" off. No Disconnect button.
-- The grinder logs disconnect reason, TX power and RSSI (every 5 s); the GaggiMate driver logs the same on its serial output (no card). See "Auto-reconnect and link diagnostics (chg023)".
-- The Python GLink tools and tests are gone (tag `keep/glink-chg026`); `glink_vectors.json` stays for the native tests until 12d.
-- The in-repo GaggiMate plugin (the GLink driver, its patches and host tests, "save grind weight as dose") is gone from this tree: the tag `keep/glink-chg026` and the branch `keep/own-glink-plugin-chg024` preserve it ("GaggiMate grinder driver (chg025)" in `docs/DESIGN-NOTES.md`). Run `pio` only from PowerShell (Git Bash corrupts tool-esptoolpy).
-
-**jaapp-gbw (chg006, replaces GLink in step 12; spec `docs/JAAPP-GBW-PROTOCOL.md`, vectors `tools/tests/jgbw_vectors.json`; "jaapp-gbw message layer (chg006 step 5)"):**
-- A second GATT service beside GLink on the same one-client link. The pure `jgbw_*` modules use only the `Ble*` aliases (`ble_vocab.h`) and `JGBW_*` / `BLE_JGBW_*`; they are host-tested through `test_native/jgbw_vectors.h`. The Bluetooth task never calls LVGL, the controllers, the profile or NVS (`test_jgbw_ble_guard.py`).
-- `BLE_JGBW_UI_WIRED` (`config/bluetooth.h`) is 1 exactly while `ui/controllers/jgbw_controller.*` exists (UI side beside `glink_controller`; `test_jgbw_ble_guard.py`). At 0 `baseInfo.caps` is all false.
-- `stop` is never queued (`portal_stop_now()` on the Bluetooth task, also before the handshake and during an update); a start carries its own grams (`start_remote_grind`) and never reads or writes the Profile Dose; `set` replaces the whole Profile Dose. Same no-authentication trust model as GLink.
+**jaapp-gbw / GaggiMate link (chg006; spec `docs/JAAPP-GBW-PROTOCOL.md`, vectors `tools/tests/jgbw_vectors.json`; the GLink protocol is gone from the tree, tag `keep/glink-chg026` keeps it; "jaapp-gbw message layer (chg006 step 5)"):**
+- No authentication, by decision: anyone in radio range with the link or Bluetooth on can read, write the Profile Dose, stop and start. Never describe it as secure.
+- The Bluetooth task never calls LVGL, the controllers, `ProfileController`, `UiSettings` or NVS. Reads use the UI task's snapshot; writes and starts go through the `jgbw_command_gate` mailbox to `JgbwUIController` (`test_jgbw_ble_guard.py`, `test_ble_task_guard.py`). The pure `jgbw_*` / `ble_*` modules are host-tested through `test_native/jgbw_vectors.h`.
+- `stop` is never queued (`portal_stop_now()` on the Bluetooth task, also before the handshake and during an update); a start carries its own grams (`start_remote_grind`), never reads or writes the Profile Dose, always runs behind the 3 s touch-to-cancel lead-in (exclusive with the web panel's), grinds in WEIGHT mode and restores the user's mode on READY; `set` replaces the whole Profile Dose (profile 3 only). One BLE client; a connected client blocks WiFi updates.
+- `BLE_JGBW_UI_WIRED` (`config/bluetooth.h`) is 1 exactly while `ui/controllers/jgbw_controller.*` exists (`test_jgbw_ble_guard.py`). At 0 `baseInfo.caps` is all false.
+- "GaggiMate link" (Bluetooth page, touch-only, default off; NVS `bluetooth/jgbw_link`, migrated once at boot from `glink` by `UiSettings::migrate_link_setting()`) = LINK_ONLY: no timers, only the jaapp-gbw characteristics work; the old OTA/data/sysinfo/diagnostics services stay closed.
+- GaggiMate's own Bluetooth tab reconnects the grinder, so the single BLE client slot stays taken: BLE tools and WiFi updates are blocked until Forget, standby or "GaggiMate link" off. The grinder logs disconnect reason, TX power and RSSI (every 5 s; "Auto-reconnect and link diagnostics (chg023)").
+- The in-repo GaggiMate plugin and the Python GLink tools are gone: tag `keep/glink-chg026`, branch `keep/own-glink-plugin-chg024` ("GaggiMate grinder driver (chg025)" in `docs/DESIGN-NOTES.md`). Run `pio` only from PowerShell (Git Bash corrupts tool-esptoolpy).
 
 **Profiles (chg020):** `USER_PROFILE_COUNT` is 4; index 3 (GaggiMate Profile Dose) exists only once stored (`ProfileController::has_dose_profile()`); the READY PROFILE page exists only then (`ReadyUIController::sync_pages()`). Menu tab index: `UIManager::menu_tab_index()`, never a literal. Profile writes are compare-first. Web panel and history stay at three profiles. Grind size is display-only.
 

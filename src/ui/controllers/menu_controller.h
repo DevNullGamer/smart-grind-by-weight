@@ -34,7 +34,7 @@ public:
     void handle_ble_toggle();
     void handle_grind_mode_radio_button();
     void handle_setting_toggle(ToggleSetting id);
-    void apply_glink_link(bool enabled);
+    void apply_jgbw_link(bool enabled);
     void handle_setting_slider(SliderSetting id, bool released);
     // A slider is being dragged: its value is only previewed (label, live brightness) and stored on release. A remote
     // `select:true` waits for the release (jaapp-gbw, UI task only), so leaving the menu cannot lose the setting.

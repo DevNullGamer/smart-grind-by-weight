@@ -469,7 +469,7 @@ static void test_names_and_limits() {
     TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(llround(limits.at("JGBW_GRIND_SIZE_MAX").n * 10)), JGBW_GRIND_SIZE_MAX_TENTHS);
     TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(limits.at("JGBW_RPM_MAX").n), JGBW_RPM_MAX_VALUE);
     TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(limits.at("JGBW_JSON_STRING_MAX_LEN").n), JGBW_JSON_STRING_MAX_LEN);
-    // the error vocabulary of the vectors is the shared one, with no GLink-only code
+    // the error vocabulary of the vectors is the shared one
     for (const JJson& e : jgbw_vectors().at("errorCode").a) (void)error_from_name(e.s);
     TEST_ASSERT_EQUAL_UINT32(21, jgbw_vectors().at("errorCode").a.size());
 }

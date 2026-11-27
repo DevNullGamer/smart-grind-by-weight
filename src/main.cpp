@@ -173,6 +173,7 @@ void setup() {
     // Enable BLE by default during bootup with the BLE_BOOTUP_AUTO_DISABLE_TIMEOUT_MS timeout (5 minutes)
     // (Previously disabled by default for security, now enabled for user convenience)
     log_internal_heap("after UI init");
+    ui_settings.migrate_link_setting();  // once at boot: the old link toggle key moves to its new name before it is read
     bluetooth_manager.enable_during_bootup();
     log_internal_heap("after BLE enable");
     

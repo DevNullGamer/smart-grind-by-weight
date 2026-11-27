@@ -8,8 +8,23 @@ using namespace ui_settings_keys;
 bool UiSettings::ble_startup() const { return store_.get_bool(kBluetoothNs, kBleStartup, true); }
 bool UiSettings::set_ble_startup(bool enabled) { return store_.put_bool(kBluetoothNs, kBleStartup, enabled); }
 
-bool UiSettings::glink_link() const { return store_.get_bool(kBluetoothNs, kGlinkLink, false); }
-bool UiSettings::set_glink_link(bool enabled) { return store_.put_bool(kBluetoothNs, kGlinkLink, enabled); }
+bool UiSettings::jgbw_link() const { return store_.get_bool(kBluetoothNs, kJgbwLink, false); }
+bool UiSettings::set_jgbw_link(bool enabled) { return store_.put_bool(kBluetoothNs, kJgbwLink, enabled); }
+
+bool UiSettings::migrate_link_setting() {
+    if (store_.get_int(kBluetoothNs, kLinkMigration, 0) >= kLinkMigrationDone) return true;
+    // get_bool cannot tell an absent key from a stored false: the two defaults give different answers only for an absent key
+    auto present = [this](const char* key) {
+        return store_.get_bool(kBluetoothNs, key, false) == store_.get_bool(kBluetoothNs, key, true);
+    };
+    if (present(kLegacyLink)) {
+        if (!present(kJgbwLink) && !store_.put_bool(kBluetoothNs, kJgbwLink, store_.get_bool(kBluetoothNs, kLegacyLink, false))) {
+            return false;  // nothing erased: the old value is still there for the next boot
+        }
+        if (!store_.erase_blob(kBluetoothNs, kLegacyLink)) return false;
+    }
+    return store_.put_int(kBluetoothNs, kLinkMigration, kLinkMigrationDone);
+}
 
 bool UiSettings::logging_enabled() const { return store_.get_bool(kLoggingNs, kLoggingEnabled, false); }
 bool UiSettings::set_logging_enabled(bool enabled) { return store_.put_bool(kLoggingNs, kLoggingEnabled, enabled); }

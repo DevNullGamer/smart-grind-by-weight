@@ -12,7 +12,7 @@ struct NamedReason {
     const char* name;
 };
 
-// The reasons a GLink link is likely to end with: link supervision, the other side or this device stopping it, setup
+// The reasons a Bluetooth link is likely to end with: link supervision, the other side or this device stopping it, setup
 // failures and the security checks.
 constexpr NamedReason NAMED_REASONS[] = {
     {0x08, "supervision timeout"},

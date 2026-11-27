@@ -221,7 +221,7 @@ PortalDiagnostics PortalUIController::gather_diagnostics() const {
 
     // The words of the Bluetooth page: GaggiMate link (LINK_ONLY), else the Enabled toggle
     auto* bluetooth = ui_manager_->bluetooth_manager;
-    if (bluetooth && bluetooth->link_mode() == GlinkLinkMode::LINK_ONLY) {
+    if (bluetooth && bluetooth->link_mode() == BleLinkMode::LINK_ONLY) {
         out.ble = bluetooth->is_connected()
                       ? (bluetooth->is_link_handshaken() ? PortalBleState::LINK_LINKED : PortalBleState::LINK_CONNECTED)
                       : PortalBleState::LINK_LISTENING;
@@ -267,8 +267,8 @@ PortalDecisionInput PortalUIController::gather_decision() const {
     in.busy = grinder_busy();
     in.update_held = UpdateGuard::is_held();
     // The mailbox itself admits one request at a time; a remote start in its lead-in still counts as in flight
-    // (a GLink or jaapp-gbw remote start in its lead-in counts too: one remote start in flight across web and BLE)
-    in.command_in_flight = lead_in_.active || (ui_manager_->glink_controller_ && ui_manager_->glink_controller_->lead_in_active()) ||
+    // (a jaapp-gbw remote start in its lead-in counts too: one remote start in flight across web and BLE)
+    in.command_in_flight = lead_in_.active ||
                            (ui_manager_->jgbw_controller_ && ui_manager_->jgbw_controller_->lead_in_active());
     auto* grind = ui_manager_->grind_controller;
     in.start_block = grind ? grind->start_block() : GrindStartBlock::MOTOR_DISABLED;

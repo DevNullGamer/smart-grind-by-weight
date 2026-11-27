@@ -3,9 +3,9 @@
 #include <stdint.h>
 #include "../config/bluetooth.h"
 
-// GLink fragment frame v1 (docs/GLINK-PROTOCOL.md section 3): header codec, fragmenter, reassembler and the
+// Fragment frame v1 (docs/JAAPP-GBW-PROTOCOL.md section 3): header codec, fragmenter, reassembler and the
 // bad-fragment window. Pure: no Arduino/ESP dependencies, no heap (the caller owns the reassembly storage), the
-// clock is injected (milliseconds, wrap-safe). Unit tested on the host against tools/tests/glink_vectors.json.
+// clock is injected (milliseconds, wrap-safe). Unit tested on the host against tools/tests/jgbw_vectors.json.
 
 //------------------------------------------------------------------------------
 // Header
@@ -17,19 +17,19 @@ struct BleFrameHeader {
 };
 
 // True when the packet has the right magic and version and carries at least one payload byte (more than
-// GLINK_FRAME_HEADER_BYTES bytes). The field values are NOT range checked here (the reassembler does).
+// JGBW_FRAME_HEADER_BYTES bytes). The field values are NOT range checked here (the reassembler does).
 bool ble_frame_header_parse(const uint8_t* packet, size_t len, BleFrameHeader& header);
 
-// Writes the 8 header bytes (little-endian) to out; returns GLINK_FRAME_HEADER_BYTES.
+// Writes the 8 header bytes (little-endian) to out; returns JGBW_FRAME_HEADER_BYTES.
 size_t ble_frame_header_write(uint8_t* out, uint16_t sequence, uint16_t total_length, uint16_t offset);
 
 //------------------------------------------------------------------------------
 // Fragmenter (stateless)
 //------------------------------------------------------------------------------
-// Packet size actually used: packet_len clamped to GLINK_MAX_PACKET_BYTES; 0 if it is not above the header size.
+// Packet size actually used: packet_len clamped to JGBW_MAX_PACKET_BYTES; 0 if it is not above the header size.
 size_t ble_packet_size(size_t packet_len);
 
-// Number of fragments of a message (0 when the message is empty or above GLINK_MAX_MESSAGE_BYTES, or packet_len
+// Number of fragments of a message (0 when the message is empty or above JGBW_MAX_MESSAGE_BYTES, or packet_len
 // is unusable).
 size_t ble_fragment_count(size_t message_len, size_t packet_len);
 
@@ -53,8 +53,8 @@ const char* ble_fragment_result_name(BleFragmentResult result);
 
 class BleReassembler {
 public:
-    // storage: capacity bytes owned by the caller (the device passes GLINK_MAX_REQUEST_BYTES). A first fragment
-    // announcing more than capacity bytes (within GLINK_MAX_MESSAGE_BYTES) is PAYLOAD_TOO_LARGE.
+    // storage: capacity bytes owned by the caller (the device passes JGBW_MAX_REQUEST_BYTES). A first fragment
+    // announcing more than capacity bytes (within JGBW_MAX_MESSAGE_BYTES) is PAYLOAD_TOO_LARGE.
     BleReassembler(uint8_t* storage, size_t capacity);
 
     BleFragmentResult feed(const uint8_t* packet, size_t len, uint32_t now_ms);
@@ -79,17 +79,17 @@ private:
 };
 
 //------------------------------------------------------------------------------
-// Bad-fragment window (rule 6): GLINK_BAD_FRAME_LIMIT bad fragments within GLINK_BAD_FRAME_WINDOW_MS
+// Bad-fragment window (rule 6): JGBW_BAD_FRAME_LIMIT bad fragments within JGBW_BAD_FRAME_WINDOW_MS
 //------------------------------------------------------------------------------
 class BleBadFrameWindow {
 public:
     // Records one bad fragment at now_ms; true when the client must be disconnected. A bad fragment counts together
-    // with the earlier ones that are less than GLINK_BAD_FRAME_WINDOW_MS older.
+    // with the earlier ones that are less than JGBW_BAD_FRAME_WINDOW_MS older.
     bool record(uint32_t now_ms);
     void reset();
 
 private:
-    uint32_t times_[GLINK_BAD_FRAME_LIMIT] = {};
+    uint32_t times_[JGBW_BAD_FRAME_LIMIT] = {};
     uint8_t head_ = 0;
     uint8_t count_ = 0;
 };

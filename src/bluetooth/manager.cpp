@@ -24,9 +24,7 @@
 #include "../hardware/WeightSensor.h"
 #include "../controllers/grind_controller.h"
 #include "../network/portal_stop.h"
-#include "glink_decide.h"
 #include "ble_disconnect.h"
-#include "glink_gate.h"
 #include "jgbw_decide.h"
 #include <host/ble_hs.h>
 
@@ -36,7 +34,6 @@ BluetoothManager::BluetoothManager()
     , data_service(nullptr)
     , debug_service(nullptr)
     , sysinfo_service(nullptr)
-    , glink_service_(nullptr)
     , jgbw_service_(nullptr)
     , ota_data_characteristic(nullptr)
     , ota_control_characteristic(nullptr)
@@ -52,14 +49,12 @@ BluetoothManager::BluetoothManager()
     , sysinfo_hardware_characteristic(nullptr)
     , sysinfo_sessions_characteristic(nullptr)
     , sysinfo_diagnostics_characteristic(nullptr)
-    , glink_rx_characteristic(nullptr)
-    , glink_tx_characteristic(nullptr)
     , jgbw_rx_characteristic(nullptr)
     , jgbw_tx_characteristic(nullptr)
     , device_connected(false)
     , ble_enabled(false)
     , full_enabled(false)
-    , glink_link_wanted(false)
+    , jgbw_link_wanted(false)
     , stack_initialized(false)
     , connection_id(0)
     , debug_stream_active(false)
@@ -80,14 +75,6 @@ BluetoothManager::BluetoothManager()
     , link_epoch(0)
     , link_connect_ms(0)
     , att_mtu(0)
-    , tx_subscribed(false)
-    , rx_activity(false)
-    , tx_failed(false)
-    , glink_rx_mux(portMUX_INITIALIZER_UNLOCKED)
-    , glink_tx(glink_tx_buffer, sizeof(glink_tx_buffer))
-    , glink_tx_sequence(0)
-    , glink_epoch_seen(0)
-    , glink_disconnect_sent(false)
     , last_sysinfo_update_ms(0)
     , jgbw_tx_subscribed(false)
     , jgbw_rx_activity(false)
@@ -287,27 +274,7 @@ void BluetoothManager::create_stack() {
     sysinfo_diagnostics_characteristic->setCallbacks(this);
     delay(BLE_INIT_CHARACTERISTIC_DELAY_MS);
 
-    // GLink service (chg020), created last so the attribute handles of the existing services stay as they were.
-    // Its UUID is not advertised (docs/GLINK-PROTOCOL.md section 2): clients find the device by name.
-    glink_service_ = ble_server->createService(GLINK_SERVICE_UUID);
-    delay(BLE_INIT_SERVICE_DELAY_MS);
-
-    glink_rx_characteristic = glink_service_->createCharacteristic(
-        GLINK_RX_CHAR_UUID,
-        BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
-    );
-    glink_rx_characteristic->setCallbacks(this);
-    delay(BLE_INIT_CHARACTERISTIC_DELAY_MS);
-
-    // NimBLE adds the CCCD (0x2902) of a notify characteristic itself; onSubscribe() reports it
-    glink_tx_characteristic = glink_service_->createCharacteristic(
-        GLINK_TX_CHAR_UUID,
-        BLECharacteristic::PROPERTY_NOTIFY
-    );
-    glink_tx_characteristic->setCallbacks(this);
-    delay(BLE_INIT_CHARACTERISTIC_DELAY_MS);
-
-    // jaapp-gbw service (chg006 step 5), created after GLink so the attribute handles of every earlier service stay as they were.
+    // jaapp-gbw service, created last so the attribute handles of the existing services stay as they were.
     // Its UUID is not advertised either (docs/JAAPP-GBW-PROTOCOL.md section 2): clients find the device by name.
     jgbw_service_ = ble_server->createService(JGBW_SERVICE_UUID);
     delay(BLE_INIT_SERVICE_DELAY_MS);
@@ -336,9 +303,6 @@ void BluetoothManager::create_stack() {
     delay(BLE_INIT_START_DELAY_MS);
     
     sysinfo_service->start();
-    delay(BLE_INIT_START_DELAY_MS);
-
-    glink_service_->start();
     delay(BLE_INIT_START_DELAY_MS);
 
     jgbw_service_->start();
@@ -422,19 +386,19 @@ void BluetoothManager::enable(unsigned long timeout_ms) {
 }
 
 void BluetoothManager::enable_during_bootup() {
-    glink_link_wanted = ui_settings.glink_link();
+    jgbw_link_wanted = ui_settings.jgbw_link();
     if (ui_settings.ble_startup()) {
         enable(BLE_BOOTUP_AUTO_DISABLE_TIMEOUT_MS);
-    } else if (glink_link_wanted) {
+    } else if (jgbw_link_wanted) {
         start_link_only();
     }
 }
 
-// LINK_ONLY: the stack serves GLink only and has no auto-disable timer. The stack (about 79 KB) is resident from
+// LINK_ONLY: the stack serves the jaapp-gbw service only and has no auto-disable timer. The stack (about 79 KB) is resident from
 // here on, as after any first start.
 void BluetoothManager::start_link_only() {
     if (ble_enabled) return;
-    log("Bluetooth: GaggiMate link on - advertising for GLink only, no auto-disable\n");
+    log("Bluetooth: GaggiMate link on - advertising for the jaapp-gbw service only, no auto-disable\n");
 
     ota_handler.enable_ble_power_mode();
     if (!stack_initialized) {
@@ -447,10 +411,10 @@ void BluetoothManager::start_link_only() {
     start_advertising();
 }
 
-void BluetoothManager::set_glink_link(bool on) {
-    glink_link_wanted = on;
+void BluetoothManager::set_jgbw_link(bool on) {
+    jgbw_link_wanted = on;
     if (full_enabled) {
-        return;  // FULL serves GLink as well; the setting decides what happens when FULL ends
+        return;  // FULL serves the jaapp-gbw service as well; the setting decides what happens when FULL ends
     }
     if (on) {
         start_link_only();
@@ -468,8 +432,8 @@ void BluetoothManager::disable() {
     full_enabled = false;
     shut_down_active();
 
-    // With the GaggiMate link on, the stack keeps advertising for GLink once Bluetooth Enabled ends
-    if (glink_link_wanted.load()) {
+    // With the GaggiMate link on, the stack keeps advertising for the jaapp-gbw service once Bluetooth Enabled ends
+    if (jgbw_link_wanted.load()) {
         start_link_only();
     }
 }
@@ -520,9 +484,6 @@ void BluetoothManager::shut_down_active() {
     data_service = nullptr;
     debug_service = nullptr;
     sysinfo_service = nullptr;
-    glink_service_ = nullptr;
-    glink_rx_characteristic = nullptr;
-    glink_tx_characteristic = nullptr;
     jgbw_service_ = nullptr;
     jgbw_rx_characteristic = nullptr;
     jgbw_tx_characteristic = nullptr;
@@ -562,7 +523,7 @@ void BluetoothManager::handle() {
     }
 
     // Everything up to the link ticks is FULL only: the old services and the auto-disable timers.
-    // LINK_ONLY serves the GLink and jaapp-gbw services alone and has no timer.
+    // LINK_ONLY serves the jaapp-gbw service alone and has no timer.
     if (full_enabled) {
         // Only check timeout when no client is connected
         if (!device_connected) {
@@ -606,7 +567,6 @@ void BluetoothManager::handle() {
     }
 
     radio_diag_tick(millis());
-    glink_service_tick(millis());
     jgbw_service_tick(millis());
 }
 
@@ -1192,13 +1152,7 @@ void BluetoothManager::onConnect(BLEServer* server) {
     connection_id = new_id;
     device_connected = true;
 
-    // GLink per-connection state starts empty (docs/GLINK-PROTOCOL.md 7.4); the Bluetooth task sees the new epoch
-    portENTER_CRITICAL(&glink_rx_mux);
-    glink_rx.reset();
-    portEXIT_CRITICAL(&glink_rx_mux);
-    tx_subscribed = false;
-    tx_failed = false;
-    rx_activity = false;
+    // Per-connection state starts empty (docs/JAAPP-GBW-PROTOCOL.md 7.4); the Bluetooth task sees the new epoch
     portENTER_CRITICAL(&jgbw_rx_mux);
     jgbw_rx.reset();
     portEXIT_CRITICAL(&jgbw_rx_mux);
@@ -1224,11 +1178,7 @@ void BluetoothManager::onDisconnect(BLEServer* server, ble_gap_conn_desc* desc) 
     device_connected = false;
     last_disconnect_time = millis(); // Reset timeout countdown from now
     if (was_connected) {
-        tx_subscribed = false;
         att_mtu = 0;
-        portENTER_CRITICAL(&glink_rx_mux);
-        glink_rx.reset();
-        portEXIT_CRITICAL(&glink_rx_mux);
         jgbw_tx_subscribed = false;
         portENTER_CRITICAL(&jgbw_rx_mux);
         jgbw_rx.reset();
@@ -1276,18 +1226,12 @@ BleChar BluetoothManager::classify(const BLECharacteristic* characteristic) cons
     if (characteristic == sysinfo_hardware_characteristic) return BleChar::SYSINFO_HARDWARE;
     if (characteristic == sysinfo_sessions_characteristic) return BleChar::SYSINFO_SESSIONS;
     if (characteristic == sysinfo_diagnostics_characteristic) return BleChar::SYSINFO_DIAGNOSTICS;
-    if (characteristic == glink_rx_characteristic) return BleChar::GLINK_RX;
-    if (characteristic == glink_tx_characteristic) return BleChar::GLINK_TX;
     if (characteristic == jgbw_rx_characteristic) return BleChar::JGBW_RX;
     if (characteristic == jgbw_tx_characteristic) return BleChar::JGBW_TX;
     return BleChar::COUNT;
 }
 
 void BluetoothManager::onWrite(BLECharacteristic* characteristic, ble_gap_conn_desc* desc) {
-    if (characteristic == glink_rx_characteristic) {
-        glink_on_rx_write(characteristic, desc ? desc->conn_handle : BLE_HS_CONN_HANDLE_NONE);
-        return;
-    }
     if (characteristic == jgbw_rx_characteristic) {
         jgbw_on_rx_write(characteristic, desc ? desc->conn_handle : BLE_HS_CONN_HANDLE_NONE);
         return;
@@ -1330,67 +1274,23 @@ void BluetoothManager::onRead(BLECharacteristic* characteristic) {
 }
 
 void BluetoothManager::onSubscribe(BLECharacteristic* characteristic, ble_gap_conn_desc* desc, uint16_t sub_value) {
-    // CCCD of GLink TX: bit 0 is notifications. Only the accepted client counts.
+    // CCCD of the TX characteristic: bit 0 is notifications. Only the accepted client counts.
     constexpr uint16_t kSubNotify = 0x0001;
-    if (characteristic == glink_tx_characteristic && desc && device_connected && desc->conn_handle == connection_id) {
-        tx_subscribed = (sub_value & kSubNotify) != 0;
-    }
     if (characteristic == jgbw_tx_characteristic && desc && device_connected && desc->conn_handle == connection_id) {
         jgbw_tx_subscribed = (sub_value & kSubNotify) != 0;
     }
 }
 
 void BluetoothManager::onStatus(BLECharacteristic* characteristic, Status status, uint32_t code) {
-    // Any outcome of a GLink notification other than success means the fragment did not go out: the Bluetooth task
-    // drops the rest of that message and sends a fresh one later (docs/GLINK-PROTOCOL.md section 8).
-    if (characteristic == glink_tx_characteristic && status != Status::SUCCESS_NOTIFY) {
-        tx_failed = true;
-    }
+    // Any outcome of a notification other than success means the fragment did not go out: the Bluetooth task
+    // drops the rest of that message and sends a fresh one later (docs/JAAPP-GBW-PROTOCOL.md section 8).
     if (characteristic == jgbw_tx_characteristic && status != Status::SUCCESS_NOTIFY) {
         jgbw_tx_failed = true;
     }
 }
 
-//------------------------------------------------------------------------------
-// GLink (chg020): the Bluetooth task parses, answers and broadcasts; the host task only copies fragments.
-// No payload is ever logged.
-//------------------------------------------------------------------------------
-void BluetoothManager::glink_on_rx_write(BLECharacteristic* characteristic, uint16_t conn_handle) {
-    // Only the accepted client may talk to GLink; a refused or unknown connection is ignored
-    if (!ble_enabled || !device_connected || conn_handle != connection_id) return;
-    if (!ble_char_access_allowed(link_mode(), BleChar::GLINK_RX, BleAccess::WRITE)) return;
-
-    const size_t len = characteristic->getLength();
-    if (len == 0) return;
-    rx_activity = true;
-    const uint32_t now_ms = millis();
-    portENTER_CRITICAL(&glink_rx_mux);
-    glink_rx.on_fragment(characteristic->getData(), len, now_ms);
-    portEXIT_CRITICAL(&glink_rx_mux);
-}
-
-void BluetoothManager::glink_disconnect_client(const char* reason) {
-    if (glink_disconnect_sent) return;
-    glink_disconnect_sent = true;
-    log("GLink: disconnecting the client (%s)\n", reason);
-    if (ble_server && device_connected) {
-        ble_server->disconnect(connection_id);
-    }
-}
-
-static GlinkPeriodKey glink_period_key(const GlinkPeriodInfo& info) {
-    GlinkPeriodKey key;
-    key.dev_state = info.dev_state;
-    key.phase = info.phase;
-    key.select_profile = info.select_profile;
-    key.blocked = info.blocked;
-    key.result_seq = info.result_seq;
-    key.profile_rev = info.profile_rev;
-    return key;
-}
-
-// snCode: the 6 bytes of the factory MAC as 12 lower-case hex digits (docs/GLINK-PROTOCOL.md 5.2)
-static void glink_serial_code(char* out, size_t cap) {
+// snCode: the 6 bytes of the factory MAC as 12 lower-case hex digits (docs/JAAPP-GBW-PROTOCOL.md 5.2)
+static void ble_serial_code(char* out, size_t cap) {
     const uint64_t mac = ESP.getEfuseMac();
     snprintf(out, cap, "%02x%02x%02x%02x%02x%02x", static_cast<unsigned>(mac & 0xFF),
              static_cast<unsigned>((mac >> 8) & 0xFF), static_cast<unsigned>((mac >> 16) & 0xFF),
@@ -1398,295 +1298,8 @@ static void glink_serial_code(char* out, size_t cap) {
              static_cast<unsigned>((mac >> 40) & 0xFF));
 }
 
-void BluetoothManager::glink_send_error(int object, GlinkError code, const char* message) {
-    char* out = glink_tx.scratch();
-    if (!out) return;
-    const size_t n = glink_encode_error(out, glink_tx.scratch_capacity(), object, code, message, nullptr);
-    if (n != 0) {
-        tx_failed = false;
-        glink_tx.commit(n, glink_tx_sequence++);
-    }
-}
-
-// Answers at most one pending item (an oversize or overrun notice, or one request). The TX buffer is idle.
-void BluetoothManager::glink_process_request(uint32_t now_ms) {
-    enum class Work : uint8_t { NONE, TOO_LARGE, OVERRUN, REQUEST } work = Work::NONE;
-    portENTER_CRITICAL(&glink_rx_mux);
-    if (glink_rx.take_too_large()) {
-        work = Work::TOO_LARGE;
-    } else if (glink_rx.take_overrun()) {
-        work = Work::OVERRUN;
-    } else if (glink_rx.has_message()) {
-        work = Work::REQUEST;
-    }
-    portEXIT_CRITICAL(&glink_rx_mux);
-
-    if (work == Work::TOO_LARGE) {
-        glink_send_error(-1, GlinkError::PAYLOAD_TOO_LARGE, glink_msg::TOO_LARGE);
-        return;
-    }
-    if (work == Work::OVERRUN) {
-        glink_send_error(-1, GlinkError::BUSY, glink_msg::BUSY);
-        return;
-    }
-    if (work != Work::REQUEST) return;
-
-    // The pending buffer is stable until release_message(): the host task only flags overruns while it is occupied
-    GlinkRequest request;
-    GlinkFailure failure;
-    char* out = glink_tx.scratch();
-    const size_t cap = glink_tx.scratch_capacity();
-    size_t n = 0;
-
-    if (!glink_parse_request(glink_rx.message(), glink_rx.message_length(), request, failure) ||
-        !glink_gate(glink_session.handshaken(), glink_pending_, request, failure)) {
-        n = glink_encode_failure(out, cap, failure);
-    } else if (request.object == GlinkObject::APP_HELLO) {
-        // No direct response: baseInfo, then periodInfo, follow as broadcasts
-        glink_session.on_handshake();
-        glink_result_feed.on_handshake();
-        log("GLink: client handshake\n");
-    } else if (request.object == GlinkObject::GRIND_CONTROL && request.op == GlinkOp::STOP) {
-        // Never queued, never refused: cuts the motor and the grind on this task (the same call as the web panel's stop),
-        // and bumps the counter the UI task watches to cancel a lead-in or an autotune run. Also before the handshake and
-        // during an update. Answers at once, also when nothing was running.
-        portal_stop_now();
-        log("GLink: stop\n");
-        n = glink_encode_stop(out, cap);
-    } else if (UpdateGuard::is_held() || ota_handler.is_ota_active()) {
-        n = glink_encode_error(out, cap, static_cast<int>(request.object), GlinkError::UPDATING, glink_msg::UPDATING, nullptr);
-    } else if (request.object == GlinkObject::GRIND_PROFILE && request.op == GlinkOp::GET) {
-        // Served from the snapshot the UI task publishes; a stale one means the UI task is not running
-        if (!glink_command_gate.read_snapshot(&glink_snapshot_)) {
-            n = glink_encode_error(out, cap, static_cast<int>(request.object), GlinkError::UI_BUSY, glink_msg::UI_BUSY, nullptr);
-        } else {
-            n = glink_serve_get(glink_snapshot_, request, out, cap, failure);
-            if (n == 0) n = glink_encode_failure(out, cap, failure);
-        }
-    } else if (request.object == GlinkObject::GRIND_RESULT) {
-        // grindResult get: the last result is part of the snapshot the UI task publishes
-        if (!glink_command_gate.read_snapshot(&glink_snapshot_)) {
-            n = glink_encode_error(out, cap, static_cast<int>(request.object), GlinkError::UI_BUSY, glink_msg::UI_BUSY, nullptr);
-        } else {
-            n = glink_serve_result_get(glink_snapshot_, out, cap, failure);
-            if (n == 0) n = glink_encode_failure(out, cap, failure);
-        }
-    } else {
-        // grindProfile select and update, grindControl start: decided and applied on the UI task; the answer is polled on
-        // the next ticks
-        if (glink_command_gate.submit(request)) {
-            glink_pending_ = true;
-            glink_pending_object_ = static_cast<int>(request.object);
-            glink_pending_epoch_ = glink_epoch_seen;
-        } else {
-            n = glink_encode_error(out, cap, static_cast<int>(request.object), GlinkError::UI_BUSY, glink_msg::UI_BUSY, nullptr);
-        }
-    }
-
-    portENTER_CRITICAL(&glink_rx_mux);
-    glink_rx.release_message();
-    portEXIT_CRITICAL(&glink_rx_mux);
-
-    if (n != 0) {
-        tx_failed = false;
-        glink_tx.commit(n, glink_tx_sequence++);
-    }
-}
-
-// The UI task's answer to the grindProfile / grindControl request filed earlier. Polled only while the TX buffer is idle, so the answer
-// (which the poll consumes) always has room; an answer for a client that has gone meanwhile is dropped (7.4).
-void BluetoothManager::glink_poll_pending() {
-    if (!glink_pending_ || !glink_tx.idle()) return;
-    GlinkMailboxResult reply;
-    const GlinkMailboxWait wait = glink_command_gate.poll(&reply);
-    if (wait == GlinkMailboxWait::WAITING) return;
-    glink_pending_ = false;
-    if (glink_pending_epoch_ != glink_epoch_seen) return;
-
-    char* out = glink_tx.scratch();
-    const size_t cap = glink_tx.scratch_capacity();
-    size_t n = 0;
-    if (wait == GlinkMailboxWait::TIMEOUT) {
-        // An abandoned request answers UI_BUSY although the UI task may still apply the write; profileRev and the
-        // compare-first writes make the client's retry harmless
-        n = glink_encode_error(out, cap, glink_pending_object_, GlinkError::UI_BUSY, glink_msg::UI_BUSY, nullptr);
-    } else if (reply.kind == GlinkReplyKind::PROFILE_UPDATE) {
-        n = glink_encode_profile_update(out, cap, reply.entry, reply.changed, reply.stored);
-    } else if (reply.kind == GlinkReplyKind::SELECT) {
-        n = glink_encode_select(out, cap, reply.select_profile);
-    } else if (reply.kind == GlinkReplyKind::START) {
-        n = glink_encode_start(out, cap, reply.lead_in_ms);
-    } else {
-        n = glink_encode_failure(out, cap, reply.failure);
-    }
-    if (n != 0) {
-        tx_failed = false;
-        glink_tx.commit(n, glink_tx_sequence++);
-    }
-}
-
-// periodInfo from the UI task's snapshot. If the UI task stopped publishing, the heartbeat goes on with devState UNKNOWN
-// and no live values, so a client sees the link is alive but the grinder is not answering.
-void BluetoothManager::glink_fill_period(GlinkPeriodInfo& info) {
-    if (glink_command_gate.read_snapshot(&glink_snapshot_)) {
-        info = glink_snapshot_.period;
-        glink_last_period_ = info;
-        glink_have_period_ = true;
-        return;
-    }
-    info = glink_have_period_ ? glink_last_period_ : GlinkPeriodInfo();
-    info.dev_state = GlinkDevState::UNKNOWN;
-    info.weight_valid = false;
-    info.phase = GlinkPhase::NONE;
-    info.has_target = false;
-    info.has_lead_in = false;
-    info.blocked = glink_blocked(GlinkDevState::UNKNOWN, GlinkStartBlock::NONE);
-}
-
-// grindResult broadcast (5.6): once per finished grind, to the handshaken client, from the snapshot the UI task publishes.
-// Not sent while the snapshot is stale. A notification that fails drops the message; the client falls back to `get`.
-bool BluetoothManager::glink_send_result_if_due() {
-    if (!glink_command_gate.read_snapshot(&glink_snapshot_)) return false;
-    const GlinkResultInfo& result = glink_snapshot_.last_result;
-    if (!glink_result_feed.due(glink_snapshot_.has_result, result.seq)) return false;
-    char* out = glink_tx.scratch();
-    if (!out) return false;
-    const size_t n = glink_encode_result_broadcast(out, glink_tx.scratch_capacity(), result);
-    glink_result_feed.mark_sent(result.seq);  // also when it did not fit: never loop on it
-    if (n == 0) return false;
-    tx_failed = false;
-    glink_tx.commit(n, glink_tx_sequence++);
-    log("GLink: grindResult seq %u sent\n",static_cast<unsigned>(result.seq));
-    return true;
-}
-
-void BluetoothManager::glink_pump_tx(uint32_t now_ms) {
-    if (glink_tx.idle()) return;
-    if (!glink_tx_characteristic || !glink_session.subscribed()) {
-        glink_tx.abort();  // nobody listens: the message is dropped, a fresh one follows when someone does
-        return;
-    }
-    if (tx_failed.exchange(false)) {
-        glink_tx.abort();
-        return;
-    }
-
-    static uint32_t size_logged_epoch = 0;  // one line per connection: the packet size the first message uses
-    if (size_logged_epoch != link_epoch.load()) {
-        size_logged_epoch = link_epoch.load();
-        log("GLink: packet size %u (ATT MTU %u, callback value %u)\n", static_cast<unsigned>(glink_session.packet_len()),
-            static_cast<unsigned>(glink_session.mtu()), static_cast<unsigned>(att_mtu.load()));
-    }
-
-    uint8_t packet[GLINK_MAX_PACKET_BYTES];
-    uint8_t sent = 0;
-    const uint8_t allowance = glink_pacer.allowance(now_ms);
-    while (sent < allowance && !glink_tx.idle()) {
-        const size_t len = glink_tx.peek(glink_session.packet_len(), packet, sizeof(packet));
-        if (len == 0) {
-            glink_tx.abort();
-            break;
-        }
-        glink_tx_characteristic->setValue(packet, len);
-        glink_tx_characteristic->notify();
-        sent++;
-        if (tx_failed.exchange(false)) {
-            glink_tx.abort();
-            break;
-        }
-        glink_tx.advance();
-    }
-    if (sent != 0) {
-        glink_pacer.note_sent(now_ms, sent);
-    }
-}
-
-void BluetoothManager::glink_service_tick(uint32_t now_ms) {
-    // A connect or disconnect since the last tick: forget everything of the previous client
-    const uint32_t epoch = link_epoch.load();
-    if (epoch != glink_epoch_seen) {
-        glink_epoch_seen = epoch;
-        glink_session.reset();
-        glink_result_feed.reset();
-        glink_tx.abort();
-        glink_pacer.reset();
-        glink_disconnect_sent = false;
-        if (device_connected) {
-            // LINK_ONLY: the 10 s clock runs from the connect. FULL clients (grinder.py, web flasher) never send
-            // appHello, so there it starts at the first GLink activity and a client without any is never dropped.
-            glink_session.on_connect(link_connect_ms.load(), !full_enabled);
-        }
-    }
-    if (!device_connected) {
-        glink_poll_pending();  // settles a request filed for a client that has gone (the answer is dropped)
-    }
-    if (!device_connected || !glink_session.connected() || glink_disconnect_sent) return;
-
-    glink_session.set_subscribed(tx_subscribed.load());
-    if (tx_subscribed.load() || rx_activity.exchange(false)) {
-        glink_session.note_activity(now_ms);
-    }
-    // The callback value can be missing (0) although the stack negotiated a larger MTU: then the packets would be 20 bytes
-    // and a hello reply alone would be 17 notifications. Ask the stack.
-    glink_session.set_mtu(glink_effective_mtu(att_mtu.load(), ble_server ? ble_server->getPeerMTU(connection_id) : 0));
-
-    portENTER_CRITICAL(&glink_rx_mux);
-    const bool too_many_bad_fragments = glink_rx.disconnect_requested();
-    portEXIT_CRITICAL(&glink_rx_mux);
-    if (too_many_bad_fragments) {
-        glink_disconnect_client("too many bad fragments");
-        return;
-    }
-    if (glink_session.handshake_timed_out(now_ms) && !jgbw_session.handshaken()) {  // a jaapp-gbw handshake counts too
-        glink_disconnect_client("no handshake");
-        return;
-    }
-
-    glink_pump_tx(now_ms);
-    glink_poll_pending();
-    if (glink_tx.idle()) {
-        glink_process_request(now_ms);
-    }
-    if (glink_tx.idle() && glink_session.base_info_due()) {
-        GlinkBaseInfo info;
-        char sn[BLE_GLINK_BASE_INFO_SN_HEX_LEN + 1];
-        glink_serial_code(sn, sizeof(sn));
-        info.release_ver = BUILD_NUMBER;
-        info.sn_code = sn;
-        info.fw_version = BUILD_FIRMWARE_VERSION;
-        info.board = board().name();
-        char* out = glink_tx.scratch();
-        const size_t n = glink_encode_base_info(out, glink_tx.scratch_capacity(), info);
-        if (n != 0) {
-            tx_failed = false;
-            glink_tx.commit(n, glink_tx_sequence++);
-        }
-        glink_session.mark_base_info_sent();  // also when it did not fit: never loop on it
-    } else if (glink_tx.idle() && glink_session.handshaken() && glink_send_result_if_due()) {
-        // grindResult broadcast committed; the periodInfo it changed (resultSeq) follows on the next tick
-    } else if (glink_tx.idle()) {
-        GlinkPeriodInfo info;
-        glink_fill_period(info);
-        const GlinkPeriodKey key = glink_period_key(info);
-        const bool weight_changed = info.weight_valid != glink_sent_weight_valid_ ||
-                                    (info.weight_valid && info.weight_tenths != glink_sent_weight_tenths_);
-        if (glink_session.period_due(now_ms, key, weight_changed)) {
-            char* out = glink_tx.scratch();
-            const size_t n = glink_encode_period_info(out, glink_tx.scratch_capacity(), info);
-            if (n != 0) {
-                tx_failed = false;
-                glink_tx.commit(n, glink_tx_sequence++);
-            }
-            glink_session.mark_period_sent(now_ms, key);
-            glink_sent_weight_valid_ = info.weight_valid;
-            glink_sent_weight_tenths_ = info.weight_tenths;
-        }
-    }
-    glink_pump_tx(now_ms);
-}
-
 //------------------------------------------------------------------------------
-// jaapp-gbw (chg006 step 5): the second service beside GLink. The Bluetooth task parses, answers and broadcasts; the host task
+// jaapp-gbw: the link service. The Bluetooth task parses, answers and broadcasts; the host task
 // only copies fragments. The same single-client rule applies (one connection, either service). No payload is ever logged.
 // BLE_JGBW_UI_WIRED (config/bluetooth.h) is 1 while JgbwUIController answers the mailbox. With the gate at 0 baseInfo would advertise
 // no capability, the parser would refuse get / set / start (UNKNOWN_OP), grindResult get would answer UI_BUSY, periodInfo would
@@ -1954,7 +1567,7 @@ void BluetoothManager::jgbw_service_tick(uint32_t now_ms) {
     if (!device_connected) {
         jgbw_poll_pending();  // settles a request filed for a client that has gone (the answer is dropped)
     }
-    if (!device_connected || !jgbw_session.connected() || jgbw_disconnect_sent || glink_disconnect_sent) return;
+    if (!device_connected || !jgbw_session.connected() || jgbw_disconnect_sent) return;
 
     jgbw_session.set_subscribed(jgbw_tx_subscribed.load());
     if (jgbw_tx_subscribed.load() || jgbw_rx_activity.exchange(false)) {
@@ -1969,8 +1582,7 @@ void BluetoothManager::jgbw_service_tick(uint32_t now_ms) {
         jgbw_disconnect_client("too many bad fragments");
         return;
     }
-    // One client speaks one protocol: a handshake on GLink keeps a client that never says hello here, and the other way round
-    if (jgbw_session.handshake_timed_out(now_ms) && !glink_session.handshaken()) {
+    if (jgbw_session.handshake_timed_out(now_ms)) {
         jgbw_disconnect_client("no handshake");
         return;
     }
@@ -1983,7 +1595,7 @@ void BluetoothManager::jgbw_service_tick(uint32_t now_ms) {
     if (jgbw_tx.idle() && jgbw_session.base_info_due()) {
         JgbwBaseInfo info;
         char sn[BLE_JGBW_BASE_INFO_SN_HEX_LEN + 1];
-        glink_serial_code(sn, sizeof(sn));
+        ble_serial_code(sn, sizeof(sn));
         info.release_ver = BUILD_NUMBER;
         info.sn_code = sn;
         info.fw_version = BUILD_FIRMWARE_VERSION;

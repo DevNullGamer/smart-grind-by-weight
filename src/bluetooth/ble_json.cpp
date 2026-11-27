@@ -51,7 +51,7 @@ bool parse_key(Parser& p, int node, int object) {
     }
     if (p.i >= p.n) return false;
     const size_t len = p.i - start;
-    if (len < 1 || len > GLINK_JSON_KEY_MAX_LEN) return false;
+    if (len < 1 || len > JGBW_JSON_KEY_MAX_LEN) return false;
     p.i++;
     // Duplicate keys among the members read so far.
     for (int c = object + 1; c < node; c = p.d->nodes[c].end) {
@@ -72,14 +72,14 @@ bool parse_string(Parser& p, int node) {
     }
     if (p.i >= p.n) return false;
     const size_t len = p.i - start;
-    if (len > GLINK_JSON_STRING_MAX_LEN) return false;
+    if (len > JGBW_JSON_STRING_MAX_LEN) return false;
     p.i++;
     p.d->nodes[node].val_off = static_cast<uint16_t>(start);
     p.d->nodes[node].val_len = static_cast<uint16_t>(len);
     return true;
 }
 
-// -?(0|[1-9][0-9]*)(\.[0-9]+)? up to GLINK_JSON_NUMBER_MAX_LEN characters.
+// -?(0|[1-9][0-9]*)(\.[0-9]+)? up to JGBW_JSON_NUMBER_MAX_LEN characters.
 bool parse_number(Parser& p, int node) {
     const size_t start = p.i;
     if (p.i < p.n && p.t[p.i] == '-') p.i++;
@@ -95,7 +95,7 @@ bool parse_number(Parser& p, int node) {
         while (p.i < p.n && is_digit(p.t[p.i])) p.i++;
     }
     const size_t len = p.i - start;
-    if (len > GLINK_JSON_NUMBER_MAX_LEN) return false;
+    if (len > JGBW_JSON_NUMBER_MAX_LEN) return false;
     p.d->nodes[node].val_off = static_cast<uint16_t>(start);
     p.d->nodes[node].val_len = static_cast<uint16_t>(len);
     return true;
@@ -131,7 +131,7 @@ bool parse_value(Parser& p, int node, int depth) {
 
 // p.i is at '{'; `node` is this object's node; depth counts this object (the root is 1).
 bool parse_object(Parser& p, int node, int depth) {
-    if (depth > GLINK_JSON_MAX_DEPTH) return false;
+    if (depth > JGBW_JSON_MAX_DEPTH) return false;
     p.d->nodes[node].type = BleJsonType::OBJECT;
     p.i++;
     skip_ws(p);

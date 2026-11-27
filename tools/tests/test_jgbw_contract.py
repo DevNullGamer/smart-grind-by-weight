@@ -542,11 +542,6 @@ def test_constants_are_consistent_with_each_other_and_the_firmware():
     high = float(re.search(r"USER_MAX_TARGET_WEIGHT_G\s+([0-9.]+)", user).group(1))
     assert low <= LIMITS["JGBW_DOSE_MIN_G"] < LIMITS["JGBW_DOSE_MAX_G"] <= high
     assert int(re.search(r"PORTAL_LEAD_IN_MS\s+(\d+)", portal).group(1)) == LIMITS["JGBW_START_LEAD_IN_MS"]
-    # the display-only limits are the ones the existing grind size / rpm stores use (while the older constants exist, they must agree)
-    defines = header_defines()
-    for name in ("DOSE_MIN_G", "DOSE_MAX_G", "GRIND_SIZE_MAX", "RPM_MAX", "GRIND_UNIT_MAX_LEN", "START_LEAD_IN_MS", "WRITE_MIN_INTERVAL_MS"):
-        if f"GLINK_{name}" in defines:
-            assert number(defines[f"GLINK_{name}"]) == number(defines[f"JGBW_{name}"]), name
 
 
 # ---- vocabularies ------------------------------------------------------------------------------------------------

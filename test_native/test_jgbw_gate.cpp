@@ -8,7 +8,7 @@
 #include "bluetooth/jgbw_snapshot.h"
 #include "jgbw_vectors.h"
 
-// Host tests of the jaapp-gbw hand-over to the UI task: the one-request mailbox (same rules as GLink's), the snapshot freshness
+// Host tests of the jaapp-gbw hand-over to the UI task: the one-request mailbox (one request in flight, abandoned after a deadline), the snapshot freshness
 // and the reads served from the snapshot (grindProfile get, grindResult get), replayed against the vector pairs.
 
 namespace {

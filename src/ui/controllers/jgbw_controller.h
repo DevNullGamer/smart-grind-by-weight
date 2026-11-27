@@ -12,7 +12,7 @@ class UIManager;
 
 // UI side of jaapp-gbw (docs/JAAPP-GBW-PROTOCOL.md), polled from UIManager::update() on the UI task. The Bluetooth task never
 // touches LVGL, the controllers, the profiles or NVS; it talks to this controller only through jgbw_command_gate. Carried
-// over from GlinkUIController (which stays beside it until GLink is removed) with the protocol's changes:
+// over from the retired GlinkUIController (tag keep/glink-chg026) with the protocol's changes:
 //  - Snapshot: while a client is linked, republishes the screen class, the periodInfo fields, the Profile Dose and the last
 //    result every BLE_JGBW_SNAPSHOT_PUBLISH_MS, on a screen change and right after a request; periodInfo, grindProfile get and
 //    grindResult get are served from that copy. profileRev counts every change of the stored Profile Dose (dose, size, unit,
@@ -25,7 +25,7 @@ class UIManager;
 //    held or the READY screen would be rebuilt under a finger (jgbw_select_must_wait).
 //  - grindRun start: carries its own grams and never reads or writes a profile. Decided like the web panel's start, then a
 //    JGBW_START_LEAD_IN_MS "Remote start" overlay that a touch, its STOP button or a stop cancels (portal_lead_in_* through
-//    ble_lead_in_step). The lead-in is exclusive with the web panel's and GLink's: each counts the others' as in flight. At GO
+//    ble_lead_in_step). The lead-in is exclusive with the web panel's: each counts the other's as in flight. At GO
 //    the decision is made again and start_remote_grind() runs the shared start body (weight mode, start_block() checked again
 //    inside the grind controller).
 //  - Stop is never queued: the Bluetooth task calls portal_stop_now() at once; this controller only notices the counter
@@ -40,7 +40,7 @@ public:
     ~JgbwUIController();
 
     void update();
-    // A remote start (jaapp-gbw) is in its touch-to-cancel lead-in; the web panel and GLink count it as in flight
+    // A remote start (jaapp-gbw) is in its touch-to-cancel lead-in; the web panel counts it as in flight
     bool lead_in_active() const { return lead_in_.active; }
 
 private:

@@ -34,8 +34,7 @@ static bool expected_allowed(BleLinkMode mode, BleChar ch, BleAccess access) {
     if (mode == BleLinkMode::OFF) return false;
     if (mode == BleLinkMode::FULL) return true;
     const bool read_or_notify = access == BleAccess::READ || access == BleAccess::NOTIFY;
-    return (ch == BleChar::GLINK_RX && access == BleAccess::WRITE) || (ch == BleChar::GLINK_TX && read_or_notify) ||
-           (ch == BleChar::JGBW_RX && access == BleAccess::WRITE) || (ch == BleChar::JGBW_TX && read_or_notify);
+    return (ch == BleChar::JGBW_RX && access == BleAccess::WRITE) || (ch == BleChar::JGBW_TX && read_or_notify);
 }
 
 static void test_filter_table_every_characteristic_in_every_mode() {
@@ -48,13 +47,13 @@ static void test_filter_table_every_characteristic_in_every_mode() {
                 const BleChar ch = static_cast<BleChar>(c);
                 const bool want = expected_allowed(mode, ch, access);
                 char msg[96];
-                snprintf(msg, sizeof(msg), "%s %s access %d", glink_link_mode_name(mode), ble_char_name(ch), static_cast<int>(access));
+                snprintf(msg, sizeof(msg), "%s %s access %d", ble_link_mode_name(mode), ble_char_name(ch), static_cast<int>(access));
                 TEST_ASSERT_EQUAL_MESSAGE(want, jgbw_char_access_allowed(mode, ch, access), msg);
                 if (mode == BleLinkMode::LINK_ONLY && want) allowed_link_only++;
             }
         }
     }
-    TEST_ASSERT_EQUAL(6, allowed_link_only);  // RX write and TX read and notify of each of the two link services
+    TEST_ASSERT_EQUAL(3, allowed_link_only);  // RX write and TX read and notify of the link service
 }
 
 static void test_filter_link_only_refuses_the_old_services_and_the_wrong_direction() {
@@ -72,19 +71,12 @@ static void test_filter_link_only_refuses_the_old_services_and_the_wrong_directi
     TEST_ASSERT_TRUE(jgbw_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::JGBW_TX, BleAccess::NOTIFY));
 }
 
-// GLink behaviour is identical: every row that is not a jaapp-gbw characteristic is the row of the GLink matrix
-static void test_filter_keeps_the_glink_rows() {
-    for (BleLinkMode mode : {BleLinkMode::OFF, BleLinkMode::FULL, BleLinkMode::LINK_ONLY}) {
-        for (int c = 0; c < static_cast<int>(BleChar::COUNT); c++) {
-            const BleChar ch = static_cast<BleChar>(c);
-            if (ch == BleChar::JGBW_RX || ch == BleChar::JGBW_TX) continue;
-            for (BleAccess access : {BleAccess::WRITE, BleAccess::READ, BleAccess::NOTIFY}) {
-                TEST_ASSERT_EQUAL(ble_char_access_allowed(mode, ch, access), jgbw_char_access_allowed(mode, ch, access));
-            }
-        }
-    }
-    // and the GLink matrix itself refuses the jaapp-gbw characteristics in LINK_ONLY: only the new function opens them
-    TEST_ASSERT_FALSE(ble_char_access_allowed(BleLinkMode::LINK_ONLY, BleChar::JGBW_RX, BleAccess::WRITE));
+static void test_mode_resolve_and_names() {
+    TEST_ASSERT_EQUAL(static_cast<int>(BleLinkMode::OFF), static_cast<int>(ble_link_mode_resolve(false, false)));
+    TEST_ASSERT_EQUAL(static_cast<int>(BleLinkMode::OFF), static_cast<int>(ble_link_mode_resolve(false, true)));
+    TEST_ASSERT_EQUAL(static_cast<int>(BleLinkMode::FULL), static_cast<int>(ble_link_mode_resolve(true, true)));
+    TEST_ASSERT_EQUAL(static_cast<int>(BleLinkMode::LINK_ONLY), static_cast<int>(ble_link_mode_resolve(true, false)));
+    TEST_ASSERT_EQUAL_STRING("LINK_ONLY", ble_link_mode_name(BleLinkMode::LINK_ONLY));
     TEST_ASSERT_EQUAL_STRING("jgbw_rx", ble_char_name(BleChar::JGBW_RX));
     TEST_ASSERT_EQUAL_STRING("jgbw_tx", ble_char_name(BleChar::JGBW_TX));
 }
@@ -596,7 +588,7 @@ static void test_default_packets_carry_the_vector_numbers() {
 void run_jgbw_session_tests() {
     RUN_TEST(test_filter_table_every_characteristic_in_every_mode);
     RUN_TEST(test_filter_link_only_refuses_the_old_services_and_the_wrong_direction);
-    RUN_TEST(test_filter_keeps_the_glink_rows);
+    RUN_TEST(test_mode_resolve_and_names);
     RUN_TEST(test_rx_delivers_a_complete_message_once);
     RUN_TEST(test_rx_second_request_before_release_is_an_overrun);
     RUN_TEST(test_rx_oversize_is_reported_once_and_rest_is_discarded);

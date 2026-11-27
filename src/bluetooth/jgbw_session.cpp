@@ -4,13 +4,56 @@
 //------------------------------------------------------------------------------
 // Modes and filter
 //------------------------------------------------------------------------------
+const char* ble_link_mode_name(BleLinkMode mode) {
+    switch (mode) {
+        case BleLinkMode::OFF: return "OFF";
+        case BleLinkMode::FULL: return "FULL";
+        case BleLinkMode::LINK_ONLY: return "LINK_ONLY";
+    }
+    return "?";
+}
+
+BleLinkMode ble_link_mode_resolve(bool active, bool full_enabled) {
+    if (!active) return BleLinkMode::OFF;
+    return full_enabled ? BleLinkMode::FULL : BleLinkMode::LINK_ONLY;
+}
+
+const char* ble_char_name(BleChar ch) {
+    switch (ch) {
+        case BleChar::OTA_DATA: return "ota_data";
+        case BleChar::OTA_CONTROL: return "ota_control";
+        case BleChar::OTA_STATUS: return "ota_status";
+        case BleChar::OTA_BUILD_NUMBER: return "ota_build_number";
+        case BleChar::DATA_CONTROL: return "data_control";
+        case BleChar::DATA_TRANSFER: return "data_transfer";
+        case BleChar::DATA_STATUS: return "data_status";
+        case BleChar::DEBUG_RX: return "debug_rx";
+        case BleChar::DEBUG_TX: return "debug_tx";
+        case BleChar::SYSINFO_SYSTEM: return "sysinfo_system";
+        case BleChar::SYSINFO_PERFORMANCE: return "sysinfo_performance";
+        case BleChar::SYSINFO_HARDWARE: return "sysinfo_hardware";
+        case BleChar::SYSINFO_SESSIONS: return "sysinfo_sessions";
+        case BleChar::SYSINFO_DIAGNOSTICS: return "sysinfo_diagnostics";
+        case BleChar::JGBW_RX: return "jgbw_rx";
+        case BleChar::JGBW_TX: return "jgbw_tx";
+        case BleChar::COUNT: break;
+    }
+    return "?";
+}
+
 bool jgbw_char_access_allowed(BleLinkMode mode, BleChar ch, BleAccess access) {
     if (static_cast<uint8_t>(ch) >= static_cast<uint8_t>(BleChar::COUNT)) return false;
-    if (mode == BleLinkMode::LINK_ONLY) {
-        if (ch == BleChar::JGBW_RX) return access == BleAccess::WRITE;
-        if (ch == BleChar::JGBW_TX) return access == BleAccess::READ || access == BleAccess::NOTIFY;
+    switch (mode) {
+        case BleLinkMode::OFF:
+            return false;
+        case BleLinkMode::FULL:
+            return true;
+        case BleLinkMode::LINK_ONLY:
+            if (ch == BleChar::JGBW_RX) return access == BleAccess::WRITE;
+            if (ch == BleChar::JGBW_TX) return access == BleAccess::READ || access == BleAccess::NOTIFY;
+            return false;
     }
-    return ble_char_access_allowed(mode, ch, access);  // OFF, FULL and the GLink rows
+    return false;
 }
 
 //------------------------------------------------------------------------------

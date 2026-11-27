@@ -7,7 +7,6 @@
 #include <vector>
 #include "bluetooth/jgbw_decide.h"
 #include "bluetooth/ble_frame.h"
-#include "bluetooth/glink_decide.h"
 #include "jgbw_vectors.h"
 
 // Host tests of the jaapp-gbw decisions (src/bluetooth/jgbw_decide.*): the state table of 7.1 (against the vectors), the BLE-task
@@ -63,7 +62,7 @@ static void test_state_check_out_of_range_screen_refuses() {
     TEST_ASSERT_EQUAL(BleError::NOT_READY, f.code);
 }
 
-// The one rule that differs from the GLink table: a menu page takes a set (and so a select).
+// The rule of the write table that is special: a menu page takes a set (and so a select).
 static void test_menu_page_takes_a_set_but_never_a_start() {
     BleFailure f;
     TEST_ASSERT_TRUE(jgbw_state_check(BleScreen::MENU, JgbwOpClass::SET, 1, f));
@@ -229,13 +228,12 @@ static void test_start_block_error() {
     }
 }
 
-// The neutral helper the shared blocked mapping and the jaapp-gbw texts use equals the GLink code for every start block
-static void test_start_block_code_equals_the_glink_one() {
+// The neutral helper the shared blocked mapping and the jaapp-gbw texts use agree for every start block
+static void test_start_block_code_equals_the_jgbw_one() {
     const char* msg = nullptr;
     for (int b = 0; b <= static_cast<int>(BleStartBlock::MOTOR_FAULT); b++) {
         const BleStartBlock block = static_cast<BleStartBlock>(b);
-        TEST_ASSERT_EQUAL(glink_start_block_error(block, &msg), ble_start_block_code(block));
-        TEST_ASSERT_EQUAL(glink_start_block_error(block, &msg), jgbw_start_block_error(block, &msg));
+        TEST_ASSERT_EQUAL(ble_start_block_code(block), jgbw_start_block_error(block, &msg));
     }
 }
 
@@ -570,7 +568,7 @@ void run_jgbw_decide_tests() {
     RUN_TEST(test_write_interval);
     RUN_TEST(test_start_order_matches_vectors);
     RUN_TEST(test_start_block_error);
-    RUN_TEST(test_start_block_code_equals_the_glink_one);
+    RUN_TEST(test_start_block_code_equals_the_jgbw_one);
     RUN_TEST(test_blocked_equals_the_start_refusal_on_every_screen);
     RUN_TEST(test_set_replaces_the_whole_profile);
     RUN_TEST(test_set_compare_first_and_rate_limit);

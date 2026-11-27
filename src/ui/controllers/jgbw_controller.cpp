@@ -7,7 +7,7 @@
 #include "../../bluetooth/ble_lead_in.h"
 #include "../../bluetooth/ble_result.h"
 #include "../../bluetooth/ble_screen.h"
-#include "../../bluetooth/glink_session_map.h"
+#include "../../bluetooth/ble_session_map.h"
 #include "../../bluetooth/jgbw_gate.h"
 #include "../../bluetooth/manager.h"
 #include "../../config/constants.h"
@@ -71,7 +71,7 @@ void JgbwUIController::update() {
     run_lead_in();  // before the link check below: a lead-in that began runs to its end whether or not the client is still there
     watch_result();
     // The Profile Dose is watched whether or not a client is linked, so profileRev never misses a change a client could have
-    // slept through (a touch edit, the web panel, a reset, GLink)
+    // slept through (a touch edit, the web panel, a reset)
     profile_rev_.observe(dose_profile_state());
 
     auto* bt = ui_manager_->bluetooth_manager;
@@ -99,7 +99,6 @@ BleScreen JgbwUIController::classify_screen(bool ignore_own_lead_in) const {
     auto* bt = ui_manager_->bluetooth_manager;
     auto* update_ui = ui_manager_->wifi_update_controller_.get();
     auto* portal = ui_manager_->portal_controller_.get();
-    auto* glink = ui_manager_->glink_controller_.get();
 
     BleStateInputs in;
     in.ui_state = ui_manager_->state_machine->get_current_state();
@@ -109,9 +108,8 @@ BleScreen JgbwUIController::classify_screen(bool ignore_own_lead_in) const {
               (autotune && autotune->is_active()) || (grinder && grinder->is_grinding());
     in.update_active = UpdateGuard::is_held() || (bt && bt->is_updating()) ||
                        (update_ui && (update_ui->progress_shown() || update_ui->prompt_shown()));
-    // The web panel's and GLink's lead-ins always count (the three are exclusive; if two ever ran, ours would be dropped)
-    in.lead_in_active = (!ignore_own_lead_in && lead_in_.active) || (portal && portal->lead_in_active()) ||
-                        (glink && glink->lead_in_active());
+    // The web panel's lead-in always counts (the two are exclusive; if both ever ran, ours would be dropped)
+    in.lead_in_active = (!ignore_own_lead_in && lead_in_.active) || (portal && portal->lead_in_active());
     return ble_classify_screen(in);
 }
 
@@ -430,7 +428,6 @@ void JgbwUIController::fill_lead_in_period(BlePeriodInputs* in, uint32_t now_ms)
         in->time_mode = ui_manager_->current_mode == GrindMode::TIME;
         in->target = get_profile_target(*profiles, ui_manager_->current_mode, portal->lead_in_profile());
     }
-    // A GLink lead-in (the old service, same window) is STARTING without leadInMs here: its timing is private to that controller
 }
 
 // Every finished grind (a normal end, an abort or a stop), whoever started it: read through the seam when result_count()

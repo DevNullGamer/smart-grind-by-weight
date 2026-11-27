@@ -1,4 +1,4 @@
-"""Text guard (chg026 step 3): the rpm store, profile controller and NVS are reached only on the UI task.
+"""Text guard: the rpm store, profile controller and NVS are reached only on the UI task.
 Nothing in src/bluetooth/ may call into grind_rpm, ProfileController, UiSettings or Preferences for rpm."""
 import re
 from pathlib import Path
@@ -18,7 +18,7 @@ def _code(text):
 
 # Files named like these are the link code proper; the rpm store may not appear in them at all. The neutral ble_*
 # modules (chg006 step 4) and the jgbw_* layer count as link code, so a rename cannot silently drop a file from the check.
-LINK_PREFIXES = ("glink_", "ble_", "jgbw_")
+LINK_PREFIXES = ("ble_", "jgbw_")
 LINK_FILES = ("manager.cpp", "manager.h")
 
 

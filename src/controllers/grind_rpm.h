@@ -8,9 +8,9 @@
 
 // Grinder rpm of a profile (chg026): a free display label that GaggiMate sends and the grinder only shows ("600 rpm"),
 // stored like the grind size. Pure and host-tested: no Arduino/ESP dependencies, no heap. The wire format is validated
-// by bluetooth/glink_messages; this file stores, compares and formats what passed.
+// by bluetooth/jgbw_messages; this file stores, compares and formats what passed.
 
-constexpr int32_t GRIND_RPM_MAX = 9999;  // GLINK_RPM_MAX
+constexpr int32_t GRIND_RPM_MAX = 9999;  // JGBW_RPM_MAX
 constexpr int GRIND_RPM_SLOT_COUNT = USER_PROFILE_COUNT;
 
 struct GrindRpm {

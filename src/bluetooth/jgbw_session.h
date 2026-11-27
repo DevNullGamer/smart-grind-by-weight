@@ -4,21 +4,53 @@
 #include "../config/bluetooth.h"
 #include "ble_frame.h"
 #include "ble_vocab.h"
-#include "glink_session.h"
 
 // jaapp-gbw link session (docs/JAAPP-GBW-PROTOCOL.md sections 2, 3.3, 7.4 and 8): the pure state the BluetoothManager drives
 // for the jaapp-gbw service. No Arduino/ESP dependencies, no heap, no locking (the manager serialises access), the clock is
-// injected (milliseconds, wrap-safe). Host-tested in test_native/test_jgbw_session.cpp. The link modes and the characteristic
-// list (BleChar, with JGBW_RX / JGBW_TX) are shared with GLink and live in glink_session.*.
+// injected (milliseconds, wrap-safe). Host-tested in test_native/test_jgbw_session.cpp.
 
 //------------------------------------------------------------------------------
 // Link modes and the per-characteristic filter
 //------------------------------------------------------------------------------
-// May `access` to `ch` be served in `mode`? The modes and the characteristic list are shared with GLink (glink_session.h):
-// OFF refuses everything, FULL filters nothing. LINK_ONLY (the touch-only "GaggiMate link", FULL off) serves the two link
-// services and nothing else: a write to GLink RX or jaapp-gbw RX, a read or notification of GLink TX or jaapp-gbw TX. OTA,
-// data export, debug and diagnostics stay closed, and reads of every other characteristic return nothing. Anything but the
-// jaapp-gbw characteristics is decided by ble_char_access_allowed(), so the GLink rows are exactly the ones it has.
+// OFF: nothing is advertised and nothing is served. FULL: the Bluetooth "Enabled" mode (all services, 30/5 minute
+// auto-disable). LINK_ONLY: the touch-only "GaggiMate link" is on and FULL is not: only the jaapp-gbw service is usable
+// and there is no auto-disable timer.
+enum class BleLinkMode : uint8_t { OFF, FULL, LINK_ONLY };
+
+const char* ble_link_mode_name(BleLinkMode mode);  // "OFF", "FULL", "LINK_ONLY"
+
+// FULL wins; LINK_ONLY only when the stack is serving (`active`) without FULL.
+BleLinkMode ble_link_mode_resolve(bool active, bool full_enabled);
+
+// Every characteristic of the BluetoothManager
+enum class BleChar : uint8_t {
+    OTA_DATA,
+    OTA_CONTROL,
+    OTA_STATUS,
+    OTA_BUILD_NUMBER,
+    DATA_CONTROL,
+    DATA_TRANSFER,
+    DATA_STATUS,
+    DEBUG_RX,
+    DEBUG_TX,
+    SYSINFO_SYSTEM,
+    SYSINFO_PERFORMANCE,
+    SYSINFO_HARDWARE,
+    SYSINFO_SESSIONS,
+    SYSINFO_DIAGNOSTICS,
+    JGBW_RX,
+    JGBW_TX,
+    COUNT
+};
+
+enum class BleAccess : uint8_t { WRITE, READ, NOTIFY };
+
+const char* ble_char_name(BleChar ch);
+
+// May `access` to `ch` be served in `mode`? OFF refuses everything. FULL filters nothing (the stack's own
+// characteristic properties still apply). LINK_ONLY (the touch-only "GaggiMate link", FULL off) serves the jaapp-gbw
+// service and nothing else: a write to RX, a read or notification of TX. OTA, data export, debug and diagnostics
+// writes are refused, and reads of every other characteristic return nothing.
 bool jgbw_char_access_allowed(BleLinkMode mode, BleChar ch, BleAccess access);
 
 //------------------------------------------------------------------------------

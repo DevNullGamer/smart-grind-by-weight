@@ -115,7 +115,8 @@ def test_a_link_drop_does_not_stop_a_grind_through_jaapp_gbw():
 
 def test_manager_jgbw_code_has_no_ui_or_storage_access():
     code = _code(_read(BT / "manager.cpp"))
-    lines = [line for line in code.splitlines() if re.search(r"jgbw|Jgbw|JGBW", line)]
+    # (the link setting is read once at boot by enable_during_bootup(), through UiSettings: not service code)
+    lines = [line for line in code.splitlines() if re.search(r"jgbw|Jgbw|JGBW", line) and "jgbw_link" not in line]
     assert len(lines) > 60, len(lines)  # the guard must see the jaapp-gbw code
     for line in lines:
         assert not re.search(r"Preferences|grind_controller|GrindController|ProfileController|UiSettings|ui_settings|lv_", line), line

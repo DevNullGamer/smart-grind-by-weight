@@ -1,4 +1,4 @@
-"""Pin that every grind start (START button, auto-start, web remote start, GLink) runs one shared body.
+"""Pin that every grind start (START button, auto-start, web remote start, jaapp-gbw) runs one shared body.
 
 Host only: reads src/ui/controllers/grinding_controller.cpp as text because the UI code cannot be built on the host.
 """
@@ -30,12 +30,10 @@ def test_start_log_lines_exist_only_in_the_shared_body():
     assert text.count("grind_controller->start_grind(") == 1
 
 
-def test_profile_and_glink_starts_use_begin_grind():
+def test_profile_start_uses_begin_grind():
     text = SRC.read_text(encoding="utf-8")
     profile = _body(text, "GrindStartBlock GrindingUIController::start_profile_grind(")
-    glink = _body(text, "GrindStartBlock GrindingUIController::start_glink_grind(")
     assert "begin_grind(static_cast<uint8_t>(profile), target_weight, target_time_ms, ui_manager_->current_mode)" in profile
-    assert "begin_grind(" in glink and "GrindMode::WEIGHT" in glink
 
 
 def test_remote_jgbw_start_uses_begin_grind_and_reads_no_profile():

@@ -4,10 +4,10 @@
 #include <string>
 #include <vector>
 #include "bluetooth/ble_frame.h"
-#include "glink_vectors.h"
+#include "jgbw_vectors.h"
 
 // Host tests of the GLink fragment frame (src/bluetooth/ble_frame.*) against the conformance vectors and the rules
-// of docs/GLINK-PROTOCOL.md section 3.
+// of docs/JAAPP-GBW-PROTOCOL.md section 3.
 
 static std::vector<uint8_t> from_hex(const std::string& hex) {
     std::vector<uint8_t> out;
@@ -34,7 +34,7 @@ static BleFragmentResult feed_hex(BleReassembler& r, const std::string& hex, uin
 
 // A packet with explicit header fields and `n` payload bytes of 'x'.
 static std::vector<uint8_t> make_packet(uint16_t seq, uint16_t total, uint16_t offset, size_t n) {
-    std::vector<uint8_t> p(GLINK_FRAME_HEADER_BYTES + n, 'x');
+    std::vector<uint8_t> p(JGBW_FRAME_HEADER_BYTES + n, 'x');
     ble_frame_header_write(p.data(), seq, total, offset);
     return p;
 }
@@ -45,16 +45,16 @@ static BleFragmentResult feed_packet(BleReassembler& r, const std::vector<uint8_
 
 // ---- golden frames (fragmenter) ----
 static void test_fragmenter_matches_golden_frames() {
-    const GJson& cases = glink_vectors().at("frame_cases");
-    for (const GJson& c : cases.a) {
+    const JJson& cases = jgbw_vectors().at("frame_cases");
+    for (const JJson& c : cases.a) {
         const std::string payload = c.at("payload").s;
         const size_t packet_len = static_cast<size_t>(c.at("packet_len").n);
         const uint16_t seq = static_cast<uint16_t>(c.at("sequence").n);
-        const GJson& packets = c.at("packets");
+        const JJson& packets = c.at("packets");
         TEST_ASSERT_EQUAL_UINT32_MESSAGE(packets.a.size(),
                                          ble_fragment_count(payload.size(), packet_len), c.at("name").s.c_str());
         for (size_t i = 0; i < packets.a.size(); i++) {
-            uint8_t out[GLINK_MAX_PACKET_BYTES];
+            uint8_t out[JGBW_MAX_PACKET_BYTES];
             const size_t n = ble_fragment_build(reinterpret_cast<const uint8_t*>(payload.data()), payload.size(), seq,
                                                   packet_len, i, out, sizeof(out));
             TEST_ASSERT_EQUAL_STRING_MESSAGE(packets.a[i].s.c_str(), to_hex(out, n).c_str(), c.at("name").s.c_str());
@@ -88,7 +88,7 @@ static void test_fragmenter_rebuilds_every_size() {
             const size_t count = ble_fragment_count(len, packet);
             TEST_ASSERT_TRUE(count > 0);
             for (size_t i = 0; i < count; i++) {
-                uint8_t out[GLINK_MAX_PACKET_BYTES];
+                uint8_t out[JGBW_MAX_PACKET_BYTES];
                 const size_t n = ble_fragment_build(msg.data(), len, 0xFFFF, packet, i, out, sizeof(out));
                 const BleFragmentResult res = r.feed(out, n, static_cast<uint32_t>(i));
                 TEST_ASSERT_EQUAL(i + 1 == count ? BleFragmentResult::COMPLETE : BleFragmentResult::PARTIAL, res);
@@ -108,7 +108,7 @@ static void test_header_parse_checks() {
     TEST_ASSERT_EQUAL_UINT16(43, h.total_length);
     TEST_ASSERT_EQUAL_UINT16(0, h.offset);
     // Truncated at every length up to and including the header: refused.
-    for (size_t len = 0; len <= GLINK_FRAME_HEADER_BYTES; len++) {
+    for (size_t len = 0; len <= JGBW_FRAME_HEADER_BYTES; len++) {
         TEST_ASSERT_FALSE(ble_frame_header_parse(good.data(), len, h));
     }
     TEST_ASSERT_FALSE(ble_frame_header_parse(nullptr, 20, h));
@@ -136,9 +136,9 @@ static BleFragmentResult result_from_name(const std::string& n) {
 }
 
 static void test_single_packet_cases() {
-    const GJson& cases = glink_vectors().at("single_packet_cases");
-    for (const GJson& c : cases.a) {
-        uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    const JJson& cases = jgbw_vectors().at("single_packet_cases");
+    for (const JJson& c : cases.a) {
+        uint8_t store[JGBW_MAX_REQUEST_BYTES];
         BleReassembler r(store, sizeof(store));
         const BleFragmentResult got = feed_hex(r, c.at("packet").s, 0);
         TEST_ASSERT_EQUAL_MESSAGE(result_from_name(c.at("outcome").s), got, c.at("name").s.c_str());
@@ -146,11 +146,11 @@ static void test_single_packet_cases() {
 }
 
 static void test_reassembly_cases() {
-    const GJson& cases = glink_vectors().at("reassembly_cases");
-    for (const GJson& c : cases.a) {
-        uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    const JJson& cases = jgbw_vectors().at("reassembly_cases");
+    for (const JJson& c : cases.a) {
+        uint8_t store[JGBW_MAX_REQUEST_BYTES];
         BleReassembler r(store, sizeof(store));
-        for (const GJson& step : c.at("steps").a) {
+        for (const JJson& step : c.at("steps").a) {
             const uint32_t t = static_cast<uint32_t>(step.at("t_ms").n);
             if (step.find("event")) {
                 r.reset();
@@ -158,7 +158,7 @@ static void test_reassembly_cases() {
             }
             const BleFragmentResult got = feed_hex(r, step.at("packet").s, t);
             TEST_ASSERT_EQUAL_MESSAGE(result_from_name(step.at("outcome").s), got, c.at("name").s.c_str());
-            if (const GJson* msg = step.find("message")) {
+            if (const JJson* msg = step.find("message")) {
                 TEST_ASSERT_EQUAL_UINT32_MESSAGE(msg->s.size(), r.message_length(), c.at("name").s.c_str());
                 TEST_ASSERT_EQUAL_MEMORY(msg->s.data(), r.message(), msg->s.size());
             }
@@ -167,12 +167,12 @@ static void test_reassembly_cases() {
 }
 
 static void test_request_frames_vector_is_payload_too_large() {
-    const GJson& pairs = glink_vectors().at("pairs");
+    const JJson& pairs = jgbw_vectors().at("pairs");
     int seen = 0;
-    for (const GJson& p : pairs.a) {
-        const GJson* frames = p.find("request_frames");
+    for (const JJson& p : pairs.a) {
+        const JJson* frames = p.find("request_frames");
         if (!frames) continue;
-        uint8_t store[GLINK_MAX_REQUEST_BYTES];
+        uint8_t store[JGBW_MAX_REQUEST_BYTES];
         BleReassembler r(store, sizeof(store));
         TEST_ASSERT_EQUAL(BleFragmentResult::PAYLOAD_TOO_LARGE, feed_hex(r, frames->a[0].s, 0));
         seen++;
@@ -181,11 +181,11 @@ static void test_request_frames_vector_is_payload_too_large() {
 }
 
 static void test_bad_fragment_window_cases() {
-    const GJson& cases = glink_vectors().at("bad_fragment_window_cases");
-    for (const GJson& c : cases.a) {
+    const JJson& cases = jgbw_vectors().at("bad_fragment_window_cases");
+    for (const JJson& c : cases.a) {
         BleBadFrameWindow w;
         bool disconnect = false;
-        for (const GJson& t : c.at("bad_at_ms").a) disconnect = w.record(static_cast<uint32_t>(t.n));
+        for (const JJson& t : c.at("bad_at_ms").a) disconnect = w.record(static_cast<uint32_t>(t.n));
         TEST_ASSERT_EQUAL_MESSAGE(c.at("disconnect").b, disconnect, c.at("name").s.c_str());
     }
 }
@@ -197,7 +197,7 @@ static void test_bad_fragment_window_edges() {
     TEST_ASSERT_TRUE(w.record(901));  // stays over the limit while the window is full
     w.reset();
     for (int i = 0; i < 9; i++) TEST_ASSERT_FALSE(w.record(0));
-    TEST_ASSERT_FALSE(w.record(GLINK_BAD_FRAME_WINDOW_MS));  // exactly 10 000 ms older: outside
+    TEST_ASSERT_FALSE(w.record(JGBW_BAD_FRAME_WINDOW_MS));  // exactly 10 000 ms older: outside
     // The millisecond clock wraps.
     w.reset();
     for (int i = 0; i < 9; i++) TEST_ASSERT_FALSE(w.record(0xFFFFFFF0u + i));
@@ -206,7 +206,7 @@ static void test_bad_fragment_window_edges() {
 
 // ---- rules written out ----
 static void test_total_length_bounds() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     TEST_ASSERT_EQUAL(BleFragmentResult::BAD_FRAGMENT, feed_packet(r, make_packet(1, 0, 0, 5), 0));
     TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(1, 512, 0, 12), 0));
@@ -220,7 +220,7 @@ static void test_total_length_bounds() {
 }
 
 static void test_offset_rules() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     // Gap: 12 bytes received, next offset 13.
     TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(2, 40, 0, 12), 0));
@@ -241,7 +241,7 @@ static void test_offset_rules() {
 }
 
 static void test_new_offset_zero_mid_message_restarts() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(1, 30, 0, 12), 0));
     TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(9, 24, 0, 12), 1));
@@ -253,7 +253,7 @@ static void test_new_offset_zero_mid_message_restarts() {
 
 static void test_expiry_boundary() {
     for (uint32_t gap : {1999u, 2000u, 2001u}) {
-        uint8_t store[GLINK_MAX_REQUEST_BYTES];
+        uint8_t store[JGBW_MAX_REQUEST_BYTES];
         BleReassembler r(store, sizeof(store));
         TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(5, 24, 0, 12), 1000));
         const BleFragmentResult got = feed_packet(r, make_packet(5, 24, 12, 12), 1000 + gap);
@@ -262,7 +262,7 @@ static void test_expiry_boundary() {
 }
 
 static void test_expiry_is_measured_between_fragments() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     // Three fragments 1500 ms apart: 3000 ms in total, but no gap above 2000 ms.
     TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(5, 36, 0, 12), 0));
@@ -271,14 +271,14 @@ static void test_expiry_is_measured_between_fragments() {
 }
 
 static void test_clock_wraps() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(5, 24, 0, 12), 0xFFFFFF00u));
     TEST_ASSERT_EQUAL(BleFragmentResult::COMPLETE, feed_packet(r, make_packet(5, 24, 12, 12), 0x00000010u));  // 272 ms
 }
 
 static void test_sequence_wrap() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     for (uint32_t seq : {65534u, 65535u, 0u, 1u}) {
         TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(static_cast<uint16_t>(seq), 24, 0, 12), 0));
@@ -287,14 +287,14 @@ static void test_sequence_wrap() {
 }
 
 static void test_sequence_and_total_must_match() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     TEST_ASSERT_EQUAL(BleFragmentResult::PARTIAL, feed_packet(r, make_packet(65535, 24, 0, 12), 0));
     TEST_ASSERT_EQUAL(BleFragmentResult::BAD_FRAGMENT, feed_packet(r, make_packet(0, 24, 12, 12), 1));
 }
 
 static void test_oversize_discard_ends_on_last_fragment() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     TEST_ASSERT_EQUAL(BleFragmentResult::PAYLOAD_TOO_LARGE, feed_packet(r, make_packet(7, 600, 0, 300), 0));
     TEST_ASSERT_EQUAL(BleFragmentResult::DISCARDED, feed_packet(r, make_packet(7, 600, 300, 300), 1));
@@ -306,7 +306,7 @@ static void test_oversize_discard_ends_on_last_fragment() {
 }
 
 static void test_bad_fragment_ends_discard_state() {
-    uint8_t store[GLINK_MAX_REQUEST_BYTES];
+    uint8_t store[JGBW_MAX_REQUEST_BYTES];
     BleReassembler r(store, sizeof(store));
     TEST_ASSERT_EQUAL(BleFragmentResult::PAYLOAD_TOO_LARGE, feed_packet(r, make_packet(7, 1000, 0, 12), 0));
     const uint8_t junk[3] = {0, 1, 2};
@@ -326,10 +326,10 @@ static void test_never_overruns_storage() {
     };
     uint32_t t = 0;
     for (int i = 0; i < 20000; i++) {
-        const size_t n = GLINK_FRAME_HEADER_BYTES + rnd() % 40;
+        const size_t n = JGBW_FRAME_HEADER_BYTES + rnd() % 40;
         std::vector<uint8_t> p(n, 0);
-        p[0] = (rnd() % 8 == 0) ? static_cast<uint8_t>(rnd()) : GLINK_FRAME_MAGIC;
-        p[1] = (rnd() % 8 == 0) ? static_cast<uint8_t>(rnd()) : GLINK_FRAME_VERSION;
+        p[0] = (rnd() % 8 == 0) ? static_cast<uint8_t>(rnd()) : JGBW_FRAME_MAGIC;
+        p[1] = (rnd() % 8 == 0) ? static_cast<uint8_t>(rnd()) : JGBW_FRAME_VERSION;
         const uint16_t seq = static_cast<uint16_t>(rnd() % 3);
         const uint16_t total = static_cast<uint16_t>(rnd() % 130);
         const uint16_t off = static_cast<uint16_t>(rnd() % 3 == 0 ? rnd() % 130 : 0);

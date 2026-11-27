@@ -8,7 +8,7 @@
 // rules: the Bluetooth task routes a parsed request (jgbw_route), the UI task gathers the real state (screen, Profile Dose,
 // start block, clock) and calls the decisions; they produce the exact error (code, message, field). No Arduino/ESP
 // dependencies, unit tested on the host. The profile rules (state table, rounding, compare-first, rate limit) are carried
-// over from the GLink decisions, with two changes the protocol makes: `set` replaces the whole Profile Dose (absent means
+// over from the retired GLink decisions (tag keep/glink-chg026), with two changes the protocol makes: `set` replaces the whole Profile Dose (absent means
 // none), and a menu page accepts `select`.
 
 // The capabilities this firmware advertises (baseInfo.caps) and honours. `ui_wired` is the compile-time gate
