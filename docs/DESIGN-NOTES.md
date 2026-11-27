@@ -1656,3 +1656,10 @@ and rpm. The controller uses only `Ble*` / `ble_*` / `jgbw_*` names (`test_jgbw_
 - **Tests:** `test_native/test_jgbw_controller.cpp` (store plan, profileRev, select wait, tables, lead-in, mapping, mailbox), the text
   guards `tools/tests/test_jgbw_controller_guard.py`, `test_jgbw_ble_guard.py` (flag tied to the controller both ways) and
   `test_grind_start_shared_body.py` (`start_remote_grind`).
+- **Memory (measured from the builds, not on a board).** Default env: RAM 79720 bytes (unchanged: the controller adds no static buffer beyond
+  its snapshot copy and a few words), flash 2562555 -> 2569959 bytes (+7.4 KB). Mock: RAM 79760 -> 79768, flash 2669751 -> 2677531. Also built:
+  `-ble-stress` (RAM 79720, flash 2573459), `-menu-walk` (79896, 2576715), `-wifi-spike` (79760, 2583615). The snapshot copy is a
+  `JgbwSnapshot` member (no stack use on the UI task; the Bluetooth task copies it under the gate's spinlock as before). Native cases 1029 -> 1065,
+  pytest 1934 -> 1945, node 296.
+- **Not done here (bench, step 11):** the held-slider case, the idle rule of a READY rebuild, the lead-in overlay timing, the first push that
+  creates the PROFILE page with `select:true`, and a push while the Bluetooth link of GLink is also in use.
