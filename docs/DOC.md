@@ -529,7 +529,7 @@ Bluetooth can be configured in **Menu → Bluetooth** with optional auto-startup
 
 **Profile Dose.** The first time a GaggiMate sets a dose, a fourth page "PROFILE" appears between Custom and the menu (the screen redraws once, on READY or in the menu while idle). It works like the other profiles, with the dose in grams. If the GaggiMate profile has a grind size and an rpm, they are shown under the weight: the grind size first, then the rpm (for example "600 rpm") on its own line. A profile with only a dose is accepted too. Grind size and rpm are display only: the grinder does not edit or use them. Setting a profile replaces the whole Profile Dose, so a GaggiMate profile without a grind size or rpm clears the one shown. A set that asks to select the page may take the grinder from a menu page to the PROFILE page, but never while a grind runs. **Menu → Bluetooth → Remove GaggiMate profile** deletes it, with its grind size and rpm, and the page disappears. The web panel and the history keep three profiles (a Profile Dose grind is recorded as Custom).
 
-> **Status:** experimental. Verified end to end with a GaggiMate display, a controller and a bench GBW board running the mock firmware; not yet run with a real load cell or motor on a grinder.
+> **Status:** experimental. Verified end to end on the bench on 2026-11-30 with a GaggiMate display, a controller and a bench GBW board running the mock firmware. GaggiMate also shows short grind notices for refused starts and grinder faults (pop-up on the grind screen and on the web grind card). Not yet run with a real load cell or motor on a grinder.
 
 ---
 
