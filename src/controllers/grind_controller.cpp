@@ -4,7 +4,7 @@
 #include "../config/constants.h"
 #include "../hardware/sensor_health.h"
 #include "grind_safety.h"
-#include "../bluetooth/glink_results.h"
+#include "../bluetooth/ble_result.h"
 #include "../system/diagnostics_controller.h"
 #include "../system/statistics_manager.h"
 #include <Arduino.h>
@@ -23,14 +23,14 @@
 // Flash operation queue size
 #define FLASH_OP_QUEUE_SIZE 5
 
-// bluetooth/glink_session_map.* converts GrindSessionResult by value
-static_assert(static_cast<uint8_t>(GrindController::GrindSessionResult::UNKNOWN) == static_cast<uint8_t>(GlinkOutcome::UNKNOWN) &&
-              static_cast<uint8_t>(GrindController::GrindSessionResult::SUCCESS) == static_cast<uint8_t>(GlinkOutcome::SUCCESS) &&
-              static_cast<uint8_t>(GrindController::GrindSessionResult::OVERSHOOT) == static_cast<uint8_t>(GlinkOutcome::OVERSHOOT) &&
-              static_cast<uint8_t>(GrindController::GrindSessionResult::MAX_PULSES) == static_cast<uint8_t>(GlinkOutcome::MAX_PULSES) &&
-              static_cast<uint8_t>(GrindController::GrindSessionResult::TIMEOUT) == static_cast<uint8_t>(GlinkOutcome::TIMEOUT) &&
-              static_cast<uint8_t>(GrindController::GrindSessionResult::ERROR) == static_cast<uint8_t>(GlinkOutcome::ERROR),
-              "GrindSessionResult must match GlinkOutcome (glink_session_map)");
+// bluetooth/ble_session_map.* converts GrindSessionResult by value
+static_assert(static_cast<uint8_t>(GrindController::GrindSessionResult::UNKNOWN) == static_cast<uint8_t>(BleOutcome::UNKNOWN) &&
+              static_cast<uint8_t>(GrindController::GrindSessionResult::SUCCESS) == static_cast<uint8_t>(BleOutcome::SUCCESS) &&
+              static_cast<uint8_t>(GrindController::GrindSessionResult::OVERSHOOT) == static_cast<uint8_t>(BleOutcome::OVERSHOOT) &&
+              static_cast<uint8_t>(GrindController::GrindSessionResult::MAX_PULSES) == static_cast<uint8_t>(BleOutcome::MAX_PULSES) &&
+              static_cast<uint8_t>(GrindController::GrindSessionResult::TIMEOUT) == static_cast<uint8_t>(BleOutcome::TIMEOUT) &&
+              static_cast<uint8_t>(GrindController::GrindSessionResult::ERROR) == static_cast<uint8_t>(BleOutcome::ERROR),
+              "GrindSessionResult must match BleOutcome (ble_session_map)");
 
 static constexpr float NO_WEIGHT_DELIVERED_THRESHOLD_G = 0.2f;
 

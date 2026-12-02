@@ -122,6 +122,7 @@ void setup() {
     
     hardware_manager.init();
     nvs_settings_store.set_grinder_handle(hardware_manager.get_preferences());  // settings facade: unused until call sites migrate
+    ui_settings.migrate_link_setting();  // once at boot, before anything reads the link toggle: the old key moves to its new name
 #if DEBUG_RMT_PULSE_SELFTEST
     hardware_manager.get_grinder()->run_pulse_selftest();
 #endif

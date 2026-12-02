@@ -176,7 +176,8 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
         const SYSINFO_SERVICE = '77889900-aabb-ccdd-eeff-112233445566';
         const SYSINFO_HARDWARE = '00112233-ddee-ff11-2233-445566778899';
         const OTA_SERVICE = '12345678-1234-1234-1234-123456789abc';
-        const DEVICE_NAME_FILTER = 'GrindByWeight';
+        const LEGACY_DEVICE_NAME = 'GrindByWeight'; // boards on older firmware; drop in a later release
+        const DEVICE_NAME_FILTERS = [{ name: 'jaapp-gbw' }, { name: LEGACY_DEVICE_NAME }];
         const REPLY_TIMEOUT_MS = 5000;
         const CONNECT_WAIT_MS = 40000;   // hardware info refreshes every 10 s, joining takes a few seconds
         const CONNECT_POLL_MS = 3000;
@@ -260,7 +261,7 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
         // Connects and returns {device, rx, tx, hardware, replyText()}; the caller must call close()
         async function openLink() {
             const device = await navigator.bluetooth.requestDevice({
-                filters: [{ name: DEVICE_NAME_FILTER }],
+                filters: DEVICE_NAME_FILTERS,
                 optionalServices: [OTA_SERVICE, DEBUG_SERVICE, SYSINFO_SERVICE]
             });
             const server = await device.gatt.connect();

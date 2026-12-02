@@ -1,6 +1,6 @@
 """Text guard (chg020 step 5): the pre-GLink BLE UUIDs and handlers must not change silently.
 
-The hashes pin the handler bodies as they were before the GLink service was added (identical to
+The hashes pin the handler bodies as they were before the link service was added (identical to
 commit 1de1339). A deliberate change to an old handler must update the hash here in the same commit.
 """
 import hashlib
@@ -60,9 +60,9 @@ def test_legacy_uuids_unchanged():
         assert re.search(r'#define\s+' + macro + r'\s+"' + re.escape(value) + '"', CONFIG), macro
 
 
-def test_glink_uuids_distinct_from_legacy():
+def test_jgbw_uuids_distinct_from_legacy():
     legacy = {v.lower() for v in LEGACY_UUIDS.values()}
-    for macro in ("GLINK_SERVICE_UUID", "GLINK_RX_CHAR_UUID", "GLINK_TX_CHAR_UUID"):
+    for macro in ("JGBW_SERVICE_UUID", "JGBW_RX_CHAR_UUID", "JGBW_TX_CHAR_UUID"):
         m = re.search(r'#define\s+' + macro + r'\s+"([^"]+)"', CONFIG)
         assert m and m.group(1).lower() not in legacy
 

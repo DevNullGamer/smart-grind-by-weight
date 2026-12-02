@@ -150,9 +150,9 @@ void UIManager::update() {
         portal_controller_->update();
     }
 
-    // GaggiMate link: serves the grindProfile mailbox and publishes the snapshot for the Bluetooth task
-    if (glink_controller_) {
-        glink_controller_->update();
+    // GaggiMate link (jaapp-gbw): serves the mailbox and publishes the snapshot for the Bluetooth task
+    if (jgbw_controller_) {
+        jgbw_controller_->update();
     }
 
     // WiFi update: Accept dialog and progress screen (consumes the frame while the progress screen is up)
@@ -494,7 +494,7 @@ void UIManager::init_controllers() {
     jog_adjust_controller_ = std::make_unique<JogAdjustController>(this);
     wifi_update_controller_ = std::make_unique<WifiUpdateUIController>(this);
     portal_controller_ = std::make_unique<PortalUIController>(this);
-    glink_controller_ = std::make_unique<GlinkUIController>(this);
+    jgbw_controller_ = std::make_unique<JgbwUIController>(this);
     diagnostics_controller_ = std::make_unique<DiagnosticsController>();
 
     // Initialize diagnostics controller

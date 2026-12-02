@@ -67,14 +67,14 @@ void log_state(const char* what, int cycle) {
                   what, phase_name(g_state.phase), cycle, kCyclesPerPhase, xPortGetCoreID(),
                   static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
                   static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
-                  ipc0, ipc1, glink_link_mode_name(g_bluetooth_manager.link_mode()));
+                  ipc0, ipc1, ble_link_mode_name(g_bluetooth_manager.link_mode()));
 }
 
 // A transition that did not end in the expected mode is reported (the run continues)
-void expect_mode(BluetoothManager& ble, GlinkLinkMode want, const char* what, int cycle) {
+void expect_mode(BluetoothManager& ble, BleLinkMode want, const char* what, int cycle) {
     if (ble.link_mode() != want) {
         Serial.printf("[BLESTRESS] WARNING cycle %d: %s ended in %s, wanted %s\n", cycle, what,
-                      glink_link_mode_name(ble.link_mode()), glink_link_mode_name(want));
+                      ble_link_mode_name(ble.link_mode()), ble_link_mode_name(want));
     }
 }
 
@@ -104,22 +104,22 @@ void stress_task(void*) {
         log_state("cycle begin", cycle);
 
         // From OFF, every transition once: OFF > LINK_ONLY > FULL > LINK_ONLY > OFF > FULL > OFF > FULL
-        ble.set_glink_link(false);
+        ble.set_jgbw_link(false);
         if (ble.is_enabled()) ble.disable();
-        expect_mode(ble, GlinkLinkMode::OFF, "start", cycle);
+        expect_mode(ble, BleLinkMode::OFF, "start", cycle);
         log_state("after disable", cycle);
-        ble.set_glink_link(true);
-        expect_mode(ble, GlinkLinkMode::LINK_ONLY, "OFF>LINK_ONLY", cycle);
+        ble.set_jgbw_link(true);
+        expect_mode(ble, BleLinkMode::LINK_ONLY, "OFF>LINK_ONLY", cycle);
         ble.enable(kBleTimeoutMs);
-        expect_mode(ble, GlinkLinkMode::FULL, "LINK_ONLY>FULL", cycle);
+        expect_mode(ble, BleLinkMode::FULL, "LINK_ONLY>FULL", cycle);
         ble.disable();
-        expect_mode(ble, GlinkLinkMode::LINK_ONLY, "FULL>LINK_ONLY", cycle);
-        ble.set_glink_link(false);
-        expect_mode(ble, GlinkLinkMode::OFF, "LINK_ONLY>OFF", cycle);
+        expect_mode(ble, BleLinkMode::LINK_ONLY, "FULL>LINK_ONLY", cycle);
+        ble.set_jgbw_link(false);
+        expect_mode(ble, BleLinkMode::OFF, "LINK_ONLY>OFF", cycle);
         ble.enable(kBleTimeoutMs);
-        expect_mode(ble, GlinkLinkMode::FULL, "OFF>FULL", cycle);
+        expect_mode(ble, BleLinkMode::FULL, "OFF>FULL", cycle);
         ble.disable();
-        expect_mode(ble, GlinkLinkMode::OFF, "FULL>OFF", cycle);
+        expect_mode(ble, BleLinkMode::OFF, "FULL>OFF", cycle);
         ble.enable(kBleTimeoutMs);
         log_state("after enable", cycle);
 

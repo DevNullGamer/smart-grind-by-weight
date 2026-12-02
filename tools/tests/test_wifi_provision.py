@@ -196,7 +196,7 @@ def test_grinder_py_registers_wifi_set_and_clear():
     import grinder
     parser = grinder.create_parser()
     args = parser.parse_args(["wifi-set", "My Net", "--password-env", "PW"])
-    assert (args.command, args.ssid, args.password_env, args.open, args.device) == ("wifi-set", "My Net", "PW", False, "GrindByWeight")
+    assert (args.command, args.ssid, args.password_env, args.open, args.device) == ("wifi-set", "My Net", "PW", False, "jaapp-gbw")
     assert parser.parse_args(["wifi-set", "Open Net", "--open"]).open is True
     with pytest.raises(SystemExit):
         parser.parse_args(["wifi-set", "x", "--open", "--password-env", "PW"])

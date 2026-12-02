@@ -62,7 +62,7 @@ void StatusIndicatorController::update_ble_status_icon() {
     BleIconState state = BleIconState::HIDDEN;
     if (bluetooth && bluetooth->is_enabled()) {
         state = bluetooth->is_connected() ? BleIconState::SUCCESS : BleIconState::ACCENT;
-    } else if (bluetooth && bluetooth->link_mode() == GlinkLinkMode::LINK_ONLY) {
+    } else if (bluetooth && bluetooth->link_mode() == BleLinkMode::LINK_ONLY) {
         state = bluetooth->is_connected() ? BleIconState::LINKED : BleIconState::LISTENING;
     }
     if (state == ble_icon_state_) {

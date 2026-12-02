@@ -17,6 +17,7 @@ from typing import Optional, List
 import shutil
 
 from firmware_variants import FIRMWARE_ENV, DEPRECATED_VARIANT_CHOICES, VARIANT_DEPRECATED_MSG
+from device_names import DEFAULT_DEVICE_NAME
 
 # Color support for cross-platform output
 try:
@@ -474,37 +475,6 @@ class GrinderTool:
 
         return await self.run_async_command(cmd)
 
-    async def cmd_glink(self, args: argparse.Namespace) -> int:
-        """GLink commands (glink-info, glink-profile, glink-start, glink-stop): pass the options on to the BLE tool."""
-        self.print_header("GLink (GaggiMate link)")
-
-        if not self.check_venv():
-            return 1
-
-        cmd = [str(self.venv_python), str(self.ble_tool), args.command]
-        if args.command == 'glink-start':
-            cmd.append(str(args.profile))
-            if args.expect_dose is not None:
-                cmd.extend(["--expect-dose", str(args.expect_dose)])
-            if args.no_wait:
-                cmd.append("--no-wait")
-            cmd.extend(["--timeout", str(args.timeout)])
-        elif args.command == 'glink-profile':
-            for flag, value in (("--select", args.select), ("--dose", args.dose), ("--grind-size", args.grind_size),
-                                ("--grind-unit", args.grind_unit)):
-                if value is not None:
-                    cmd.extend([flag, str(value)])
-            if args.clear_grind_size:
-                cmd.append("--clear-grind-size")
-        if getattr(args, 'device', None):
-            cmd.extend(["--device", args.device])
-        if getattr(args, 'address', None):
-            cmd.extend(["--address", args.address])
-        if getattr(args, 'sim', False):
-            cmd.append("--sim")
-
-        return await self.run_async_command(cmd)
-
     async def cmd_diagnostics(self, args: argparse.Namespace) -> int:
         """Get comprehensive diagnostic report."""
         self.print_header("Diagnostic Report")
@@ -608,21 +578,21 @@ def create_parser() -> argparse.ArgumentParser:
     upload_parser.add_argument('firmware', nargs='?', help='Path to firmware .bin file (uses the latest build if not specified)')
     upload_parser.add_argument('--variant', choices=DEPRECATED_VARIANT_CHOICES, help=variant_help)
     upload_parser.add_argument('--force-full', action='store_true', help='Force full firmware update (skip delta patching)')
-    upload_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    upload_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
     
     build_upload_parser = subparsers.add_parser('build-upload', help='Build firmware and upload via BLE')
     build_upload_parser.add_argument('--variant', choices=DEPRECATED_VARIANT_CHOICES, help=variant_help)
     build_upload_parser.add_argument('--force-full', action='store_true', help='Force full firmware update (skip delta patching)')
-    build_upload_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    build_upload_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
     
     # Data & Analysis Commands
     export_parser = subparsers.add_parser('export', help='Export grind data from device to database')
     export_parser.add_argument('--db', help='Specify database file (default: grinder_data.db)')
-    export_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    export_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
     
     analyze_parser = subparsers.add_parser('analyze', help='Export data and launch Streamlit report')
     analyze_parser.add_argument('--db', help='Specify database file (default: grinder_data.db)')
-    analyze_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    analyze_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
     
     report_parser = subparsers.add_parser('report', help='Launch Streamlit report (no data export)')
     report_parser.add_argument('--db', help='Specify database file (default: grinder_data.db)')
@@ -634,13 +604,13 @@ def create_parser() -> argparse.ArgumentParser:
     scan_parser = subparsers.add_parser('scan', help='Scan for BLE devices')
     
     connect_parser = subparsers.add_parser('connect', help='Connect to grinder device')
-    connect_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    connect_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
     
     debug_parser = subparsers.add_parser('debug', help='Stream live debug logs from device')
-    debug_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    debug_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
     
     info_parser = subparsers.add_parser('info', help='Get comprehensive device system information')
-    info_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    info_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
 
     wifi_info_parser = subparsers.add_parser('wifi-info', help='Show device info over WiFi (no BLE needed)')
     wifi_info_parser.add_argument('--host', help='IP address or name, e.g. grindbyweight.local (or GRINDER_WIFI_HOST)')
@@ -655,44 +625,26 @@ def create_parser() -> argparse.ArgumentParser:
 
     board_parser = subparsers.add_parser('board', help='Set the hardware board override (v1, v2 or auto); auto always accepted; v1/v2 only while the board source is not probe or user')
     board_parser.add_argument('mode', choices=['v1', 'v2', 'auto'], help='Board to use after the next restart')
-    board_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    board_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
 
     wifi_set_parser = subparsers.add_parser('wifi-set', help='Store WiFi credentials + a new update token on the grinder over BLE (first setup, or while Menu -> WiFi is open)')
     wifi_set_parser.add_argument('ssid', help='Network name (1-32 bytes)')
     wifi_password_group = wifi_set_parser.add_mutually_exclusive_group()
     wifi_password_group.add_argument('--password-env', metavar='NAME', help='Read the password from this environment variable instead of prompting')
     wifi_password_group.add_argument('--open', action='store_true', help='Open network (no password)')
-    wifi_set_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    wifi_set_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
 
     wifi_clear_parser = subparsers.add_parser('wifi-clear', help='Remove the stored WiFi credentials over BLE (first setup state, or while Menu -> WiFi is open)')
-    wifi_clear_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
-
-    glink_info_parser = subparsers.add_parser('glink-info', help='GLink: show the grinder state, profiles and last result')
-    glink_profile_parser = subparsers.add_parser('glink-profile', help='GLink: list the profiles, select one, or update profile 3')
-    glink_profile_parser.add_argument('--select', type=int, metavar='N', help='Select profile N (0 to 3)')
-    glink_profile_parser.add_argument('--dose', type=float, help='Set the Profile Dose of profile 3 in g (5.0 to 60.0)')
-    glink_profile_parser.add_argument('--grind-size', type=float, help='Display-only grind size of profile 3 (0 to 999.9)')
-    glink_profile_parser.add_argument('--grind-unit', help='Label of the grind size (up to 6 characters)')
-    glink_profile_parser.add_argument('--clear-grind-size', action='store_true', help='Remove the grind size and unit')
-    glink_start_parser = subparsers.add_parser('glink-start', help='GLink: start a weight grind of a profile (3 s lead-in; anyone in range can do this)')
-    glink_start_parser.add_argument('profile', type=int, help='Profile index 0 to 3')
-    glink_start_parser.add_argument('--expect-dose', type=float, help='Refuse unless the stored dose equals this (g)')
-    glink_start_parser.add_argument('--no-wait', action='store_true', help='Do not wait for the grind result')
-    glink_start_parser.add_argument('--timeout', type=int, default=120, help='Seconds to wait for the result (default 120)')
-    glink_stop_parser = subparsers.add_parser('glink-stop', help='GLink: stop a running grind or cancel a lead-in')
-    for glink_parser in (glink_info_parser, glink_profile_parser, glink_start_parser, glink_stop_parser):
-        glink_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
-        glink_parser.add_argument('--address', help='Device address (skips the scan by name)')
-        glink_parser.add_argument('--sim', action='store_true', help='Use the built-in simulated grinder instead of Bluetooth')
+    wifi_clear_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
 
     diagnostics_parser = subparsers.add_parser('diagnostics', help='Get comprehensive diagnostic report for GitHub issues')
-    diagnostics_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    diagnostics_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
     diagnostics_parser.add_argument('--save', metavar='FILE', help='Save report to file (default: print to console)')
 
     # Development Commands
     install_parser = subparsers.add_parser('install', help='Manually install Python dependencies (auto-setup when needed)')
     monitor_parser = subparsers.add_parser('monitor', help='Monitor live debug output via BLE (alias for debug)')
-    monitor_parser.add_argument('--device', default='GrindByWeight', help='Specify device name')
+    monitor_parser.add_argument('--device', default=DEFAULT_DEVICE_NAME, help='Specify device name')
     clean_parser = subparsers.add_parser('clean', help='Clean build artifacts')
     release_parser = subparsers.add_parser('release', help='Create tagged release (triggers automated GitHub release)')
     
@@ -739,8 +691,6 @@ async def main():
             return await tool.cmd_wifi_set(args)
         elif args.command == 'wifi-clear':
             return await tool.cmd_wifi_clear(args)
-        elif args.command in ['glink-info', 'glink-profile', 'glink-start', 'glink-stop']:
-            return await tool.cmd_glink(args)
         elif args.command == 'diagnostics':
             return await tool.cmd_diagnostics(args)
         elif args.command == 'install':

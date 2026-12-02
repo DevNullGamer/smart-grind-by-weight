@@ -12,8 +12,13 @@ constexpr bool same_str(const char* a, const char* b) {
 
 constexpr const char* kBluetoothNs = "bluetooth";
 constexpr const char* kBleStartup = "startup";
-// chg020: touch-only "GaggiMate link" (LINK_ONLY mode). Not a portal setting; absent after erase or on older firmware = off.
-constexpr const char* kGlinkLink = "glink";
+// Touch-only "GaggiMate link" (LINK_ONLY mode). Not a portal setting; absent after erase or on older firmware = off.
+constexpr const char* kJgbwLink = "jgbw_link";
+// The key the GLink-era firmware stored the toggle under (bool). Read once and erased by UiSettings::migrate_link_setting(); nothing else uses it.
+constexpr const char* kLegacyLink = "glink";
+// Version marker of that migration (int): kLinkMigrationDone once the old key has been carried over and erased.
+constexpr const char* kLinkMigration = "link_mig";
+constexpr int32_t kLinkMigrationDone = 1;
 
 constexpr const char* kLoggingNs = "logging";
 constexpr const char* kLoggingEnabled = "enabled";
@@ -64,8 +69,15 @@ public:
     bool set_ble_startup(bool enabled);
 
     // Keep advertising for the GaggiMate link while Bluetooth is off (default off; touch-only, never in the web panel)
-    bool glink_link() const;
-    bool set_glink_link(bool enabled);
+    bool jgbw_link() const;
+    bool set_jgbw_link(bool enabled);
+
+    // Boot-time, once (main.cpp setup, before the Bluetooth manager reads the toggle; never from a periodic task): carries the
+    // old toggle "bluetooth/glink" over to "bluetooth/jgbw_link" unless that key exists already, then erases the old key,
+    // then writes the version marker. A run that stops anywhere is repeated safely at the next boot (the copy comes first, the
+    // erase second, the marker last). Touches no other key: the profiles, the Profile Dose and the selection stay as they are.
+    // Returns true when nothing is left to do, false when a store write failed (retried at the next boot).
+    bool migrate_link_setting();
 
     bool logging_enabled() const;
     bool set_logging_enabled(bool enabled);

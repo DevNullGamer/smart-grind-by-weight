@@ -7,10 +7,10 @@
 
 // Grind size of a profile (chg020): an informational number with an optional unit that GaggiMate sends and the
 // grinder only displays ("Grind: 14.5 um"). Pure and host-tested: no Arduino/ESP dependencies, no heap. The wire format
-// (tenths, unit charset) is validated by bluetooth/glink_messages; this file stores, compares and formats what passed.
+// (tenths, unit charset) is validated by bluetooth/jgbw_messages; this file stores, compares and formats what passed.
 
-constexpr int32_t GRIND_SIZE_MAX_TENTHS = 9999;  // 999.9, GLINK_GRIND_SIZE_MAX in tenths
-constexpr size_t GRIND_UNIT_BUF = GLINK_GRIND_UNIT_MAX_LEN + 1;  // up to 6 characters plus the terminator
+constexpr int32_t GRIND_SIZE_MAX_TENTHS = 9999;  // 999.9, JGBW_GRIND_SIZE_MAX in tenths
+constexpr size_t GRIND_UNIT_BUF = JGBW_GRIND_UNIT_MAX_LEN + 1;  // up to 6 characters plus the terminator
 constexpr size_t GRIND_SIZE_BLOB_BYTES = 12;                     // float value + 8 bytes unit (7 characters + NUL)
 constexpr size_t GRIND_SIZE_TEXT_BUF = 40;                       // "Grind: 999.9 123456" is 19 characters; room to spare
 constexpr int GRIND_SIZE_SLOT_COUNT = USER_PROFILE_COUNT;

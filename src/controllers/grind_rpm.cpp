@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include "../system/ui_settings.h"
 
-static_assert(GRIND_RPM_MAX == GLINK_RPM_MAX, "rpm range differs from config/bluetooth.h");
+static_assert(GRIND_RPM_MAX == JGBW_RPM_MAX, "rpm range differs from config/bluetooth.h");
 
 namespace {
 

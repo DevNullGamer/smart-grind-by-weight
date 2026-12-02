@@ -2,8 +2,8 @@
 #include <limits>
 #include "controllers/grind_safety.h"
 #include "config/grind_control.h"
-#include "bluetooth/glink_results.h"
-#include "bluetooth/glink_session_map.h"
+#include "bluetooth/ble_result.h"
+#include "bluetooth/ble_session_map.h"
 #include <fstream>
 #include <string>
 #include <vector>
@@ -342,50 +342,50 @@ static void test_abort_reason_unknown_or_combined_bits_are_none() {
     TEST_ASSERT_EQUAL_UINT8((uint8_t)GrindAbortReason::NONE, (uint8_t)grind_abort_reason_from_safety_bit(0x80));
 }
 
-// GrindAbortReason maps value for value onto the GLink mirror enum
-static void test_abort_reason_maps_to_glink_mirror() {
+// GrindAbortReason maps value for value onto the mirror enum
+static void test_abort_reason_maps_to_mirror() {
     const GrindAbortReason all[] = {GrindAbortReason::NONE,       GrindAbortReason::SENSOR,
                                     GrindAbortReason::TARE,       GrindAbortReason::PRIME_FLOW,
                                     GrindAbortReason::PREDICTIVE_FLOW, GrindAbortReason::STALL,
                                     GrindAbortReason::MOTOR_FAULT, GrindAbortReason::NEG_WEIGHT,
                                     GrindAbortReason::UPDATE};
     for (GrindAbortReason r : all) {
-        TEST_ASSERT_EQUAL_UINT8((uint8_t)r, (uint8_t)glink_abort_reason_from_grind(r));
+        TEST_ASSERT_EQUAL_UINT8((uint8_t)r, (uint8_t)ble_abort_reason_from_grind(r));
     }
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkAbortReason::NONE, (uint8_t)glink_abort_reason_from_grind((GrindAbortReason)200));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleAbortReason::NONE, (uint8_t)ble_abort_reason_from_grind((GrindAbortReason)200));
 }
 
 // Outcome values are GrindController::GrindSessionResult in declaration order
-static void test_outcome_maps_to_glink_mirror() {
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkOutcome::UNKNOWN, (uint8_t)glink_outcome_from_grind(0));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkOutcome::SUCCESS, (uint8_t)glink_outcome_from_grind(1));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkOutcome::OVERSHOOT, (uint8_t)glink_outcome_from_grind(2));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkOutcome::MAX_PULSES, (uint8_t)glink_outcome_from_grind(3));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkOutcome::TIMEOUT, (uint8_t)glink_outcome_from_grind(4));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkOutcome::ERROR, (uint8_t)glink_outcome_from_grind(5));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkOutcome::UNKNOWN, (uint8_t)glink_outcome_from_grind(77));
+static void test_outcome_maps_to_mirror() {
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleOutcome::UNKNOWN, (uint8_t)ble_outcome_from_grind(0));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleOutcome::SUCCESS, (uint8_t)ble_outcome_from_grind(1));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleOutcome::OVERSHOOT, (uint8_t)ble_outcome_from_grind(2));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleOutcome::MAX_PULSES, (uint8_t)ble_outcome_from_grind(3));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleOutcome::TIMEOUT, (uint8_t)ble_outcome_from_grind(4));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleOutcome::ERROR, (uint8_t)ble_outcome_from_grind(5));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleOutcome::UNKNOWN, (uint8_t)ble_outcome_from_grind(77));
 }
 
-static GlinkResultCode code_for_safety_bit(uint8_t bit) {
-    return glink_result_code(GlinkOutcome::ERROR,
-                             glink_abort_reason_from_grind(grind_abort_reason_from_safety_bit(bit)), false);
+static BleResultCode code_for_safety_bit(uint8_t bit) {
+    return ble_result_code(BleOutcome::ERROR,
+                             ble_abort_reason_from_grind(grind_abort_reason_from_safety_bit(bit)), false);
 }
 
-// Every safety bit, as an ERROR, maps to its GLink result (PRIME_FLOW and PREDICTIVE_FLOW both give ERR_NO_FLOW)
+// Every safety bit, as an ERROR, maps to its result code (PRIME_FLOW and PREDICTIVE_FLOW both give ERR_NO_FLOW)
 static void test_abort_reason_every_safety_bit_gives_the_matching_result() {
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkResultCode::ERR_SENSOR, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_SENSOR));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkResultCode::ERR_TARE, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_TARE));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkResultCode::ERR_NO_FLOW, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_PRIME_FLOW));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkResultCode::ERR_NO_FLOW, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_PREDICTIVE_FLOW));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkResultCode::ERR_STALLED, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_STALL));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleResultCode::ERR_SENSOR, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_SENSOR));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleResultCode::ERR_TARE, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_TARE));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleResultCode::ERR_NO_FLOW, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_PRIME_FLOW));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleResultCode::ERR_NO_FLOW, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_PREDICTIVE_FLOW));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleResultCode::ERR_STALLED, (uint8_t)code_for_safety_bit(GRIND_SAFETY_REASON_STALL));
 }
 
 // A genuine timeout (stopped = false) stays TIMEOUT; only a real stop request reads as STOPPED
 static void test_timeout_stays_timeout_unless_stopped() {
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkResultCode::TIMEOUT,
-                            (uint8_t)glink_result_code(glink_outcome_from_grind(4), GlinkAbortReason::NONE, false));
-    TEST_ASSERT_EQUAL_UINT8((uint8_t)GlinkResultCode::STOPPED,
-                            (uint8_t)glink_result_code(glink_outcome_from_grind(0), GlinkAbortReason::NONE, true));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleResultCode::TIMEOUT,
+                            (uint8_t)ble_result_code(ble_outcome_from_grind(4), BleAbortReason::NONE, false));
+    TEST_ASSERT_EQUAL_UINT8((uint8_t)BleResultCode::STOPPED,
+                            (uint8_t)ble_result_code(ble_outcome_from_grind(0), BleAbortReason::NONE, true));
 }
 
 // Source text guard (reads src/controllers/grind_controller.cpp): every ERROR or variable assignment of
@@ -482,8 +482,8 @@ void run_grind_safety_tests() {
     RUN_TEST(test_abort_reason_every_safety_bit);
     RUN_TEST(test_abort_reason_safety_bits_are_distinct_single_bits);
     RUN_TEST(test_abort_reason_unknown_or_combined_bits_are_none);
-    RUN_TEST(test_abort_reason_maps_to_glink_mirror);
-    RUN_TEST(test_outcome_maps_to_glink_mirror);
+    RUN_TEST(test_abort_reason_maps_to_mirror);
+    RUN_TEST(test_outcome_maps_to_mirror);
     RUN_TEST(test_abort_reason_every_safety_bit_gives_the_matching_result);
     RUN_TEST(test_timeout_stays_timeout_unless_stopped);
     RUN_TEST(test_every_last_session_result_assignment_has_a_reason);

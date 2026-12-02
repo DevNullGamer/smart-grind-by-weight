@@ -35,8 +35,8 @@ void MenuUIController::handle_setting_toggle(ToggleSetting id) {
 
     if (def.after == ToggleAfter::REFRESH_AUTO_ACTIONS) {
         ui_manager_->refresh_auto_action_settings();
-    } else if (def.after == ToggleAfter::APPLY_GLINK_LINK) {
-        apply_glink_link(enabled);
+    } else if (def.after == ToggleAfter::APPLY_JGBW_LINK) {
+        apply_jgbw_link(enabled);
     }
 
     LOG_DEBUG_PRINTLN(enabled ? def.log_on : def.log_off);
@@ -44,11 +44,11 @@ void MenuUIController::handle_setting_toggle(ToggleSetting id) {
 
 // Starting the link may bring the BLE stack up (about 0.6 s of init delays), so it runs behind the same overlay as
 // the Bluetooth Enabled toggle. While Bluetooth is Enabled (FULL) nothing changes until it ends.
-void MenuUIController::apply_glink_link(bool enabled) {
+void MenuUIController::apply_jgbw_link(bool enabled) {
     auto* ble = ui_manager_ ? ui_manager_->bluetooth_manager : nullptr;
     if (!ble) return;
 
-    auto operation = [ble, enabled]() { ble->set_glink_link(enabled); };
+    auto operation = [ble, enabled]() { ble->set_jgbw_link(enabled); };
     auto completion = [this]() { ui_manager_->menu_screen.update_ble_status(); };
     BlockingOperationOverlay::getInstance().show_and_execute(BlockingOperation::BLE_ENABLING, operation, completion);
 }
@@ -98,6 +98,15 @@ void MenuUIController::handle_setting_slider(SliderSetting id, bool released) {
     } else if (released && !def.live_brightness) {
         LOG_DEBUG_PRINTF("%s %d\n", def.log_name, pos);
     }
+}
+
+bool MenuUIController::slider_held() const {
+    if (!ui_manager_) return false;
+    for (size_t i = 0; i < SLIDER_SETTING_COUNT; i++) {
+        auto* slider = ui_manager_->menu_screen.get_setting_slider(static_cast<SliderSetting>(i));
+        if (slider && lv_obj_has_state(slider, LV_STATE_PRESSED)) return true;
+    }
+    return false;
 }
 
 void MenuUIController::register_setting_radio_events() {

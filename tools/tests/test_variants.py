@@ -149,7 +149,7 @@ def tool(tmp_path):
 
 
 def _ns(**kw):
-    base = dict(firmware=None, variant=None, device="GrindByWeight", force_full=False)
+    base = dict(firmware=None, variant=None, device="jaapp-gbw", force_full=False)
     base.update(kw)
     return grinder.argparse.Namespace(**base)
 

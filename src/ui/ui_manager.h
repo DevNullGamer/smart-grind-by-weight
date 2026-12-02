@@ -31,7 +31,7 @@
 #include "controllers/status_indicator_controller.h"
 #include "controllers/wifi_update_controller.h"
 #include "controllers/portal_ui_controller.h"
-#include "controllers/glink_controller.h"
+#include "controllers/jgbw_controller.h"
 #include "../system/state_machine.h"
 #include "../system/diagnostics_controller.h"
 #include "../controllers/profile_controller.h"
@@ -69,7 +69,7 @@ class UIManager {
     friend class JogAdjustController;
     friend class WifiUpdateUIController;
     friend class PortalUIController;
-    friend class GlinkUIController;
+    friend class JgbwUIController;
 
 private:
     HardwareManager* hardware_manager = nullptr;
@@ -106,7 +106,7 @@ private:
     std::unique_ptr<JogAdjustController> jog_adjust_controller_;
     std::unique_ptr<WifiUpdateUIController> wifi_update_controller_;
     std::unique_ptr<PortalUIController> portal_controller_;
-    std::unique_ptr<GlinkUIController> glink_controller_;
+    std::unique_ptr<JgbwUIController> jgbw_controller_;
     std::unique_ptr<DiagnosticsController> diagnostics_controller_;
 
 public:

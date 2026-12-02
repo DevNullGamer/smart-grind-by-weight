@@ -24,7 +24,9 @@ class FakeStore : public SettingsStore {
 public:
     std::vector<Entry> data;
     std::vector<Entry> puts;
+    std::vector<std::string> erased;  // "ns/key" of every erase_blob call
     bool accept_puts = true;
+    bool accept_erase = true;
 
     Entry* find(const char* ns, const char* key) {
         for (auto& e : data) if (e.ns == ns && e.key == key) return &e;
@@ -74,6 +76,17 @@ public:
         puts.push_back(e);
         if (accept_puts) seed_float(ns, key, v);
         return accept_puts;
+    }
+    bool erase_blob(const char* ns, const char* key) override {
+        erased.push_back(std::string(ns) + "/" + key);
+        if (!accept_erase) return false;
+        for (size_t i = 0; i < data.size(); i++) {
+            if (data[i].ns == ns && data[i].key == key) {
+                data.erase(data.begin() + i);
+                break;
+            }
+        }
+        return true;
     }
 };
 
@@ -282,6 +295,126 @@ static void test_setter_reports_store_failure() {
     TEST_ASSERT_FALSE(s.set_freshness_hours(4.0f));
 }
 
+// ---- link toggle migration: bluetooth/glink -> bluetooth/jgbw_link, once, at boot ----
+static bool has_key(FakeStore& store, const char* ns, const char* key) { return store.find(ns, key) != nullptr; }
+
+static void test_link_migration_fresh_store_writes_only_the_marker() {
+    FakeStore store;
+    UiSettings s(store);
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    TEST_ASSERT_EQUAL(1, (int)store.puts.size());
+    TEST_ASSERT_EQUAL_STRING("bluetooth", store.puts[0].ns.c_str());
+    TEST_ASSERT_EQUAL_STRING("link_mig", store.puts[0].key.c_str());
+    TEST_ASSERT_EQUAL(0, (int)store.erased.size());
+    TEST_ASSERT_FALSE(has_key(store, "bluetooth", "jgbw_link"));
+    TEST_ASSERT_FALSE(s.jgbw_link());  // default off, as after an erase
+}
+
+static void test_link_migration_carries_an_enabled_old_key_over_and_erases_it() {
+    FakeStore store;
+    store.seed_bool("bluetooth", "glink", true);
+    UiSettings s(store);
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    TEST_ASSERT_TRUE(s.jgbw_link());
+    TEST_ASSERT_FALSE(has_key(store, "bluetooth", "glink"));
+    TEST_ASSERT_EQUAL(1, (int)store.erased.size());
+    TEST_ASSERT_EQUAL_STRING("bluetooth/glink", store.erased[0].c_str());
+    TEST_ASSERT_EQUAL(1, store.get_int("bluetooth", "link_mig", 0));
+}
+
+static void test_link_migration_carries_a_stored_false_too() {
+    FakeStore store;
+    store.seed_bool("bluetooth", "glink", false);  // present, but off
+    UiSettings s(store);
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    TEST_ASSERT_TRUE(has_key(store, "bluetooth", "jgbw_link"));
+    TEST_ASSERT_FALSE(s.jgbw_link());
+    TEST_ASSERT_FALSE(has_key(store, "bluetooth", "glink"));
+}
+
+static void test_link_migration_never_overwrites_an_existing_new_key() {
+    FakeStore store;
+    store.seed_bool("bluetooth", "glink", false);
+    store.seed_bool("bluetooth", "jgbw_link", true);
+    UiSettings s(store);
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    TEST_ASSERT_TRUE(s.jgbw_link());                          // the new key wins
+    TEST_ASSERT_FALSE(has_key(store, "bluetooth", "glink"));  // the old one is still cleaned up
+    for (const auto& p : store.puts) TEST_ASSERT_NOT_EQUAL(0, strcmp(p.key.c_str(), "jgbw_link"));
+}
+
+static void test_link_migration_runs_once() {
+    FakeStore store;
+    store.seed_bool("bluetooth", "glink", true);
+    UiSettings s(store);
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    const size_t puts = store.puts.size();
+    const size_t erased = store.erased.size();
+    TEST_ASSERT_TRUE(s.migrate_link_setting());  // re-run: nothing is read or written again
+    TEST_ASSERT_EQUAL((int)puts, (int)store.puts.size());
+    TEST_ASSERT_EQUAL((int)erased, (int)store.erased.size());
+    // an old key that shows up after the marker (a downgrade and upgrade) is left alone
+    store.seed_bool("bluetooth", "glink", false);
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    TEST_ASSERT_TRUE(has_key(store, "bluetooth", "glink"));
+    TEST_ASSERT_TRUE(s.jgbw_link());
+}
+
+static void test_link_migration_interrupted_after_the_copy_is_finished_by_the_next_boot() {
+    FakeStore store;
+    store.seed_bool("bluetooth", "glink", true);
+    store.accept_erase = false;  // the erase fails (or power is lost) after the copy
+    UiSettings s(store);
+    TEST_ASSERT_FALSE(s.migrate_link_setting());
+    TEST_ASSERT_TRUE(has_key(store, "bluetooth", "glink"));      // the old value is still there
+    TEST_ASSERT_TRUE(s.jgbw_link());                              // and the copy exists
+    TEST_ASSERT_FALSE(has_key(store, "bluetooth", "link_mig"));  // no marker yet
+    store.accept_erase = true;
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    TEST_ASSERT_FALSE(has_key(store, "bluetooth", "glink"));
+    TEST_ASSERT_TRUE(s.jgbw_link());
+    TEST_ASSERT_EQUAL(1, store.get_int("bluetooth", "link_mig", 0));
+}
+
+static void test_link_migration_failed_copy_erases_nothing() {
+    FakeStore store;
+    store.seed_bool("bluetooth", "glink", true);
+    store.accept_puts = false;
+    UiSettings s(store);
+    TEST_ASSERT_FALSE(s.migrate_link_setting());
+    TEST_ASSERT_TRUE(has_key(store, "bluetooth", "glink"));
+    TEST_ASSERT_EQUAL(0, (int)store.erased.size());
+    store.accept_puts = true;
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    TEST_ASSERT_TRUE(s.jgbw_link());
+    TEST_ASSERT_FALSE(has_key(store, "bluetooth", "glink"));
+}
+
+static void test_link_migration_touches_no_profile_or_grinder_key() {
+    FakeStore store;
+    store.seed_bool("bluetooth", "glink", true);
+    store.seed_bool("bluetooth", "startup", false);
+    // the Profile Dose and the selection, as a board with a stored dose holds them (types as the stores write them)
+    store.seed_float("grinder", "weight3", 18.0f);
+    store.seed_float("grinder", "time3", 12.0f);
+    store.seed_int("grinder", "profile", 3);
+    store.seed_int("grinder", "rpm3", 120);
+    store.seed_int("grinder", "rpm0", 600);
+    const size_t before = store.data.size();
+    UiSettings s(store);
+    TEST_ASSERT_TRUE(s.migrate_link_setting());
+    TEST_ASSERT_EQUAL((int)before + 2 - 1, (int)store.data.size());  // + jgbw_link + marker, - glink
+    TEST_ASSERT_EQUAL_FLOAT(18.0f, store.get_float("grinder", "weight3", 0.0f));
+    TEST_ASSERT_EQUAL_FLOAT(12.0f, store.get_float("grinder", "time3", 0.0f));
+    TEST_ASSERT_EQUAL(3, store.get_int("grinder", "profile", -1));
+    TEST_ASSERT_EQUAL(120, store.get_int("grinder", "rpm3", -1));
+    TEST_ASSERT_EQUAL(600, store.get_int("grinder", "rpm0", -1));
+    TEST_ASSERT_FALSE(store.get_bool("bluetooth", "startup", true));
+    for (const auto& p : store.puts) TEST_ASSERT_EQUAL_STRING("bluetooth", p.ns.c_str());
+    TEST_ASSERT_EQUAL(1, (int)store.erased.size());
+    TEST_ASSERT_EQUAL_STRING("bluetooth/glink", store.erased[0].c_str());
+}
+
 static void test_same_str() {
     using ui_settings_keys::same_str;
     static_assert(same_str("abc", "abc"), "equal strings");
@@ -301,5 +434,13 @@ void run_ui_settings_tests() {
     RUN_TEST(test_auto_start_and_return_share_ns_not_key);
     RUN_TEST(test_setters_touch_only_their_own_key);
     RUN_TEST(test_setter_reports_store_failure);
+    RUN_TEST(test_link_migration_fresh_store_writes_only_the_marker);
+    RUN_TEST(test_link_migration_carries_an_enabled_old_key_over_and_erases_it);
+    RUN_TEST(test_link_migration_carries_a_stored_false_too);
+    RUN_TEST(test_link_migration_never_overwrites_an_existing_new_key);
+    RUN_TEST(test_link_migration_runs_once);
+    RUN_TEST(test_link_migration_interrupted_after_the_copy_is_finished_by_the_next_boot);
+    RUN_TEST(test_link_migration_failed_copy_erases_nothing);
+    RUN_TEST(test_link_migration_touches_no_profile_or_grinder_key);
     RUN_TEST(test_same_str);
 }

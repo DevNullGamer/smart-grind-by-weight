@@ -5,7 +5,7 @@
 #include <string.h>
 #include "../system/ui_settings.h"
 
-static_assert(GRIND_SIZE_MAX_TENTHS == 9999 && GLINK_GRIND_SIZE_MAX == 999.9f, "grind size range differs from config/bluetooth.h");
+static_assert(GRIND_SIZE_MAX_TENTHS == 9999 && JGBW_GRIND_SIZE_MAX == 999.9f, "grind size range differs from config/bluetooth.h");
 static_assert(GRIND_SIZE_BLOB_BYTES == sizeof(float) + 8, "blob layout: float + 8 unit bytes");
 static_assert(GRIND_UNIT_BUF <= 8, "the unit must fit its 8 stored bytes");
 

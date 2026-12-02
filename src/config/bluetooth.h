@@ -18,7 +18,7 @@
 #define BLE_OTA_INACTIVITY_TIMEOUT_MS 15000                                    // Abort a started OTA when no data chunk arrives for this long
 
 // Device Settings
-#define BLE_DEVICE_NAME "GrindByWeight"                                       // Bluetooth device name (GATT + advertising)
+#define BLE_DEVICE_NAME "jaapp-gbw"                                            // Bluetooth device name (GATT, advertising, scan response, OTA mode); older firmware used another name, see tools/device_names.py
 #define BLE_OTA_DEVICE_NAME BLE_DEVICE_NAME                                    // Bluetooth device name when in OTA mode
 
 //------------------------------------------------------------------------------
@@ -52,57 +52,62 @@
 #define BLE_SYSINFO_MAX_PAYLOAD_BYTES 512                                       // Maximum payload size for system info
 
 //------------------------------------------------------------------------------
-// GLINK (Grinder Link v1) SERVICE: constants only, frozen by docs/GLINK-PROTOCOL.md
+// JGBW (jaapp-gbw v1) SERVICE: constants only, defined by docs/JAAPP-GBW-PROTOCOL.md
 //------------------------------------------------------------------------------
-// Scheme (analogue of the Bookoo Motto80 UUIDs): 53474257 = ASCII "SGBW", tail 4752494e4421 = ASCII "GRIND!".
-// The two middle groups (4632, 901b) were drawn at random, in the shape of a version-4 UUID with the RFC variant bits.
-// Collision check (step 1 of chg020): none of the UUIDs above equals one of these, and none shares the 53474257 prefix.
-// tools/tests/test_glink_contract.py keeps this block, the spec tables and tools/tests/glink_vectors.json equal.
-#define GLINK_SERVICE_UUID "53474257-0001-4632-901b-4752494e4421"              // Primary service
-#define GLINK_RX_CHAR_UUID "53474257-0002-4632-901b-4752494e4421"              // RX (client -> device): Write, Write Without Response
-#define GLINK_TX_CHAR_UUID "53474257-0003-4632-901b-4752494e4421"              // TX (device -> client): Notify
+// Scheme (analogue of the Bookoo Motto80 UUIDs): 6a676277 = ASCII "jgbw", tail 6a6161707021 = ASCII "jaapp!".
+// The two middle groups (4aff, b7f7) were drawn at random, in the shape of a version-4 UUID with the RFC variant bits.
+// Collision check (chg006 step 2): none of the UUIDs above, of the retired GLink service (tag keep/glink-chg026), of Motto80 or of the Nordic UART service
+// equals one of these, and none shares the 6a676277 prefix.
+// tools/tests/test_jgbw_contract.py keeps this block, the spec tables and tools/tests/jgbw_vectors.json equal.
+#define JGBW_PROTOCOL_NAME "jaapp-gbw"                                         // baseInfo.device and the advertised name (the advertised name itself is BLE_DEVICE_NAME)
+#define JGBW_SERVICE_UUID "6a676277-0001-4aff-b7f7-6a6161707021"               // Primary service
+#define JGBW_RX_CHAR_UUID "6a676277-0002-4aff-b7f7-6a6161707021"               // RX (client -> device): Write, Write Without Response
+#define JGBW_TX_CHAR_UUID "6a676277-0003-4aff-b7f7-6a6161707021"               // TX (device -> client): Notify
 
-#define GLINK_PROTO_VERSION 1                                                  // "proto" in baseInfo
-#define GLINK_PROTO_MINOR 2                                                    // "protoMinor" in baseInfo (revision 1.2; absent = 1.1 or older)
-#define GLINK_FRAME_MAGIC 0xA5                                                // Fragment frame v1: first byte
-#define GLINK_FRAME_VERSION 0x01                                               // Fragment frame v1: second byte
-#define GLINK_FRAME_HEADER_BYTES 8                                             // magic, version, sequence, totalLength, offset
-#define GLINK_DEFAULT_PACKET_BYTES 20                                          // Packet size when the ATT MTU is unknown (MTU 23)
-#define GLINK_MAX_PACKET_BYTES 512                                             // Packet size is at most min(ATT MTU - 3, this)
-#define GLINK_MAX_MESSAGE_BYTES 4096                                           // totalLength above this is a bad frame (Motto80 limit)
-#define GLINK_MAX_REQUEST_BYTES 512                                            // Larger requests: PAYLOAD_TOO_LARGE
-#define GLINK_MAX_REPLY_BYTES 1024                                             // Largest response or broadcast
-#define GLINK_REASSEMBLY_TIMEOUT_MS 2000                                       // Gap between fragments after which a message is dropped
-#define GLINK_HANDSHAKE_TIMEOUT_MS 10000                                       // No appHello within this long after connect: disconnect
-#define GLINK_BAD_FRAME_LIMIT 10                                               // Bad fragments within the window that disconnect a client
-#define GLINK_BAD_FRAME_WINDOW_MS 10000                                        // Window for GLINK_BAD_FRAME_LIMIT
-#define GLINK_JSON_MAX_DEPTH 4                                                 // Object nesting in a request (the top-level object is depth 1)
-#define GLINK_JSON_KEY_MAX_LEN 32                                              // Longest key (charset A-Za-z0-9_)
-#define GLINK_JSON_STRING_MAX_LEN 32                                           // Longest string value, in bytes
-#define GLINK_JSON_NUMBER_MAX_LEN 15                                           // Longest number token, in characters
-#define GLINK_PROFILE_COUNT_MAX 4                                              // Profile indices 0..3
-#define GLINK_PROFILE_WRITABLE_INDEX 3                                         // The only profile writable over BLE (Profile Dose)
-#define GLINK_DOSE_MIN_G 5.0f                                                  // Dose range for writes and BLE starts
-#define GLINK_DOSE_MAX_G 60.0f
-#define GLINK_GRIND_SIZE_MAX 999.9f                                            // grindSize range is 0.0 .. this (display only)
-#define GLINK_RPM_MAX 9999                                                     // rpm range is 0 .. this (display only, 1.2)
-#define GLINK_GRIND_UNIT_MAX_LEN 6                                            // grindUnit length after trimming
-#define GLINK_START_LEAD_IN_MS 3000                                            // Touch-to-cancel lead-in of every BLE start
-#define GLINK_WRITE_MIN_INTERVAL_MS 1000                                       // Minimum time between two stored changes (RATE_LIMITED)
-#define GLINK_UI_REPLY_TIMEOUT_MS 1000                                         // UI task must answer within this, else UI_BUSY
-#define GLINK_PERIOD_HEARTBEAT_MS 2000                                         // periodInfo when nothing changed
-#define GLINK_PERIOD_GRINDING_FAST_MS 250                                      // periodInfo while GRINDING, ATT MTU >= GLINK_FAST_MTU_MIN
-#define GLINK_PERIOD_GRINDING_SLOW_MS 1000                                     // periodInfo while GRINDING, ATT MTU below that
-#define GLINK_FAST_MTU_MIN 100                                                 // ATT MTU from which the fast grinding cadence is used
+#define JGBW_PROTO_VERSION 1                                                   // "proto" in baseInfo
+#define JGBW_FRAME_MAGIC 0xA5                                                  // Fragment frame v1: first byte
+#define JGBW_FRAME_VERSION 0x01                                                // Fragment frame v1: second byte
+#define JGBW_FRAME_HEADER_BYTES 8                                              // magic, version, sequence, totalLength, offset
+#define JGBW_DEFAULT_PACKET_BYTES 20                                           // Packet size when the ATT MTU is unknown (MTU 23)
+#define JGBW_MAX_PACKET_BYTES 512                                              // Packet size is at most min(ATT MTU - 3, this)
+#define JGBW_MAX_MESSAGE_BYTES 4096                                            // totalLength above this is a bad frame (Motto80 limit)
+#define JGBW_MAX_REQUEST_BYTES 512                                             // Larger requests: PAYLOAD_TOO_LARGE
+#define JGBW_MAX_REPLY_BYTES 1024                                              // Largest response or broadcast
+#define JGBW_REASSEMBLY_TIMEOUT_MS 2000                                        // Gap between fragments after which a message is dropped
+#define JGBW_HANDSHAKE_TIMEOUT_MS 10000                                        // No appHello within this long after connect: disconnect
+#define JGBW_BAD_FRAME_LIMIT 10                                                // Bad fragments within the window that disconnect a client
+#define JGBW_BAD_FRAME_WINDOW_MS 10000                                         // Window for JGBW_BAD_FRAME_LIMIT
+#define JGBW_JSON_MAX_DEPTH 4                                                  // Object nesting in a request (the top-level object is depth 1)
+#define JGBW_JSON_KEY_MAX_LEN 32                                               // Longest key (charset A-Za-z0-9_)
+#define JGBW_JSON_STRING_MAX_LEN 32                                            // Longest string value, in bytes
+#define JGBW_JSON_NUMBER_MAX_LEN 15                                            // Longest number token, in characters
+#define JGBW_DOSE_MIN_G 5.0f                                                   // Range of grindProfile set dose and of grindRun start grams
+#define JGBW_DOSE_MAX_G 60.0f
+#define JGBW_GRIND_SIZE_MAX 999.9f                                             // grindSize range is 0.0 .. this (display only)
+#define JGBW_GRIND_UNIT_MAX_LEN 6                                              // grindUnit length after trimming
+#define JGBW_RPM_MAX 9999                                                      // rpm range is 0 .. this (display only)
+#define JGBW_START_LEAD_IN_MS 3000                                             // Touch-to-cancel lead-in of every BLE start
+#define JGBW_WRITE_MIN_INTERVAL_MS 1000                                        // Minimum time between two stored changes (RATE_LIMITED)
+#define JGBW_UI_REPLY_TIMEOUT_MS 1000                                          // UI task must answer within this, else UI_BUSY
+#define JGBW_PERIOD_HEARTBEAT_MS 2000                                          // periodInfo when nothing changed
+#define JGBW_PERIOD_GRINDING_FAST_MS 250                                       // periodInfo while GRINDING, ATT MTU >= JGBW_FAST_MTU_MIN
+#define JGBW_PERIOD_GRINDING_SLOW_MS 1000                                      // periodInfo while GRINDING, ATT MTU below that
+#define JGBW_FAST_MTU_MIN 100                                                  // ATT MTU from which the fast grinding cadence is used
 
-// Device-side GLink knobs that are not part of the frozen protocol tables (docs/GLINK-PROTOCOL.md section 8 states the
-// pacing; the BLE_ prefix keeps them out of the GLINK_ contract check in tools/tests/test_glink_contract.py).
-#define BLE_GLINK_TX_PACE_MS 20                                                // Pacing window of notifications (the Bluetooth task ticks every 20 ms)
-#define BLE_GLINK_TX_FRAGMENTS_PER_PACE 2                                      // Fragments sent per pacing window
-#define BLE_GLINK_BASE_INFO_SN_HEX_LEN 12                                      // snCode: 12 lower-case hex digits of the factory MAC
-#define BLE_GLINK_SNAPSHOT_PUBLISH_MS 100                                      // The UI task republishes the GLink snapshot at least this often while a client is linked
-#define BLE_GLINK_SNAPSHOT_STALE_MS 1000                                       // A snapshot older than this is not trusted (reads and periodInfo fall back, requests get UI_BUSY)
-#define BLE_GLINK_UI_RUN_TIMEOUT_MS 2000                                       // A request the UI task took but did not finish within this long is answered UI_BUSY
+// Device-side jaapp-gbw knobs that are not part of the protocol tables (the BLE_ prefix keeps them
+// out of the JGBW_ contract check in tools/tests/test_jgbw_contract.py).
+#define BLE_JGBW_TX_PACE_MS 20                                                 // Pacing window of notifications (the Bluetooth task ticks every 20 ms)
+#define BLE_JGBW_TX_FRAGMENTS_PER_PACE 2                                       // Fragments sent per pacing window
+#define BLE_JGBW_BASE_INFO_SN_HEX_LEN 12                                       // snCode: 12 lower-case hex digits of the factory MAC
+#define BLE_JGBW_SNAPSHOT_PUBLISH_MS 100                                       // The UI task republishes the snapshot at least this often while a client is linked
+#define BLE_JGBW_SNAPSHOT_STALE_MS 1000                                        // A snapshot older than this is not trusted (reads and periodInfo fall back, requests get UI_BUSY)
+#define BLE_JGBW_UI_RUN_TIMEOUT_MS 2000                                        // A request the UI task took but did not finish within this long is answered UI_BUSY
+// Feature gate (chg006 steps 5 and 7): 1 exactly when a UI controller (JgbwUIController, src/ui/controllers/jgbw_controller.*) answers
+// the jaapp-gbw mailbox and publishes its snapshot. At 0 baseInfo advertises every capability as false (jgbw_device_caps(): grind-by-weight,
+// profile, grind size and rpm), the parser answers UNKNOWN_OP to get / set / start, and nothing is ever taken from the mailbox: a client
+// cannot enable weight grinding or a profile transfer on a build where nothing carries them out. Only appHello and stop work either way.
+// tools/tests/test_jgbw_ble_guard.py ties the flag to the controller files.
+#define BLE_JGBW_UI_WIRED 1
 
 //------------------------------------------------------------------------------
 // BLE TIMEOUT SETTINGS
