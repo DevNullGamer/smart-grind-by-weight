@@ -34,6 +34,7 @@ SETTING_GETTER = {
     "grind_mode": "grind_mode_raw",
     "screen_dim_min": "screen_dim_minutes",
     "screen_off_min": "screen_off_minutes",
+    "ble_tx_power": "ble_tx_power",
 }
 # Portal setting key -> menu table entry (ToggleSetting / SliderSetting / RadioSetting enumerator)
 SETTING_MENU_ENTRY = {
@@ -50,12 +51,15 @@ SETTING_MENU_ENTRY = {
     "grind_mode": "GRIND_MODE",
     "screen_dim_min": "SCREEN_DIM_TIMEOUT",
     "screen_off_min": "SCREEN_OFF_TIMEOUT",
+    "ble_tx_power": "BLE_TX_POWER",
 }
 # Radio groups of the menu that the web API deliberately does not expose
 RADIO_NOT_EXPOSED = {"BOARD_OVERRIDE"}
 # the GaggiMate link toggle is touch-only (never in /api/settings or /api/schema)
 TOUCH_ONLY_GETTERS = {"jgbw_link"}
 TOUCH_ONLY_TOGGLES = {"JGBW_LINK"}
+# A menu slider the web API exposes as an enum (Bluetooth power: Low/Medium/High/Max), not as a number
+SLIDER_AS_ENUM = {"BLE_TX_POWER"}
 PROFILE_KEYS = [f"{p}_{k}" for p in ("single", "double", "custom") for k in ("weight_g", "time_s")]
 
 
@@ -82,17 +86,17 @@ def enum_members(text: str, enum_name: str) -> list[str]:
 
 # ---- keys ----------------------------------------------------------------------------------------------
 
-def test_setting_keys_are_exactly_the_thirteen_menu_settings():
+def test_setting_keys_are_exactly_the_fourteen_menu_settings():
     settings = [f["key"] for f in VECTORS["fields"] if f["group"] == "settings"]
-    assert len(settings) == 13
+    assert len(settings) == 14
     assert sorted(settings) == sorted(SETTING_GETTER)
     assert [f["key"] for f in VECTORS["fields"] if f["group"] == "profile"] == PROFILE_KEYS
     assert [f["key"] for f in VECTORS["fields"] if f["group"] == "device"] == ["device_name"]
-    assert len(set(FIELDS)) == len(VECTORS["fields"]) == 20
+    assert len(set(FIELDS)) == len(VECTORS["fields"]) == 21
     assert VECTORS["fields"][-1]["key"] == "device_name"  # last: keeps the profile indices stable
     # settings first, then the six profile targets, then the device name (the order of PortalFieldIndex)
     keys = [f["key"] for f in VECTORS["fields"]]
-    assert keys[:13] == settings and keys[13:19] == PROFILE_KEYS
+    assert keys[:14] == settings and keys[14:20] == PROFILE_KEYS
 
 
 def test_ui_settings_getters_equal_the_portal_settings():
@@ -127,7 +131,9 @@ def test_field_types_follow_the_menu_widgets():
         if field["group"] != "settings":
             continue
         entry = SETTING_MENU_ENTRY[key]
-        if entry in sliders:
+        if entry in SLIDER_AS_ENUM:
+            assert entry in sliders and field["type"] == "enum"
+        elif entry in sliders:
             assert field["type"] in ("int", "number")
         elif entry in radios:
             assert field["type"] == "enum"
@@ -204,6 +210,13 @@ def test_setting_limits_and_defaults_equal_the_firmware_constants():
     assert FIELDS["grind_mode"]["choices"] == ["weight", "time"]
     assert FIELDS["grind_mode"]["default"] == "weight"
     assert '{{"Weight", "Time", nullptr}' in table and '{{"Keep", "Remove", nullptr}' in table
+    # Bluetooth power: the choice index is the stored preset (bluetooth/tx_power 0..3), the words are the pure module's
+    tx = read("src/bluetooth/ble_tx_power.cpp")
+    names = re.search(r"PRESET_NAME\[[^\]]*\]\s*=\s*\{([^}]*)\}", tx).group(1)
+    assert FIELDS["ble_tx_power"]["choices"] == re.findall(r'"([a-z]+)"', names) == ["low", "medium", "high", "max"]
+    assert FIELDS["ble_tx_power"]["default"] == "medium"
+    preset = re.search(r"enum class BleTxPreset[^{]*\{([^}]*)\}", read("src/bluetooth/ble_tx_power.h")).group(1)
+    assert re.findall(r"TX_\w+", preset) == ["TX_LOW", "TX_MEDIUM", "TX_HIGH", "TX_MAX"]  # index = stored value
 
 
 def test_screen_timeout_fields_equal_the_firmware():
@@ -505,7 +518,7 @@ def test_diagnostics_route_members_words_and_sources_follow_the_document():
     encoder = re.search(r"bool portal_encode_diagnostics\(.*?\n\}\n", api, re.S).group(0)
     members = re.findall(r'\\"([a-z_]+)\\":', encoder)
     assert members == list(portal_model.DIAGNOSTICS_KEYS), "the encoder's members and their order equal the Python mirror"
-    assert len(members) == 11
+    assert len(members) == 13
     for name in members:
         assert f"`{name}`" in doc, f"diagnostics member {name} missing in PORTAL-API.md"
     # ble: exactly six words, in the order of the enum, the Python mirror and the document
@@ -537,6 +550,9 @@ def test_diagnostics_route_members_words_and_sources_follow_the_document():
     assert portal_model.DIAGNOSTICS_LATENCY_MAX_MS == 1e6
     assert re.search(r"PORTAL_DIAGNOSTICS_RSSI_MIN_DBM\s*=\s*-127;", header)
     assert portal_model.DIAGNOSTICS_RSSI_MIN_DBM == -127
+    assert re.search(r"PORTAL_DIAGNOSTICS_BLE_TX_MIN_DBM\s*=\s*-24;", header)
+    assert re.search(r"PORTAL_DIAGNOSTICS_BLE_TX_MAX_DBM\s*=\s*20;", header)
+    assert (portal_model.DIAGNOSTICS_BLE_TX_MIN_DBM, portal_model.DIAGNOSTICS_BLE_TX_MAX_DBM) == (-24, 20)
     # vectors: every word, the unknown signal and the non-finite inputs are covered; the longest reply fits its buffer
     cases = VECTORS["diagnostics_cases"]
     for case in cases:
@@ -547,7 +563,7 @@ def test_diagnostics_route_members_words_and_sources_follow_the_document():
     assert any(json.loads(c["json"])["wifi_rssi_dbm"] is None for c in cases)
     assert any(c["input"]["cal_factor"] == "nan" for c in cases)
     buffer_size = macro(read("src/config/portal.h"), "PORTAL_DIAGNOSTICS_JSON_MAX")
-    assert buffer_size == 320 and max(len(c["json"]) for c in cases) < buffer_size
+    assert buffer_size == 384 and max(len(c["json"]) for c in cases) < buffer_size
     assert f"{max(len(c['json']) for c in cases)} bytes" in doc, "the document names the longest reply"
     # the route is read-only and additive: no write member, no new error code, the contract version is unchanged
     assert VECTORS["version"] == 1

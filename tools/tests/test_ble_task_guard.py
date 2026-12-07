@@ -5,8 +5,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BT = ROOT / "src/bluetooth"
-LINK_FILES = ["ble_screen", "ble_vocab", "ble_frame", "ble_json", "ble_disconnect", "ble_lead_in", "ble_forced_mode", "ble_result",
-              "jgbw_messages", "jgbw_decide", "jgbw_session", "jgbw_mailbox", "jgbw_snapshot", "jgbw_gate"]
+LINK_FILES = ["ble_screen", "ble_vocab", "ble_frame", "ble_json", "ble_disconnect", "ble_tx_power", "ble_lead_in",
+              "ble_forced_mode", "ble_result", "jgbw_messages", "jgbw_decide", "jgbw_session", "jgbw_mailbox",
+              "jgbw_snapshot", "jgbw_gate"]
 HEADER_ONLY = {"ble_forced_mode"}  # no .cpp of their own
 FORBIDDEN = re.compile(
     r"lvgl|\blv_\w+|\.\./ui/|ui_manager|UIManager|ui_settings|UiSettings|Preferences|"

@@ -5,6 +5,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "bluetooth/ble_tx_power.h"
 #include "config/grind_control.h"
 #include "config/portal.h"
 #include "config/user.h"
@@ -856,6 +857,10 @@ static PortalDiagnostics diagnostics_from_vector(const PJson& in) {
     d.board = in.at("board").s.c_str();  // the vector outlives the encode call
     d.board_source = in.at("board_source").s.c_str();
     d.push_armed = in.at("push_armed").b;
+    d.ble_rssi_known = !in.at("ble_rssi_dbm").is_null();
+    if (d.ble_rssi_known) d.ble_rssi_dbm = static_cast<int32_t>(in.at("ble_rssi_dbm").n);
+    d.ble_tx_known = !in.at("ble_tx_dbm").is_null();
+    if (d.ble_tx_known) d.ble_tx_dbm = static_cast<int32_t>(in.at("ble_tx_dbm").n);
     return d;
 }
 
@@ -870,6 +875,10 @@ static PortalDiagnostics diagnostics_at_every_maximum() {
     d.ble = PortalBleState::LINK_CONNECTED;  // the longest words (14 characters; link_listening is as long)
     d.board = "UNKNOWN";
     d.board_source = "default";
+    d.ble_rssi_known = true;
+    d.ble_rssi_dbm = INT32_MIN;
+    d.ble_tx_known = true;
+    d.ble_tx_dbm = INT32_MIN;  // -24, as long as it gets
     return d;
 }
 
@@ -892,25 +901,51 @@ static void test_diagnostics_default_state_is_valid_json_with_null_signal() {
     TEST_ASSERT_TRUE(portal_encode_diagnostics(PortalDiagnostics(), buf, sizeof(buf)));
     PJson j;
     TEST_ASSERT_TRUE(encoded_is_json(buf, &j));
-    TEST_ASSERT_EQUAL_UINT32(11, j.o.size());
+    TEST_ASSERT_EQUAL_UINT32(13, j.o.size());
     TEST_ASSERT_TRUE(j.at("wifi_rssi_dbm").is_null());
+    TEST_ASSERT_TRUE(j.at("ble_rssi_dbm").is_null());
+    TEST_ASSERT_TRUE(j.at("ble_tx_dbm").is_null());
     TEST_ASSERT_EQUAL_STRING("off", j.at("ble").s.c_str());
     TEST_ASSERT_EQUAL_STRING("UNKNOWN", j.at("board").s.c_str());
     TEST_ASSERT_EQUAL_STRING("none", j.at("board_source").s.c_str());
 }
 
-static void test_diagnostics_worst_case_is_under_320_bytes_with_margin() {
+static void test_diagnostics_worst_case_is_under_384_bytes_with_margin() {
     char buf[PORTAL_DIAGNOSTICS_JSON_MAX];
     TEST_ASSERT_TRUE(portal_encode_diagnostics(diagnostics_at_every_maximum(), buf, sizeof(buf)));
     PJson j;
     TEST_ASSERT_TRUE(encoded_is_json(buf, &j));
-    TEST_ASSERT_EQUAL_UINT32(320, PORTAL_DIAGNOSTICS_JSON_MAX);
-    TEST_ASSERT_TRUE(strlen(buf) < 320);
-    TEST_ASSERT_TRUE(strlen(buf) + 50 < PORTAL_DIAGNOSTICS_JSON_MAX);  // documented worst case 253 bytes
+    TEST_ASSERT_EQUAL_UINT32(384, PORTAL_DIAGNOSTICS_JSON_MAX);
+    TEST_ASSERT_TRUE(strlen(buf) < 384);
+    TEST_ASSERT_TRUE(strlen(buf) + 50 < PORTAL_DIAGNOSTICS_JSON_MAX);  // documented worst case about 290 bytes
+    TEST_ASSERT_TRUE(j.at("ble_rssi_dbm").n == PORTAL_DIAGNOSTICS_RSSI_MIN_DBM);
+    TEST_ASSERT_TRUE(j.at("ble_tx_dbm").n == PORTAL_DIAGNOSTICS_BLE_TX_MIN_DBM);
     TEST_ASSERT_TRUE(j.at("cal_factor").n == -PORTAL_DIAGNOSTICS_FLOAT_MAX);
     TEST_ASSERT_TRUE(j.at("std_dev_g").n == PORTAL_DIAGNOSTICS_FLOAT_MAX);
     TEST_ASSERT_TRUE(j.at("motor_latency_ms").n == 1000000.0);
     TEST_ASSERT_TRUE(j.at("wifi_rssi_dbm").n == PORTAL_DIAGNOSTICS_RSSI_MIN_DBM);
+}
+
+static void test_diagnostics_ble_link_numbers_clamp_and_null() {
+    char buf[PORTAL_DIAGNOSTICS_JSON_MAX];
+    PJson j;
+    const struct { int32_t in; double rssi; double tx; } cases[] = {
+        {-127, -127, -24}, {-128, -127, -24}, {-24, -24, -24}, {-25, -25, -24}, {0, 0, 0}, {5, 0, 5},
+        {20, 0, 20},       {21, 0, 20},       {INT32_MIN, -127, -24}, {INT32_MAX, 0, 20}};
+    for (const auto& c : cases) {
+        PortalDiagnostics d;
+        d.ble_rssi_known = d.ble_tx_known = true;
+        d.ble_rssi_dbm = d.ble_tx_dbm = c.in;
+        TEST_ASSERT_TRUE(portal_encode_diagnostics(d, buf, sizeof(buf)));
+        TEST_ASSERT_TRUE(encoded_is_json(buf, &j));
+        TEST_ASSERT_TRUE(j.at("ble_rssi_dbm").n == c.rssi);
+        TEST_ASSERT_TRUE(j.at("ble_tx_dbm").n == c.tx);
+    }
+    PortalDiagnostics d;  // unknown is null whatever the stored number
+    d.ble_rssi_dbm = d.ble_tx_dbm = -50;
+    TEST_ASSERT_TRUE(portal_encode_diagnostics(d, buf, sizeof(buf)));
+    TEST_ASSERT_TRUE(encoded_is_json(buf, &j));
+    TEST_ASSERT_TRUE(j.at("ble_rssi_dbm").is_null() && j.at("ble_tx_dbm").is_null());
 }
 
 static void test_diagnostics_longest_ble_word_is_the_one_the_worst_case_uses() {
@@ -1024,9 +1059,10 @@ static void test_diagnostics_board_words_outside_the_vocabulary_are_replaced() {
 
 static void check_diag_order(const PJson& j) {
     static const char* const keys[] = {"calibrated", "cal_factor", "std_dev_g", "noise_ok", "sample_rate_sps",
-                                       "motor_latency_ms", "wifi_rssi_dbm", "ble", "board", "board_source", "push_armed"};
-    TEST_ASSERT_EQUAL_UINT32(11, j.o.size());
-    for (size_t i = 0; i < 11; i++) TEST_ASSERT_EQUAL_STRING(keys[i], j.o[i].first.c_str());
+                                       "motor_latency_ms", "wifi_rssi_dbm", "ble", "board", "board_source", "push_armed",
+                                       "ble_rssi_dbm", "ble_tx_dbm"};
+    TEST_ASSERT_EQUAL_UINT32(13, j.o.size());
+    for (size_t i = 0; i < 13; i++) TEST_ASSERT_EQUAL_STRING(keys[i], j.o[i].first.c_str());
 }
 
 static void test_diagnostics_g3a_edge_matrix() {
@@ -1108,6 +1144,10 @@ static void test_diagnostics_g3a_truncation_canary_every_capacity() {
     worst.motor_latency_ms = 1e7f;
     worst.wifi_rssi_known = true;
     worst.wifi_rssi_dbm = INT32_MIN;
+    worst.ble_rssi_known = true;
+    worst.ble_rssi_dbm = INT32_MIN;
+    worst.ble_tx_known = true;
+    worst.ble_tx_dbm = INT32_MIN;
     worst.ble = PortalBleState::LINK_CONNECTED;
     worst.board_source = "default";
     const PortalDiagnostics cases[] = {worst, PortalDiagnostics()};
@@ -1188,14 +1228,16 @@ int screen_position(bool dim, float value) {
 }  // namespace
 
 static void test_screen_timeout_fields_sit_after_grind_mode_and_move_the_rest() {
-    TEST_ASSERT_EQUAL_UINT32(13, PORTAL_SETTING_COUNT);
-    TEST_ASSERT_EQUAL_UINT32(20, PORTAL_FIELD_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(14, PORTAL_SETTING_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(21, PORTAL_FIELD_COUNT);
+    TEST_ASSERT_EQUAL_UINT32(4, PORTAL_ENUM_MAX_CHOICES);
     TEST_ASSERT_EQUAL_UINT32(10, PF_GRIND_MODE);
     TEST_ASSERT_EQUAL_UINT32(11, PF_SCREEN_DIM_MIN);
     TEST_ASSERT_EQUAL_UINT32(12, PF_SCREEN_OFF_MIN);
-    TEST_ASSERT_EQUAL_UINT32(13, PF_SINGLE_WEIGHT_G);
-    TEST_ASSERT_EQUAL_UINT32(18, PF_CUSTOM_TIME_S);
-    TEST_ASSERT_EQUAL_UINT32(19, PF_DEVICE_NAME);
+    TEST_ASSERT_EQUAL_UINT32(13, PF_BLE_TX_POWER);
+    TEST_ASSERT_EQUAL_UINT32(14, PF_SINGLE_WEIGHT_G);
+    TEST_ASSERT_EQUAL_UINT32(19, PF_CUSTOM_TIME_S);
+    TEST_ASSERT_EQUAL_UINT32(20, PF_DEVICE_NAME);
     // Every key finds its own index (no stale literal index anywhere in the table)
     for (size_t i = 0; i < PORTAL_FIELD_COUNT; i++) {
         const char* key = portal_field(i).key;
@@ -1206,12 +1248,43 @@ static void test_screen_timeout_fields_sit_after_grind_mode_and_move_the_rest() 
     for (size_t i = 0; i < 6; i++) TEST_ASSERT_EQUAL_STRING(profile_keys[i], portal_field(PF_SINGLE_WEIGHT_G + i).key);
     TEST_ASSERT_EQUAL_STRING("screen_dim_min", portal_field(PF_SCREEN_DIM_MIN).key);
     TEST_ASSERT_EQUAL_STRING("screen_off_min", portal_field(PF_SCREEN_OFF_MIN).key);
+    TEST_ASSERT_EQUAL_STRING("ble_tx_power", portal_field(PF_BLE_TX_POWER).key);
+    TEST_ASSERT_EQUAL_STRING("settings", portal_field_group(PF_BLE_TX_POWER));
     TEST_ASSERT_EQUAL_STRING("device_name", portal_field(PF_DEVICE_NAME).key);
     TEST_ASSERT_EQUAL_STRING("settings", portal_field_group(PF_SCREEN_OFF_MIN));
     TEST_ASSERT_EQUAL_STRING("profile", portal_field_group(PF_SINGLE_WEIGHT_G));
     TEST_ASSERT_EQUAL_STRING("device", portal_field_group(PF_DEVICE_NAME));
     TEST_ASSERT_EQUAL_INT(-1, portal_field_find("screen_dim", 10));
     TEST_ASSERT_EQUAL_INT(-1, portal_field_find("screen_on_min", 13));
+}
+
+// Bluetooth power (chg027): the choices are the pure module's preset names, the index is the stored value
+static void test_ble_tx_power_field_matches_the_presets() {
+    const PortalField& f = portal_field(PF_BLE_TX_POWER);
+    TEST_ASSERT_EQUAL_UINT32(BLE_TX_PRESET_COUNT, f.choice_count);
+    TEST_ASSERT_TRUE(f.choice_count <= PORTAL_ENUM_MAX_CHOICES);
+    for (int i = 0; i < BLE_TX_PRESET_COUNT; i++) {
+        TEST_ASSERT_EQUAL_STRING(ble_tx_preset_name(static_cast<BleTxPreset>(i)), f.choices[i]);
+    }
+    TEST_ASSERT_EQUAL_FLOAT(static_cast<float>(BLE_TX_PRESET_DEFAULT), f.def);
+    TEST_ASSERT_EQUAL_FLOAT(static_cast<float>(BLE_TX_PRESET_DEFAULT), portal_default_values().v[PF_BLE_TX_POWER]);
+}
+
+static void test_load_settings_reads_the_ble_tx_power_preset() {
+    MapStore store;
+    UiSettings settings(store);
+    PortalValues v = portal_default_values();
+    v.v[PF_BLE_TX_POWER] = -1.0f;
+    portal_load_settings(settings, &v);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, v.v[PF_BLE_TX_POWER]);  // absent = Medium
+    for (int stored = 0; stored < BLE_TX_PRESET_COUNT; stored++) {
+        TEST_ASSERT_TRUE(settings.set_ble_tx_power(stored));
+        portal_load_settings(settings, &v);
+        TEST_ASSERT_EQUAL_FLOAT(static_cast<float>(stored), v.v[PF_BLE_TX_POWER]);
+    }
+    store.ints["bluetooth/tx_power"] = 7;  // outside 0..3 reads as Medium
+    portal_load_settings(settings, &v);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, v.v[PF_BLE_TX_POWER]);
 }
 
 static void test_screen_timeouts_default_to_5_and_60() {
@@ -1329,7 +1402,7 @@ static void test_values_text_has_the_screen_timeouts_as_integers_in_table_order(
     char buf[PORTAL_VALUES_JSON_MAX];
     PortalValues values = portal_default_values();
     TEST_ASSERT_TRUE(portal_encode_values(values, buf, sizeof(buf)));
-    TEST_ASSERT_NOT_NULL(strstr(buf, "\"grind_mode\":\"weight\",\"screen_dim_min\":5,\"screen_off_min\":60,\"single_weight_g\":9.0"));
+    TEST_ASSERT_NOT_NULL(strstr(buf, "\"grind_mode\":\"weight\",\"screen_dim_min\":5,\"screen_off_min\":60,\"ble_tx_power\":\"medium\",\"single_weight_g\":9.0"));
     values.v[PF_SCREEN_DIM_MIN] = 0.0f;
     values.v[PF_SCREEN_OFF_MIN] = 480.0f;
     TEST_ASSERT_TRUE(portal_encode_values(values, buf, sizeof(buf)));
@@ -1373,6 +1446,23 @@ static void test_values_patch_reply_and_schema_keep_a_margin_in_their_buffers() 
     TEST_ASSERT_TRUE_MESSAGE(strlen(buf) + 500 < PORTAL_SCHEMA_JSON_MAX, "schema margin");
 }
 
+static void test_ble_tx_power_patch_sets_only_its_bit_and_index() {
+    PortalPatch patch;
+    const char* body = "{\"ble_tx_power\":\"max\",\"screen_off_min\":30,\"single_weight_g\":10}";
+    TEST_ASSERT_EQUAL(static_cast<int>(PortalError::NONE), static_cast<int>(portal_parse_patch(body, strlen(body), &patch)));
+    TEST_ASSERT_EQUAL_UINT32((1u << PF_BLE_TX_POWER) | (1u << PF_SCREEN_OFF_MIN) | (1u << PF_SINGLE_WEIGHT_G), patch.present);
+    TEST_ASSERT_EQUAL_UINT32(0, patch.adjusted);
+    TEST_ASSERT_EQUAL_FLOAT(3.0f, patch.v[PF_BLE_TX_POWER]);  // the choice index is the stored preset
+    TEST_ASSERT_EQUAL_FLOAT(30.0f, patch.v[PF_SCREEN_OFF_MIN]);
+    const char* names[] = {"low", "medium", "high", "max"};
+    for (int i = 0; i < 4; i++) {
+        char one[48];
+        snprintf(one, sizeof(one), "{\"ble_tx_power\":\"%s\"}", names[i]);
+        TEST_ASSERT_EQUAL(static_cast<int>(PortalError::NONE), static_cast<int>(portal_parse_patch(one, strlen(one), &patch)));
+        TEST_ASSERT_EQUAL_FLOAT(static_cast<float>(i), patch.v[PF_BLE_TX_POWER]);
+    }
+}
+
 static void test_screen_patch_bits_do_not_collide_with_profile_or_name_bits() {
     PortalPatch patch;
     const char* body = "{\"device_name\":\"x\",\"single_weight_g\":10,\"screen_off_min\":30,\"custom_time_s\":4}";
@@ -1387,6 +1477,8 @@ static void test_screen_patch_bits_do_not_collide_with_profile_or_name_bits() {
 
 void run_portal_api_tests() {
     RUN_TEST(test_screen_timeout_fields_sit_after_grind_mode_and_move_the_rest);
+    RUN_TEST(test_ble_tx_power_field_matches_the_presets);
+    RUN_TEST(test_load_settings_reads_the_ble_tx_power_preset);
     RUN_TEST(test_screen_timeouts_default_to_5_and_60);
     RUN_TEST(test_load_settings_screen_timeouts_unlisted_read_as_default_never_as_zero);
     RUN_TEST(test_a_patched_screen_timeout_is_stored_through_the_slider_and_reads_back);
@@ -1394,6 +1486,7 @@ void run_portal_api_tests() {
     RUN_TEST(test_values_text_has_the_screen_timeouts_as_integers_in_table_order);
     RUN_TEST(test_schema_describes_the_screen_timeouts);
     RUN_TEST(test_values_patch_reply_and_schema_keep_a_margin_in_their_buffers);
+    RUN_TEST(test_ble_tx_power_patch_sets_only_its_bit_and_index);
     RUN_TEST(test_screen_patch_bits_do_not_collide_with_profile_or_name_bits);
     RUN_TEST(test_error_table_matches_vectors);
     RUN_TEST(test_field_table_matches_vectors);
@@ -1433,7 +1526,8 @@ void run_portal_api_tests() {
     RUN_TEST(test_stats_fractions_are_bounded_one_by_one);
     RUN_TEST(test_diagnostics_vectors);
     RUN_TEST(test_diagnostics_default_state_is_valid_json_with_null_signal);
-    RUN_TEST(test_diagnostics_worst_case_is_under_320_bytes_with_margin);
+    RUN_TEST(test_diagnostics_worst_case_is_under_384_bytes_with_margin);
+    RUN_TEST(test_diagnostics_ble_link_numbers_clamp_and_null);
     RUN_TEST(test_diagnostics_longest_ble_word_is_the_one_the_worst_case_uses);
     RUN_TEST(test_diagnostics_truncation_never_yields_a_complete_reply);
     RUN_TEST(test_diagnostics_numbers_are_bounded_one_by_one);

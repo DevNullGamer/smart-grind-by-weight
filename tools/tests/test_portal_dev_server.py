@@ -531,6 +531,22 @@ def test_patch_roundtrip_clamps_and_reports_adjusted(server):
     assert call(server, "GET", "/api/settings")[1]["values"] == d["values"]
 
 
+def test_ble_tx_power_round_trips_all_four_choices_and_refuses_the_rest(server):
+    schema = {f["key"]: f for f in call(server, "GET", "/api/schema")[1]["fields"]}
+    assert schema["ble_tx_power"]["choices"] == ["low", "medium", "high", "max"]
+    assert call(server, "GET", "/api/settings")[1]["values"]["ble_tx_power"] == "medium"
+    for choice in ("low", "high", "max", "medium"):
+        s, d, _ = call(server, "PATCH", "/api/settings", '{"ble_tx_power":"%s"}' % choice)
+        assert s == 200 and d["values"]["ble_tx_power"] == choice and d["adjusted"] == []
+        assert call(server, "GET", "/api/settings")[1]["values"]["ble_tx_power"] == choice
+    for body, error in (('{"ble_tx_power":"Medium"}', "invalid_value"), ('{"ble_tx_power":"default"}', "invalid_value"),
+                        ('{"ble_tx_power":1}', "wrong_type"), ('{"ble_tx_power":null}', "wrong_type")):
+        call(server, "PATCH", "/api/settings", '{"ble_tx_power":"high"}')
+        s, d, _ = call(server, "PATCH", "/api/settings", body)
+        assert s == 400 and d["error"] == error
+        assert call(server, "GET", "/api/settings")[1]["values"]["ble_tx_power"] == "high"
+
+
 def test_screen_timeouts_round_trip_through_the_server(server):
     values = call(server, "GET", "/api/settings")[1]["values"]
     assert values["screen_dim_min"] == 5 and values["screen_off_min"] == 60
@@ -1114,7 +1130,7 @@ def test_diagnostics_vectors():
         doc = model.diagnostics_document(_vector_input(c))
         assert list(doc) == list(model.DIAGNOSTICS_KEYS), c["name"]
         assert model.encode_json(doc) == c["json"], c["name"]
-        assert len(c["json"]) < 320, c["name"]
+        assert len(c["json"]) < 384, c["name"]
 
 
 def test_diagnostics_document_replaces_words_outside_the_vocabulary_and_defaults_missing_members():
@@ -1165,7 +1181,7 @@ def test_dev_state_overrides_diagnostics_members_and_bounds_the_reply(server):
     doc = call(server, "GET", "/api/diagnostics")[1]
     assert doc == {"calibrated": False, "cal_factor": 0.0, "std_dev_g": 0.0, "noise_ok": False, "sample_rate_sps": 0.0,
                    "motor_latency_ms": 1000000, "wifi_rssi_dbm": None, "ble": "link_linked", "board": "V1",
-                   "board_source": "user", "push_armed": True}
+                   "board_source": "user", "push_armed": True, "ble_rssi_dbm": None, "ble_tx_dbm": None}
     assert state["diagnostics"] == doc
     for bad in ('{"diagnostics":{"ble":"wifi"}}', '{"diagnostics":{"board":"V3"}}', '{"diagnostics":{"nope":1}}',
                 '{"diagnostics":{"calibrated":1}}', '{"diagnostics":{"cal_factor":"1"}}',
@@ -1384,7 +1400,7 @@ def test_diagnostics_g3a_model_edges_are_strict_json_in_contract_order():
         for ble in model.BLE_STATES:
             doc = model.diagnostics_document({"wifi_rssi_dbm": rssi, "ble": ble})
             text = model.encode_json(doc)
-            assert len(text) < 320
+            assert len(text) < 384
             assert list(_json.loads(text, parse_constant=lambda c: pytest.fail(c))) == list(model.DIAGNOSTICS_KEYS)
             assert doc["wifi_rssi_dbm"] is None if rssi is None else -127 <= doc["wifi_rssi_dbm"] <= 0
     for v, want in ((nan, 0), (inf, 0), (-inf, 0), (-0.0, 0), (1e9, 1e9), (-1e9, -1e9), (1e10, 1e9), (-1e10, -1e9), (1e-9, 0)):
@@ -1399,7 +1415,7 @@ def test_diagnostics_g3a_model_edges_are_strict_json_in_contract_order():
         assert (d["board"], d["board_source"], d["ble"]) == ("UNKNOWN", "none", "off")
 
 
-def test_diagnostics_g3a_dev_state_extremes_stay_valid_json_under_320_bytes(server):
+def test_diagnostics_g3a_dev_state_extremes_stay_valid_json_under_384_bytes(server):
     import json as _json
     for body in ('{"diagnostics":{"cal_factor":-Infinity,"std_dev_g":NaN,"sample_rate_sps":1e308,"motor_latency_ms":-1e308,'
                  '"wifi_rssi_dbm":-2147483648,"ble":"link_connected","board_source":"default","board":"UNKNOWN"}}',
@@ -1409,4 +1425,4 @@ def test_diagnostics_g3a_dev_state_extremes_stay_valid_json_under_320_bytes(serv
         assert status == 200 and list(doc) == list(model.DIAGNOSTICS_KEYS)
         raw = model.encode_json(doc)
         _json.loads(raw, parse_constant=lambda c: pytest.fail(c))
-        assert len(raw) < 320
+        assert len(raw) < 384

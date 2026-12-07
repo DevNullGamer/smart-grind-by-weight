@@ -1,6 +1,8 @@
 // MenuScreen: Bluetooth page.
 #include "menu_screen.h"
 #include <Arduino.h>
+#include "../../bluetooth/ble_disconnect.h"
+#include "../../bluetooth/ble_tx_power.h"
 #include "../../config/constants.h"
 #include "../../system/nvs_settings_store.h"
 #include "../event_bridge_lvgl.h"
@@ -32,6 +34,14 @@ void MenuScreen::create_bluetooth_page(lv_obj_t* parent) {
     lv_obj_set_style_text_font(ble_timer_label, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(ble_timer_label, lv_color_hex(THEME_COLOR_WARNING), 0);
     lv_obj_set_scrollable(ble_timer_label, false);
+
+    // Link readout and TX power preset (always visible: the preset can be chosen while Bluetooth is off)
+    create_data_label(parent, "Signal:", &ble_signal_label, true);
+    create_data_label(parent, "TX power:", &ble_tx_label, true);
+    create_setting_slider_row(parent, SliderSetting::BLE_TX_POWER);
+    create_description_label(parent,
+                             "Signal: how well the grinder hears the other device. TX power: what it sends with. "
+                             "Medium is the factory setting.");
 
     // Removes the Profile Dose (the PROFILE page on READY); hidden while there is none
     remove_dose_button = create_button(parent, "Remove GaggiMate profile", lv_color_hex(THEME_COLOR_WARNING));
@@ -89,6 +99,30 @@ void MenuScreen::update_ble_status() {
         lv_obj_set_hidden(ble_status_label, true);
         lv_obj_set_hidden(ble_timer_label, true);
     }
+
+    // Signal: only while a client is connected and the controller gave a sample
+    char text[WIFI_STATUS_TEXT_BUF];
+    int dbm = 0;
+    if (bluetooth_manager->is_connected() && bluetooth_manager->link_rssi_dbm(&dbm)) {
+        set_label_text_if_changed(ble_signal_label, wifi_signal_text(dbm, text, sizeof(text)));
+    } else {
+        set_label_text_if_changed(ble_signal_label, "--");
+    }
+
+    // TX power: the radio's read-back while Bluetooth serves, else the chosen preset (not applied yet)
+    if (bluetooth_manager->tx_power_dbm(&dbm)) {
+        ble_format_dbm(text, sizeof(text), dbm);
+    } else {
+        int preset_dbm = 0;
+        if (ble_tx_preset_dbm(bluetooth_manager->tx_power_preset(), &preset_dbm)) {
+            char dbm_text[16];
+            ble_format_dbm(dbm_text, sizeof(dbm_text), preset_dbm);
+            snprintf(text, sizeof(text), "%s (setting)", dbm_text);
+        } else {
+            snprintf(text, sizeof(text), "--");
+        }
+    }
+    set_label_text_if_changed(ble_tx_label, text);
 }
 
 LV_DEPRECATIONS_IGNORE_END

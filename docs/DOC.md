@@ -432,7 +432,9 @@ Main Screen (swipe left/right between tabs, up/down to toggle weight/time mode i
     |   |   |-- Bluetooth toggle (30m timer)
     |   |   |-- Bluetooth startup toggle (configurable auto-enable)
     |   |   |-- Connection status display
-    |   |   \-- Auto-disable timer display
+    |   |   |-- Auto-disable timer display
+    |   |   |-- Signal and TX power read-out (live)
+    |   |   \-- TX power slider (Low, Medium, High, Max)
     |   |
     |   +-- WiFi
     |   |   |-- Status, network, IP, signal, name
@@ -509,6 +511,26 @@ Both automation settings rely on the same smoothed weight deltas used for flow d
 ## 🔵 Bluetooth Connectivity
 
 Bluetooth can be configured in **Menu → Bluetooth** with optional auto-startup (5-minute timer) or manual control (30-minute timer when manually enabled). The blue Bluetooth symbol in the top-right corner indicates when active. Bluetooth enables wireless firmware updates via BLE OTA, grind data export and analytics, and device management. Grind session logging is configurable in **Menu → Logs & Data → Logging** (disabled by default to prevent flash wear) and must be enabled before grinding to save session data for later analysis.
+
+### Signal and TX power
+
+The Bluetooth page shows two live rows and a power slider:
+
+- **Signal** is how strongly the grinder hears the other device, as a word and dBm (Excellent, Good, Fair or Weak, the same words as the WiFi signal). It shows `--` when no device is connected.
+- **TX power** is the power the grinder transmits with, as the radio reports it. While Bluetooth is off, or before the first reading, it shows the chosen preset with the suffix "(setting)", for example `+9 dBm (setting)`.
+- **TX power slider** has four positions: **Low 0 dBm**, **Medium +9 dBm** (the factory setting and the default), **High +15 dBm** and **Max +20 dBm**. The choice is stored and kept across reboots and Bluetooth off and on. It applies when you release the slider while Bluetooth is on, including while a device is connected; with Bluetooth off it applies when Bluetooth next starts. A change made during a live connection is not yet confirmed on hardware.
+
+**Signal does not show the effect of TX power.** Signal is how strongly the grinder hears the other device, so changing the grinder's TX power does not move it. The grinder's TX power decides how well the other device hears the grinder. To see the effect, read the RSSI on the other side, for example with nRF Connect on a phone.
+
+> **Note on Max:** +20 dBm may exceed the EU 2.4 GHz transmit limit with the grinder's built-in (PCB) antenna, and it draws the most current. Use it only if you need the extra reach, and keep Medium otherwise.
+
+**Serial log lines** (a USB or serial monitor shows them):
+
+- `BLE: TX power preset high (+15 dBm), rc 0/0/0` once for each change: the return codes of the default, advertising and connection power calls (`-` for the connection when no device is connected).
+- `BLE: stack default is N dBm, Medium assumes +9 dBm` once, at the first Bluetooth start after boot, only when the stack's own default is not +9 dBm.
+- `BLE: RSSI -NN dBm, conn handle N` every 5 s while a device is connected, and `BLE: TX power +9 dBm` once per connection (see the link logs below).
+
+**Web panel.** The same setting is **Bluetooth power** under Settings, group Device, with the four choices and their dBm. The Health card on the Device tab shows **Bluetooth signal** (word and dBm) and **Bluetooth TX power** (dBm). The web panel has no login, like its other settings: anyone on the network who can reach the panel while the Web interface is on can change the Bluetooth power, and the touchscreen can change it back.
 
 ### GaggiMate link (jaapp-gbw)
 

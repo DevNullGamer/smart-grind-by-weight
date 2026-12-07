@@ -52,6 +52,8 @@ private:
     lv_obj_t* ble_toggle = nullptr;
     lv_obj_t* ble_status_label = nullptr;
     lv_obj_t* ble_timer_label = nullptr;
+    lv_obj_t* ble_signal_label = nullptr;    // "Signal:" value (link RSSI while connected, else "--")
+    lv_obj_t* ble_tx_label = nullptr;        // "TX power:" value (read-back, or the chosen preset + " (setting)")
     lv_obj_t* remove_dose_button = nullptr;  // "Remove GaggiMate profile": shown only while the Profile Dose exists
     lv_obj_t* setting_toggles_[TOGGLE_SETTING_COUNT] = {};  // table-driven toggles (menu_screen_settings.cpp)
     lv_obj_t* setting_sliders_[SLIDER_SETTING_COUNT] = {};        // table-driven sliders (menu_screen_settings.cpp)

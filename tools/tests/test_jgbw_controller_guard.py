@@ -97,7 +97,7 @@ def test_select_waits_for_a_held_slider_and_an_idle_screen_before_anything_is_st
     assert "SLIDER_SETTING_COUNT" in body and "LV_STATE_PRESSED" in body
     # a slider stores its value only when released, which is why the wait exists
     slider = _body(held, "void MenuUIController::handle_setting_slider(")
-    assert re.search(r"if \(released\) \{\s*def\.store\(ui_settings, pos\);", slider)
+    assert re.search(r"if \(released\) \{\s*(?:stored = )?def\.store\(ui_settings, pos\);", slider)
 
 
 def test_select_dose_page_leaves_a_menu_page_through_the_back_buttons_switch():

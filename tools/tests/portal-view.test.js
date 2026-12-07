@@ -572,24 +572,24 @@ const FIELDS = schemaFields();
 const VALUES = {
     ble_startup: true, logging: false, swipe: false, auto_start: false, auto_return: false,
     brightness_normal: 100, brightness_screensaver: 35, purge_mode: 'remove', purge_amount_g: 1.0,
-    freshness_hours: 8.0, screen_dim_min: 5, screen_off_min: 60, grind_mode: 'weight', single_weight_g: 9.0, single_time_s: 5.0, double_weight_g: 18.0,
+    freshness_hours: 8.0, screen_dim_min: 5, screen_off_min: 60, ble_tx_power: 'medium', grind_mode: 'weight', single_weight_g: 9.0, single_time_s: 5.0, double_weight_g: 18.0,
     double_time_s: 10.0, custom_weight_g: 21.5, custom_time_s: 12.0, device_name: 'grindbyweight'
 };
 
-test('the schema model has the 20 keys and the key table references each exactly once', () => {
-    assert.equal(FIELDS.length, 20);
+test('the schema model has the 21 keys and the key table references each exactly once', () => {
+    assert.equal(FIELDS.length, 21);
     assert.deepEqual(FIELDS.map((f) => f.key).sort(), Object.keys(VALUES).sort());
     const grouped = PV.groupedKeys();
     assert.deepEqual(grouped.slice().sort(), FIELDS.map((f) => f.key).sort());
     assert.equal(new Set(grouped).size, grouped.length);
 });
 
-test('settingsGroups: all 20 keys exactly once, no Other for a known schema, order Profiles to Device', () => {
+test('settingsGroups: all 21 keys exactly once, no Other for a known schema, order Profiles to Device', () => {
     const groups = PV.settingsGroups(FIELDS);
     assert.deepEqual(groups.map((g) => g.title), ['Profiles', 'Display', 'Grinding', 'Device']);
     const keys = [].concat(...groups.map((g) => g.fields.map((f) => f.key)));
-    assert.equal(keys.length, 20);
-    assert.equal(new Set(keys).size, 20);
+    assert.equal(keys.length, 21);
+    assert.equal(new Set(keys).size, 21);
 });
 
 test('settingsGroups: an unknown key lands in Other, an empty group is left out', () => {
@@ -633,6 +633,18 @@ test('fieldView: widget per key and type', () => {
     assert.deepEqual(mode.choices.map((c) => c.label), ['Prime (keep)', 'Purge (remove)']);
     assert.equal(PV.rangeText(FIELDS.find((f) => f.key === 'single_weight_g')), '5 to 1000 g');
     assert.equal(PV.rangeText(FIELDS.find((f) => f.key === 'single_time_s')), '0.5 to 25 s');
+});
+
+test('ble_tx_power: Bluetooth power sits in Device after the startup switch as a four-choice segmented control', () => {
+    const device = PV.settingsGroups(FIELDS).find((g) => g.title === 'Device');
+    assert.deepEqual(device.fields.map((f) => f.key), ['ble_startup', 'ble_tx_power', 'logging', 'device_name']);
+    const power = device.fields[1];
+    assert.equal(power.kind, 'segmented');
+    assert.equal(power.label, 'Bluetooth power');
+    assert.deepEqual(power.choices.map((c) => c.value), ['low', 'medium', 'high', 'max']);
+    assert.deepEqual(power.choices.map((c) => c.label), ['Low', 'Medium', 'High', 'Max']);
+    assert.match(power.hint, /0 dBm.*\+9 dBm.*\+15 dBm.*\+20 dBm/);
+    assert.equal(PC.fieldLabel('ble_tx_power'), 'Bluetooth power');
 });
 
 test('selectOptions: the steps per key, plus a stored off-step value', () => {

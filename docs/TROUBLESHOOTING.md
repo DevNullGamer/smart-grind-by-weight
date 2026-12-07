@@ -388,6 +388,8 @@ The link is experimental (see [DOC.md](DOC.md#gaggimate-link-jaapp-gbw)). The pr
 | Profile Dose rejected (`OUT_OF_RANGE`, `RATE_LIMITED`, `NOT_READY`, `EDIT_IN_PROGRESS`) | Dose outside 5.0 to 60.0 g, a second stored change within 1 s, or the grinder is not on READY/menu | Retry with a valid dose, slower, from the READY screen |
 | Grinder shows a PROFILE page you do not want | A GaggiMate set a dose | **Menu → Bluetooth → Remove GaggiMate profile** |
 
+**Signal and TX power.** The Signal row on **Menu → Bluetooth** shows how well the grinder hears the connected device (`--` when none is connected). If the link drops at the edge of range, move the GaggiMate closer first. The TX power setting changes what the other device hears from the grinder, not the Signal reading (see [DOC.md](DOC.md#signal-and-tx-power)).
+
 If strangers might be within Bluetooth range, switch the link off: it has no authentication.
 
 ---

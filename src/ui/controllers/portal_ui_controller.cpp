@@ -26,6 +26,8 @@ static_assert(PF_SWIPE == static_cast<size_t>(ToggleSetting::SWIPE), "portal fie
 static_assert(PF_AUTO_START == static_cast<size_t>(ToggleSetting::AUTO_START), "portal field order != toggle order");
 static_assert(PF_AUTO_RETURN == static_cast<size_t>(ToggleSetting::AUTO_RETURN), "portal field order != toggle order");
 static_assert(PF_AUTO_RETURN + 1 == PF_BRIGHTNESS_NORMAL, "portal field order changed");
+static_assert(PF_BLE_TX_POWER == PF_SCREEN_OFF_MIN + 1, "portal field order changed");
+static_assert(PF_BLE_TX_POWER + 1 == PF_SINGLE_WEIGHT_G, "portal field order changed");
 static_assert(static_cast<int>(GrindPhase::IDLE) == 0 && static_cast<int>(GrindPhase::TARING) == 3 &&
                   static_cast<int>(GrindPhase::PREDICTIVE) == 5 && static_cast<int>(GrindPhase::TIME_GRINDING) == 10 &&
                   static_cast<int>(GrindPhase::COMPLETED) == 12 && static_cast<int>(GrindPhase::PRIME) == 14 &&
@@ -70,6 +72,7 @@ SliderSetting slider_of_field(size_t index) {
         case PF_PURGE_AMOUNT_G: return SliderSetting::PURGE_AMOUNT;
         case PF_SCREEN_DIM_MIN: return SliderSetting::SCREEN_DIM_TIMEOUT;
         case PF_SCREEN_OFF_MIN: return SliderSetting::SCREEN_OFF_TIMEOUT;
+        case PF_BLE_TX_POWER: return SliderSetting::BLE_TX_POWER;
         default: return SliderSetting::FRESHNESS;  // PF_FRESHNESS_HOURS
     }
 }
@@ -227,6 +230,19 @@ PortalDiagnostics PortalUIController::gather_diagnostics() const {
                       : PortalBleState::LINK_LISTENING;
     } else if (bluetooth && bluetooth->is_enabled()) {
         out.ble = bluetooth->is_connected() ? PortalBleState::CONNECTED : PortalBleState::ADVERTISING;
+    }
+
+    // Atomic reads of the values the Bluetooth task samples; false = unknown (null in the reply)
+    if (bluetooth) {
+        int dbm = 0;
+        if (bluetooth->link_rssi_dbm(&dbm)) {
+            out.ble_rssi_known = true;
+            out.ble_rssi_dbm = dbm;
+        }
+        if (bluetooth->tx_power_dbm(&dbm)) {
+            out.ble_tx_known = true;
+            out.ble_tx_dbm = dbm;
+        }
     }
 
     out.board = board().name();  // string literals: safe to hand to the HTTP task as pointers
@@ -470,7 +486,7 @@ void PortalUIController::handle_patch(const PortalPatch& patch) {
     values_loaded_ms_ = millis();
     publish_due_ = true;
     portal_command_gate.complete(portal_result_from_outcome(outcome, patch.adjusted, values_));
-    LOG_BLE("[PORTAL] settings write: fields 0x%05lx written%s%s\n", static_cast<unsigned long>(outcome.written_mask),
+    LOG_BLE("[PORTAL] settings write: fields 0x%06lx written%s%s\n", static_cast<unsigned long>(outcome.written_mask),
             outcome.device_name_changed ? ", device name changed" : "",
             outcome.error == PortalError::NONE ? "" : ", STORE FAILED");
 }
@@ -487,7 +503,8 @@ bool PortalUIController::write_field(size_t index, float value) {
         case PF_PURGE_AMOUNT_G:
         case PF_FRESHNESS_HOURS:
         case PF_SCREEN_DIM_MIN:
-        case PF_SCREEN_OFF_MIN: {
+        case PF_SCREEN_OFF_MIN:
+        case PF_BLE_TX_POWER: {
             const SliderSetting id = slider_of_field(index);
             return slider_setting_def(id).store(ui_settings, slider_position(id, value));
         }
@@ -523,6 +540,9 @@ void PortalUIController::apply_to_screen(uint32_t written_mask) {
     }
     if (written_mask & (field_bit(PF_SCREEN_DIM_MIN) | field_bit(PF_SCREEN_OFF_MIN))) {
         ui_manager_->refresh_screen_timeout_settings();  // reload only: a web write never wakes or darkens the screen
+    }
+    if (written_mask & field_bit(PF_BLE_TX_POWER)) {
+        ui_manager_->refresh_ble_tx_power_setting();  // the UI task hands the preset to the Bluetooth task, as the slider does
     }
     if (written_mask & (field_bit(PF_AUTO_START) | field_bit(PF_AUTO_RETURN))) {
         ui_manager_->refresh_auto_action_settings();

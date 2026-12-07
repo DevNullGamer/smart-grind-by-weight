@@ -45,6 +45,7 @@ void run_ble_result_tests();
 void run_grind_size_tests();
 void run_grind_rpm_tests();
 void run_ble_disconnect_tests();
+void run_ble_tx_power_tests();
 void run_jgbw_messages_tests();
 void run_jgbw_decide_tests();
 void run_jgbw_session_tests();
@@ -100,6 +101,7 @@ int main() {
     run_grind_size_tests();
     run_grind_rpm_tests();
     run_ble_disconnect_tests();
+    run_ble_tx_power_tests();
     run_jgbw_messages_tests();
     run_jgbw_decide_tests();
     run_jgbw_session_tests();

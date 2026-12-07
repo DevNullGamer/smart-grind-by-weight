@@ -1,4 +1,5 @@
 #include "system/menu_setting_table.h"
+#include "bluetooth/ble_tx_power.h"
 #include "config/theme.h"
 #include "config/user.h"
 #include "system/menu_setting_models.h"
@@ -42,6 +43,10 @@ int clamp_off_pos(int pos) {
     const int max = kOffMinutesStepCount - 1;
     return pos < 0 ? 0 : (pos > max ? max : pos);
 }
+int clamp_ble_tx_pos(int pos) {
+    const int max = BLE_TX_PRESET_COUNT - 1;
+    return pos < 0 ? 0 : (pos > max ? max : pos);
+}
 
 int load_brightness_normal(const UiSettings& s) { return brightness_percent_from_fraction(s.brightness_normal()); }
 int load_brightness_screensaver(const UiSettings& s) {
@@ -59,6 +64,7 @@ int load_screen_off(const UiSettings& s) {
                                                          kOffMinutesStepCount, USER_SCREEN_OFF_DEFAULT_MIN);
     return screen_minutes_to_index(minutes, kOffMinutesSteps, kOffMinutesStepCount);
 }
+int load_ble_tx_power(const UiSettings& s) { return static_cast<int>(ble_tx_preset_from_stored(s.ble_tx_power())); }
 
 const char* label_brightness_normal(char* out, size_t len, int pos) { return brightness_label(out, len, pos, false); }
 const char* label_brightness_screensaver(char* out, size_t len, int pos) { return brightness_label(out, len, pos, true); }
@@ -72,6 +78,7 @@ const char* label_screen_dim(char* out, size_t len, int pos) {
 const char* label_screen_off(char* out, size_t len, int pos) {
     return screen_off_label(out, len, screen_minutes_from_index(pos, kOffMinutesSteps, kOffMinutesStepCount));
 }
+const char* label_ble_tx_power(char* out, size_t len, int pos) { return ble_tx_power_label(out, len, pos); }
 
 bool store_brightness_normal(UiSettings& s, int pos) {
     return s.set_brightness_normal(brightness_fraction_from_percent(pos));
@@ -87,6 +94,7 @@ bool store_screen_dim(UiSettings& s, int pos) {
 bool store_screen_off(UiSettings& s, int pos) {
     return s.set_screen_off_minutes(screen_minutes_from_index(pos, kOffMinutesSteps, kOffMinutesStepCount));
 }
+bool store_ble_tx_power(UiSettings& s, int pos) { return s.set_ble_tx_power(pos); }
 
 float live_brightness(int pos) { return brightness_fraction_from_percent(pos); }
 
@@ -108,6 +116,9 @@ const SliderSettingDef kSliderDefs[SLIDER_SETTING_COUNT] = {
     {"Screen off", THEME_COLOR_ACCENT, 0, kOffMinutesStepCount - 1, load_screen_off, clamp_off_pos,
      label_screen_off, store_screen_off, nullptr, SliderAfter::RELOAD_SCREEN_TIMEOUTS,
      "Screen off timeout set to"},
+    {"TX power", THEME_COLOR_ACCENT, 0, BLE_TX_PRESET_COUNT - 1, load_ble_tx_power, clamp_ble_tx_pos,
+     label_ble_tx_power, store_ble_tx_power, nullptr, SliderAfter::APPLY_BLE_TX_POWER,
+     "Bluetooth TX power preset set to"},
 };
 
 // Indexed by RadioSetting; the order is the enum order

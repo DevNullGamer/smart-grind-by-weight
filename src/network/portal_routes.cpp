@@ -248,7 +248,7 @@ int portal_handle_diagnostics(httpd_req* req) {
     const PortalError refused = portal_route_admit(req, PortalRoute::API_READ);
     if (refused != PortalError::NONE) return portal_send_error(req, refused);
 
-    PortalDiagnostics diagnostics;  // about 48 bytes
+    PortalDiagnostics diagnostics;  // about 64 bytes
     if (!portal_command_gate.read_diagnostics(&diagnostics)) return portal_send_error(req, PortalError::UI_BUSY);
     ReplyBuffer json(PORTAL_DIAGNOSTICS_JSON_MAX);  // heap, not the 6 KB task stack
     if (!json.data || !portal_encode_diagnostics(diagnostics, json.data, json.capacity)) return send_internal_error(req);

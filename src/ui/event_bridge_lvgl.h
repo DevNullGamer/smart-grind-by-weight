@@ -65,6 +65,8 @@ public:
         WIFI_BETA_TOGGLE,
         WIFI_CHECK_UPDATE,
         WIFI_INSTALL_UPDATE,
+        BLE_TX_POWER_SLIDER,
+        BLE_TX_POWER_SLIDER_RELEASED,
         COUNT
     };
 

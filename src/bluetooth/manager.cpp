@@ -25,6 +25,7 @@
 #include "../controllers/grind_controller.h"
 #include "../network/portal_stop.h"
 #include "ble_disconnect.h"
+#include "ble_tx_power.h"
 #include "jgbw_decide.h"
 #include <host/ble_hs.h>
 
@@ -150,6 +151,20 @@ static int gap_event_listener_fn(ble_gap_event* event, void* arg) {
 void BluetoothManager::create_stack() {
     // First start since boot: initialize BLE with delays for power stability
     BLEDevice::init(BLE_DEVICE_NAME);
+
+    // The Medium preset assumes the stack default of +9 dBm, so an untouched device makes no TX power call. A new stack
+    // (also after DEBUG_BLE_HARD_DEINIT) starts at that default: nothing applied yet.
+    tx_preset_applied_.store(static_cast<uint8_t>(BLE_TX_PRESET_DEFAULT));
+    tx_touched_ = false;
+    if (esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT) != ESP_PWR_LVL_P9 && !tx_default_warned_) {
+        tx_default_warned_ = true;
+        int default_dbm = 0;
+        if (ble_tx_power_level_dbm(static_cast<int>(esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT)), &default_dbm)) {
+            log("BLE: stack default is %d dBm, Medium assumes +9 dBm\n", default_dbm);
+        } else {
+            log("BLE: stack default is unknown, Medium assumes +9 dBm\n");
+        }
+    }
 
     // ble_hs_init() re-initialises the listener list (DEBUG_BLE_HARD_DEINIT runs it again), so the register simply succeeds
     // again; BLE_HS_EALREADY is tolerated in case the list was kept
@@ -455,6 +470,10 @@ void BluetoothManager::shut_down_active() {
     // Cleared first so onDisconnect() does not restart advertising and handle() goes idle
     ble_enabled = false;
     diagnostic_report_pending = false;
+    // Nothing is measured while the stack is not serving; tx_preset_applied_ stays (the setting survives disable/enable)
+    link_rssi_dbm_.store(INT16_MIN);
+    link_tx_dbm_.store(INT16_MIN);
+    sampling_ = false;
 
     // Stop advertising now so no new client connects while the existing one is being dropped
     if (stack_initialized) {
@@ -566,6 +585,7 @@ void BluetoothManager::handle() {
         }
     }
 
+    tx_power_tick(millis());
     radio_diag_tick(millis());
     jgbw_service_tick(millis());
 }
@@ -1630,43 +1650,175 @@ void BluetoothManager::jgbw_service_tick(uint32_t now_ms) {
     jgbw_pump_tx(now_ms);
 }
 
-// chg023 step 1b: radio diagnostics for the accepted client. Bluetooth task only (called from handle(), never from a
-// NimBLE callback). The TX power is logged once per connection; the RSSI every RADIO_DIAG_INTERVAL_MS. The timer uses a
-// signed difference, so the millis() wrap does not matter. A failed read is logged once per connection.
-void BluetoothManager::radio_diag_tick(uint32_t now_ms) {
-    constexpr uint32_t RADIO_DIAG_INTERVAL_MS = 5000;
-    if (!device_connected) return;
+// The only place that changes the radio TX power (chg027). Bluetooth task only, called from handle() while the stack
+// serves. The UI/web tasks store the wanted preset (set_tx_power_preset); an untouched device (wanted == applied == Medium
+// = stack default) never gets here, so no esp_ble_tx_power_set* call is made. A change is applied once and never retried
+// (also on failure), so a failing controller cannot spam the 20 ms loop. The connection power is set per connection
+// handle and is applied again on every new connection once a preset was applied.
+void BluetoothManager::tx_power_tick(uint32_t now_ms) {
+    // Connection power: the enhanced API first, the per-handle legacy type (handles 0..8) when that fails
+    auto apply_conn = [this](esp_power_level_t level) -> int {
+        esp_err_t rc = esp_ble_tx_power_set_enhanced(ESP_BLE_ENHANCED_PWR_TYPE_CONN, connection_id, level);
+        if (rc != ESP_OK && connection_id <= 8) {
+            rc = esp_ble_tx_power_set(static_cast<esp_ble_power_type_t>(ESP_BLE_PWR_TYPE_CONN_HDL0 + connection_id), level);
+        }
+        return static_cast<int>(rc);
+    };
 
-    const uint32_t epoch = link_epoch.load();
-    if (epoch != rssi_epoch_seen_) {
-        rssi_epoch_seen_ = epoch;
-        rssi_due_ms_ = now_ms + RADIO_DIAG_INTERVAL_MS;
-        rssi_failure_logged_ = false;
-        int tx_dbm = 0;
-        char tx_text[16];
-        if (ble_tx_power_level_dbm(static_cast<int>(esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT)), &tx_dbm)) {
-            ble_format_dbm(tx_text, sizeof(tx_text), tx_dbm);
-            log("BLE: TX power %s\n", tx_text);
+    const uint8_t want = tx_preset_wanted_.load();
+    if (want != tx_preset_applied_.load()) {
+        const BleTxPreset preset = static_cast<BleTxPreset>(want);
+        int level = 0;
+        tx_preset_applied_.store(want);  // also when the call fails: logged once, not retried
+        if (!ble_tx_preset_level(preset, &level)) return;
+        const esp_power_level_t esp_level = static_cast<esp_power_level_t>(level);
+        const bool connected = device_connected;
+        const int rc_default = static_cast<int>(esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_DEFAULT, esp_level));
+        const int rc_adv = static_cast<int>(esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_ADV, esp_level));
+        int rc_conn = 0;
+        if (connected) {
+            rc_conn = apply_conn(esp_level);
+            tx_epoch_seen_ = link_epoch.load();
+        }
+        tx_touched_ = true;
+
+        int dbm = 0;
+        char dbm_text[16] = "?";
+        if (ble_tx_preset_dbm(preset, &dbm)) ble_format_dbm(dbm_text, sizeof(dbm_text), dbm);
+        if (connected) {
+            log("BLE: TX power preset %s (%s), rc %d/%d/%d\n", ble_tx_preset_name(preset), dbm_text, rc_default, rc_adv,
+                rc_conn);
         } else {
-            log("BLE: TX power unknown\n");
+            log("BLE: TX power preset %s (%s), rc %d/%d/-\n", ble_tx_preset_name(preset), dbm_text, rc_default, rc_adv);
         }
-    }
-
-    if (static_cast<int32_t>(now_ms - rssi_due_ms_) < 0) return;
-    rssi_due_ms_ = now_ms + RADIO_DIAG_INTERVAL_MS;
-
-    int8_t rssi = 0;
-    const int rc = ble_gap_conn_rssi(connection_id, &rssi);
-    if (rc != 0) {
-        if (!rssi_failure_logged_) {
-            rssi_failure_logged_ = true;
-            log("BLE: RSSI read failed (rc %d)\n", rc);
-        }
+        sample_due_ms_ = now_ms;  // read back at once
         return;
     }
-    char rssi_text[16];
-    ble_format_dbm(rssi_text, sizeof(rssi_text), rssi);
-    log("BLE: RSSI %s, conn handle %u\n", rssi_text, static_cast<unsigned>(connection_id));
+
+    if (tx_touched_ && device_connected) {
+        const uint32_t epoch = link_epoch.load();
+        if (epoch != tx_epoch_seen_) {
+            tx_epoch_seen_ = epoch;
+            int level = 0;
+            if (ble_tx_preset_level(static_cast<BleTxPreset>(tx_preset_applied_.load()), &level)) {
+                const int rc = apply_conn(static_cast<esp_power_level_t>(level));
+                if (rc != 0) log("BLE: TX power for the new connection failed (rc %d)\n", rc);
+                sample_due_ms_ = now_ms;
+            }
+        }
+    }
+}
+
+// chg023 step 1b / chg027: radio diagnostics. Bluetooth task only (called from handle(), never from a NimBLE callback).
+// Samples the RSSI of the accepted client and the TX power every RADIO_SAMPLE_INTERVAL_MS and publishes them through
+// atomics (INT16_MIN = unknown). The serial log is as before: the TX power once per connection, the RSSI every 5th sample
+// (5 s). The timer uses a signed difference, so the millis() wrap does not matter. A failed RSSI read is logged once per
+// connection; a reported 127 means "not available" and is published as unknown.
+void BluetoothManager::radio_diag_tick(uint32_t now_ms) {
+    constexpr uint32_t RADIO_SAMPLE_INTERVAL_MS = 1000;
+    constexpr uint8_t RADIO_LOG_EVERY_SAMPLES = 5;
+    constexpr int8_t RSSI_UNAVAILABLE = 127;
+
+    if (!sampling_) {
+        sampling_ = true;
+        sample_due_ms_ = now_ms;
+        sample_count_ = 0;
+    }
+
+    if (device_connected) {
+        const uint32_t epoch = link_epoch.load();
+        if (epoch != rssi_epoch_seen_) {
+            rssi_epoch_seen_ = epoch;
+            sample_count_ = 0;
+            sample_due_ms_ = now_ms + RADIO_SAMPLE_INTERVAL_MS;  // first RSSI line 5 s after the connect, as before
+            rssi_failure_logged_ = false;
+            int tx_dbm = 0;
+            char tx_text[16];
+            if (ble_tx_power_level_dbm(static_cast<int>(esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT)), &tx_dbm)) {
+                ble_format_dbm(tx_text, sizeof(tx_text), tx_dbm);
+                log("BLE: TX power %s\n", tx_text);
+            } else {
+                log("BLE: TX power unknown\n");
+            }
+        }
+    }
+
+    if (static_cast<int32_t>(now_ms - sample_due_ms_) < 0) return;
+    sample_due_ms_ = now_ms + RADIO_SAMPLE_INTERVAL_MS;
+    bool log_due = false;
+    if (++sample_count_ >= RADIO_LOG_EVERY_SAMPLES) {
+        sample_count_ = 0;
+        log_due = true;
+    }
+
+    // RSSI of the accepted client
+    int16_t rssi_pub = INT16_MIN;
+    const bool connected = device_connected;
+    const uint16_t conn_id = connection_id;
+    if (connected) {
+        int8_t rssi = 0;
+        const int rc = ble_gap_conn_rssi(conn_id, &rssi);
+        if (rc != 0) {
+            if (!rssi_failure_logged_) {
+                rssi_failure_logged_ = true;
+                log("BLE: RSSI read failed (rc %d)\n", rc);
+            }
+        } else if (rssi != RSSI_UNAVAILABLE) {
+            rssi_pub = rssi;
+            if (log_due) {
+                char rssi_text[16];
+                ble_format_dbm(rssi_text, sizeof(rssi_text), rssi);
+                log("BLE: RSSI %s, conn handle %u\n", rssi_text, static_cast<unsigned>(conn_id));
+            }
+        }
+    }
+    link_rssi_dbm_.store(rssi_pub);
+
+    // TX power read-back. Known whenever Bluetooth serves. A type that was never set may report P3, so an untouched
+    // device reads the default type only.
+    int level = -1;
+    if (tx_touched_ && connected) {
+        level = static_cast<int>(esp_ble_tx_power_get_enhanced(ESP_BLE_ENHANCED_PWR_TYPE_CONN, conn_id));
+        int dbm_probe = 0;
+        if (!ble_tx_power_level_dbm(level, &dbm_probe) && conn_id <= 8) {
+            level = static_cast<int>(
+                esp_ble_tx_power_get(static_cast<esp_ble_power_type_t>(ESP_BLE_PWR_TYPE_CONN_HDL0 + conn_id)));
+        }
+    } else if (tx_touched_) {
+        level = static_cast<int>(esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_ADV));
+    } else {
+        level = static_cast<int>(esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT));
+    }
+    int tx_dbm = 0;
+    if (level >= 0 && level <= 15 && ble_tx_power_level_dbm(level, &tx_dbm)) {
+        link_tx_dbm_.store(static_cast<int16_t>(tx_dbm));
+    } else {
+        link_tx_dbm_.store(INT16_MIN);
+    }
+}
+
+void BluetoothManager::set_tx_power_preset(BleTxPreset preset) {
+    const uint8_t value = static_cast<uint8_t>(preset);
+    if (value >= static_cast<uint8_t>(BleTxPreset::COUNT)) return;
+    tx_preset_wanted_.store(value);
+}
+
+BleTxPreset BluetoothManager::tx_power_preset() const {
+    return static_cast<BleTxPreset>(tx_preset_wanted_.load());
+}
+
+bool BluetoothManager::link_rssi_dbm(int* dbm) const {
+    const int16_t value = link_rssi_dbm_.load();
+    if (value == INT16_MIN || !dbm) return false;
+    *dbm = value;
+    return true;
+}
+
+bool BluetoothManager::tx_power_dbm(int* dbm) const {
+    const int16_t value = link_tx_dbm_.load();
+    if (value == INT16_MIN || !dbm) return false;
+    *dbm = value;
+    return true;
 }
 
 String BluetoothManager::check_ota_failure_after_boot() {

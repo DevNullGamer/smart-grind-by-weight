@@ -451,6 +451,8 @@ input[type="range"] { width: 100%; min-height: 44px; margin: 0; accent-color: va
 .seg-opts input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
 /* the checked segment is filled with --primary: the --focus ring would vanish on it, so use the text-on-fill colour */
 .seg-opts input:checked:focus-visible + span { outline-color: var(--on-primary); }
+/* phone: four segments (Bluetooth power) must hold the bold checked word, so the side padding shrinks */
+@media (max-width: 400px) { .seg-opts span { padding: 6px 4px; } }
 
 /* switch: a real checkbox with role=switch */
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
