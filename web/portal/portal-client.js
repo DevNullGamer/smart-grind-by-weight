@@ -75,6 +75,7 @@
 
     var FIELD_LABELS = {
         ble_startup: 'Bluetooth on at startup',
+        ble_tx_power: 'Bluetooth power',
         logging: 'Logging',
         swipe: 'Swipe to change mode',
         auto_start: 'Start on cup',

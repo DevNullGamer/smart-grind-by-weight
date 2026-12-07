@@ -78,10 +78,22 @@ void MenuUIController::handle_setting_slider(SliderSetting id, bool released) {
         lv_slider_set_value(slider, pos, LV_ANIM_OFF);
     }
 
+    bool stored = true;
     if (released) {
-        def.store(ui_settings, pos);
+        stored = def.store(ui_settings, pos);
     }
     ui_manager_->menu_screen.set_setting_slider_label(id, pos);
+
+    if (released && def.after == SliderAfter::APPLY_BLE_TX_POWER) {
+        if (stored) {
+            ui_manager_->refresh_ble_tx_power_setting();
+        } else {
+            // Not stored: show the real value again and leave the radio alone
+            ui_manager_->menu_screen.refresh_setting_sliders();
+            LOG_DEBUG_PRINTF("%s %d: could not store, kept the old value\n", def.log_name, pos);
+            return;
+        }
+    }
 
     if (released && def.after == SliderAfter::RELOAD_SCREEN_TIMEOUTS) {
         ui_manager_->refresh_screen_timeout_settings();

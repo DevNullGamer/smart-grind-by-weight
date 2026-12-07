@@ -16,6 +16,7 @@
 #include "ble_result.h"
 #include "jgbw_session.h"
 #include "jgbw_gate.h"
+#include "ble_tx_power.h"
 
 // Forward declaration to avoid circular dependency
 class UIManager;
@@ -167,10 +168,23 @@ private:
     JgbwSnapshot jgbw_snapshot_;            // scratch copy of the UI task's snapshot
     bool jgbw_sent_weight_valid_ = false;
     int32_t jgbw_sent_weight_tenths_ = 0;
-    // Radio diagnostics (chg023 1b): the RSSI timer and the connection (link_epoch) it was started for
-    uint32_t rssi_due_ms_ = 0;
+    // Radio diagnostics (chg023 1b): the connection (link_epoch) the RSSI log was started for
     uint32_t rssi_epoch_seen_ = 0;
     bool rssi_failure_logged_ = false;
+
+    // TX power (chg027). The UI task stores the wanted preset (any task, atomic); only the Bluetooth task (tx_power_tick)
+    // makes radio calls. Medium is the stack default (+9 dBm), so an untouched device never calls esp_ble_tx_power_set*.
+    std::atomic<uint8_t> tx_preset_wanted_{static_cast<uint8_t>(BLE_TX_PRESET_DEFAULT)};
+    std::atomic<uint8_t> tx_preset_applied_{static_cast<uint8_t>(BLE_TX_PRESET_DEFAULT)};
+    bool tx_touched_ = false;            // a preset was applied since the stack was created (Bluetooth task)
+    uint32_t tx_epoch_seen_ = 0;         // link_epoch the connection power was last applied for
+    bool tx_default_warned_ = false;
+    // Published for the UI/web tasks; INT16_MIN = unknown
+    std::atomic<int16_t> link_rssi_dbm_{INT16_MIN};
+    std::atomic<int16_t> link_tx_dbm_{INT16_MIN};
+    uint32_t sample_due_ms_ = 0;         // next 1 s radio sample (Bluetooth task)
+    uint8_t sample_count_ = 0;
+    bool sampling_ = false;
 
     // Private methods
     void create_stack();
@@ -209,7 +223,8 @@ private:
     void process_sessions_info_updates();
     void mark_sessions_info_dirty();
     void generate_diagnostic_report();
-    void radio_diag_tick(uint32_t now_ms);  // chg023 1b: TX power once per connection, RSSI every 5 s
+    void radio_diag_tick(uint32_t now_ms);  // chg023 1b / chg027: samples RSSI and TX power every 1 s, logs them every 5 s
+    void tx_power_tick(uint32_t now_ms);    // chg027: the only code that calls esp_ble_tx_power_set*
 
 public:
     BluetoothManager();
@@ -267,6 +282,16 @@ public:
     bool is_updating_synchronized() { return ota_handler.is_ota_active_synchronized(); }
     bool is_debug_stream_active() const { return debug_stream_active; }
     
+    /**
+     * TX power preset (chg027). Any task may call these; they only touch atomics. The Bluetooth task applies the preset.
+     * link_rssi_dbm(): false = unknown (not connected, no sample yet, or the controller reported 127).
+     * tx_power_dbm(): false = Bluetooth not serving or not sampled yet.
+     */
+    void set_tx_power_preset(BleTxPreset preset);
+    BleTxPreset tx_power_preset() const;
+    bool link_rssi_dbm(int* dbm) const;
+    bool tx_power_dbm(int* dbm) const;
+
     /**
      * OTA progress information
      */

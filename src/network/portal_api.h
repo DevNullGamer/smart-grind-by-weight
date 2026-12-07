@@ -61,7 +61,7 @@ struct PortalErrorInfo {
 const PortalErrorInfo& portal_error_info(PortalError error);
 
 //------------------------------------------------------------------------------
-// Field table: 13 menu settings (incl. grind mode and the two screen timeouts), 6 profile targets and the device name, all addressed by flat keys
+// Field table: 14 menu settings (incl. grind mode and the two screen timeouts), 6 profile targets and the device name, all addressed by flat keys
 //------------------------------------------------------------------------------
 enum class PortalFieldType : uint8_t {
     BOOL,    // JSON true/false
@@ -71,12 +71,12 @@ enum class PortalFieldType : uint8_t {
     STRING   // JSON string (device_name only; PortalValues/PortalPatch::device_name)
 };
 
-constexpr size_t PORTAL_SETTING_COUNT = 13;
+constexpr size_t PORTAL_SETTING_COUNT = 14;
 constexpr size_t PORTAL_PROFILE_FIELD_COUNT = 6;  // single/double/custom x weight/time
 constexpr size_t PORTAL_DEVICE_FIELD_COUNT = 1;   // device_name: a "device setting", not a UiSettings value
 constexpr size_t PORTAL_FIELD_COUNT = PORTAL_SETTING_COUNT + PORTAL_PROFILE_FIELD_COUNT + PORTAL_DEVICE_FIELD_COUNT;
 constexpr size_t PORTAL_PROFILE_COUNT = 3;
-constexpr size_t PORTAL_ENUM_MAX_CHOICES = 2;
+constexpr size_t PORTAL_ENUM_MAX_CHOICES = 4;
 
 // Field indices: the first PORTAL_SETTING_COUNT are settings, the rest profile targets
 enum PortalFieldIndex : uint8_t {
@@ -93,6 +93,7 @@ enum PortalFieldIndex : uint8_t {
     PF_GRIND_MODE,
     PF_SCREEN_DIM_MIN,  // minutes, 0 = Never
     PF_SCREEN_OFF_MIN,  // minutes, 0 = Never
+    PF_BLE_TX_POWER,    // Bluetooth TX power preset: 0 low, 1 medium, 2 high, 3 max
     PF_SINGLE_WEIGHT_G,
     PF_SINGLE_TIME_S,
     PF_DOUBLE_WEIGHT_G,
@@ -127,7 +128,7 @@ int portal_field_find(const char* key, size_t key_len);
 const char* portal_profile_name(int profile);
 
 // Normalised values, one float per field: BOOL 0/1, ENUM choice index (= stored value: purge mode 0 Keep/Prime,
-// 1 Remove/Purge; grind mode 0 Weight, 1 Time), brightness in percent, purge amount in grams, freshness in
+// 1 Remove/Purge; grind mode 0 Weight, 1 Time; Bluetooth power 0 Low .. 3 Max), brightness in percent, purge amount in grams, freshness in
 // hours, screen timeouts in minutes (0 = Never), profile weights in grams and times in seconds.
 struct PortalValues {
     float v[PORTAL_FIELD_COUNT] = {0};
@@ -169,7 +170,7 @@ const char* portal_command_name(PortalCommand cmd);
 // Settings as stored (the facade the menu uses), converted exactly like the menu screens do
 //------------------------------------------------------------------------------
 class UiSettings;
-// Fills the 13 settings of *values from UiSettings (profile targets and current_profile are left alone).
+// Fills the 14 settings of *values from UiSettings (profile targets and current_profile are left alone).
 void portal_load_settings(const UiSettings& settings, PortalValues* values);
 
 //------------------------------------------------------------------------------
@@ -177,7 +178,7 @@ void portal_load_settings(const UiSettings& settings, PortalValues* values);
 //------------------------------------------------------------------------------
 // {"error":"code","reason":"text"} (NONE encodes {"ok":true})
 bool portal_encode_error(PortalError error, char* out, size_t cap);
-// {"values":{<20 flat keys>},"current_profile":N}  (GET /api/settings)
+// {"values":{<21 flat keys>},"current_profile":N}  (GET /api/settings)
 bool portal_encode_values(const PortalValues& values, char* out, size_t cap);
 // {"ok":true,"values":{...},"current_profile":N,"adjusted":["key",...]}  (PATCH reply: the applied state);
 // with device_name_changed also "address":"<name>.local" (the page must be reopened there)
@@ -253,6 +254,8 @@ bool portal_encode_history(const PortalHistory& history, uint32_t now_s, char* o
 constexpr double PORTAL_DIAGNOSTICS_FLOAT_MAX = 1000000000.0;
 constexpr float PORTAL_DIAGNOSTICS_LATENCY_MAX_MS = 1000000.0f;
 constexpr int32_t PORTAL_DIAGNOSTICS_RSSI_MIN_DBM = -127;
+constexpr int32_t PORTAL_DIAGNOSTICS_BLE_TX_MIN_DBM = -24;
+constexpr int32_t PORTAL_DIAGNOSTICS_BLE_TX_MAX_DBM = 20;
 // Bluetooth state in one word: the plain Bluetooth modes, then the GaggiMate link modes (LINK_ONLY)
 enum class PortalBleState : uint8_t {
     OFF,
@@ -282,5 +285,9 @@ struct PortalDiagnostics {
     const char* board = "UNKNOWN";
     const char* board_source = "none";
     bool push_armed = false;          // Receive toggle (firmware push), read-only here
+    bool ble_rssi_known = false;      // false encodes "ble_rssi_dbm":null (no client, no fresh sample, read failed)
+    int32_t ble_rssi_dbm = 0;         // clamped to -127..0 when encoded
+    bool ble_tx_known = false;        // false encodes "ble_tx_dbm":null (Bluetooth not serving, not sampled yet)
+    int32_t ble_tx_dbm = 0;           // clamped to PORTAL_DIAGNOSTICS_BLE_TX_MIN_DBM..MAX_DBM when encoded
 };
 bool portal_encode_diagnostics(const PortalDiagnostics& diagnostics, char* out, size_t cap);

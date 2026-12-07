@@ -176,6 +176,9 @@ public:
     void set_background_active(bool active);
     void refresh_auto_action_settings();
     void refresh_screen_timeout_settings();
+    // Hands the stored Bluetooth TX power preset to the BluetoothManager (the Bluetooth task makes the radio call).
+    // The only caller of set_tx_power_preset(); null-safe.
+    void refresh_ble_tx_power_setting();
 
 
 private:

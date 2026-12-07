@@ -41,7 +41,7 @@ struct ToggleSettingDef {
 // Definition of one setting (id must be below ToggleSetting::COUNT)
 const ToggleSettingDef& toggle_setting_def(ToggleSetting id);
 
-// ---- Sliders (brightness normal/screensaver, purge amount, freshness, screen dim/off timeouts) ----
+// ---- Sliders (brightness normal/screensaver, purge amount, freshness, screen dim/off timeouts, Bluetooth TX power) ----
 
 enum class SliderSetting : unsigned char {
     BRIGHTNESS_NORMAL,
@@ -50,6 +50,7 @@ enum class SliderSetting : unsigned char {
     FRESHNESS,
     SCREEN_DIM_TIMEOUT,
     SCREEN_OFF_TIMEOUT,
+    BLE_TX_POWER,
     COUNT
 };
 
@@ -59,7 +60,8 @@ constexpr size_t SLIDER_SETTING_COUNT = static_cast<size_t>(SliderSetting::COUNT
 enum class SliderAfter : unsigned char {
     NONE,
     RESTORE_NORMAL_BRIGHTNESS,  // the screensaver slider previews the dimmed level while dragged
-    RELOAD_SCREEN_TIMEOUTS      // UIManager::refresh_screen_timeout_settings() (the controller caches both timeouts)
+    RELOAD_SCREEN_TIMEOUTS,     // UIManager::refresh_screen_timeout_settings() (the controller caches both timeouts)
+    APPLY_BLE_TX_POWER          // UIManager::refresh_ble_tx_power_setting() (the Bluetooth task applies the preset)
 };
 
 // A position is the raw slider value (percent, 0.1 g units or a step index). Every hook is set

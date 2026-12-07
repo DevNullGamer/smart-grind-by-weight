@@ -53,6 +53,7 @@ static const EventBridgeLVGL::EventType kSettingSliderEvents[SLIDER_SETTING_COUN
     {EventBridgeLVGL::EventType::GRIND_FRESHNESS_HOURS_SLIDER, EventBridgeLVGL::EventType::GRIND_FRESHNESS_HOURS_SLIDER_RELEASED},
     {EventBridgeLVGL::EventType::SCREEN_DIM_TIMEOUT_SLIDER, EventBridgeLVGL::EventType::SCREEN_DIM_TIMEOUT_SLIDER_RELEASED},
     {EventBridgeLVGL::EventType::SCREEN_OFF_TIMEOUT_SLIDER, EventBridgeLVGL::EventType::SCREEN_OFF_TIMEOUT_SLIDER_RELEASED},
+    {EventBridgeLVGL::EventType::BLE_TX_POWER_SLIDER, EventBridgeLVGL::EventType::BLE_TX_POWER_SLIDER_RELEASED},
 };
 
 EventBridgeLVGL::EventType MenuScreen::setting_slider_event(SliderSetting id, bool released) {

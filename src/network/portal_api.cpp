@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "bluetooth/ble_tx_power.h"
 #include "config/grind_control.h"
 #include "config/hardware.h"
 #include "config/user.h"
@@ -83,6 +84,7 @@ const PortalField kFields[PORTAL_FIELD_COUNT] = {
      {nullptr, nullptr}, 0, false},
     {"screen_off_min", PortalFieldType::INT, "min", 0, kScreenOffMaxMin, 0, USER_SCREEN_OFF_DEFAULT_MIN,
      {nullptr, nullptr}, 0, false},
+    {"ble_tx_power", PortalFieldType::ENUM, "", 0, 3, 0, 1, {"low", "medium", "high", "max"}, 4, false},
     {"single_weight_g", PortalFieldType::NUMBER, "g", USER_MIN_TARGET_WEIGHT_G, USER_MAX_TARGET_WEIGHT_G, 0,
      USER_SINGLE_ESPRESSO_WEIGHT_G, {nullptr, nullptr}, 0, true},
     {"single_time_s", PortalFieldType::NUMBER, "s", USER_MIN_TARGET_TIME_S, USER_MAX_TARGET_TIME_S, 0,
@@ -666,6 +668,7 @@ void portal_load_settings(const UiSettings& s, PortalValues* values) {
         s.screen_dim_minutes(), kDimMinutesSteps, kDimMinutesStepCount, USER_SCREEN_DIM_DEFAULT_MIN));
     values->v[PF_SCREEN_OFF_MIN] = static_cast<float>(screen_minutes_normalise_storage(
         s.screen_off_minutes(), kOffMinutesSteps, kOffMinutesStepCount, USER_SCREEN_OFF_DEFAULT_MIN));
+    values->v[PF_BLE_TX_POWER] = static_cast<float>(ble_tx_preset_from_stored(s.ble_tx_power()));
 }
 
 bool portal_encode_error(PortalError error, char* out, size_t cap) {
@@ -1022,6 +1025,21 @@ bool portal_encode_diagnostics(const PortalDiagnostics& d, char* out, size_t cap
     j.str(known_word(d.board_source, kBoardSourceNames, "none"));
     j.raw(",\"push_armed\":");
     j.boolean(d.push_armed);
+    j.raw(",\"ble_rssi_dbm\":");
+    if (d.ble_rssi_known) {
+        j.integer(d.ble_rssi_dbm > 0 ? 0 : (d.ble_rssi_dbm < PORTAL_DIAGNOSTICS_RSSI_MIN_DBM ? PORTAL_DIAGNOSTICS_RSSI_MIN_DBM
+                                                                                             : d.ble_rssi_dbm));
+    } else {
+        j.raw("null");
+    }
+    j.raw(",\"ble_tx_dbm\":");
+    if (d.ble_tx_known) {
+        j.integer(d.ble_tx_dbm > PORTAL_DIAGNOSTICS_BLE_TX_MAX_DBM
+                      ? PORTAL_DIAGNOSTICS_BLE_TX_MAX_DBM
+                      : (d.ble_tx_dbm < PORTAL_DIAGNOSTICS_BLE_TX_MIN_DBM ? PORTAL_DIAGNOSTICS_BLE_TX_MIN_DBM : d.ble_tx_dbm));
+    } else {
+        j.raw("null");
+    }
     j.put('}');
     return j.done();
 }

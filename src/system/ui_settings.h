@@ -19,6 +19,8 @@ constexpr const char* kLegacyLink = "glink";
 // Version marker of that migration (int): kLinkMigrationDone once the old key has been carried over and erased.
 constexpr const char* kLinkMigration = "link_mig";
 constexpr int32_t kLinkMigrationDone = 1;
+// Bluetooth TX power preset (int 0..3 = Low..Max, bluetooth/ble_tx_power.h); absent = Medium (chg027)
+constexpr const char* kBleTxPower = "tx_power";
 
 constexpr const char* kLoggingNs = "logging";
 constexpr const char* kLoggingEnabled = "enabled";
@@ -71,6 +73,10 @@ public:
     // Keep advertising for the GaggiMate link while Bluetooth is off (default off; touch-only, never in the web panel)
     bool jgbw_link() const;
     bool set_jgbw_link(bool enabled);
+
+    // Raw stored TX power preset (0..3); absent = Medium. Clamping lives in menu_setting_table (BLE_TX_POWER row).
+    int ble_tx_power() const;
+    bool set_ble_tx_power(int preset);
 
     // Boot-time, once (main.cpp setup, before the Bluetooth manager reads the toggle; never from a periodic task): carries the
     // old toggle "bluetooth/glink" over to "bluetooth/jgbw_link" unless that key exists already, then erases the old key,

@@ -46,7 +46,7 @@ START_STATS = {"total_grinds": 412, "single": 180, "double": 200, "custom": 32, 
 # What a fresh simulated grinder reports on /api/diagnostics (the example of docs/PORTAL-API.md)
 START_DIAGNOSTICS = {"calibrated": True, "cal_factor": 1234.56, "std_dev_g": 0.012, "noise_ok": True,
                      "sample_rate_sps": 10.0, "motor_latency_ms": 50, "wifi_rssi_dbm": -58, "ble": "off", "board": "V2",
-                     "board_source": "probe", "push_armed": False}
+                     "board_source": "probe", "push_armed": False, "ble_rssi_dbm": None, "ble_tx_dbm": None}
 DIAGNOSTICS_BOOL_KEYS = ("calibrated", "noise_ok", "push_armed")
 DIAGNOSTICS_NUMBER_KEYS = ("cal_factor", "std_dev_g", "sample_rate_sps", "motor_latency_ms")
 # Sample grinds for the history_fill switch, newest first: profile, mode (0 weight, 1 time), target (g, or s in time
@@ -392,9 +392,9 @@ class SimGrinder:
                     float(v)
                 except OverflowError:
                     return f"{key} is too large to be a number"
-            elif key == "wifi_rssi_dbm":
+            elif key in ("wifi_rssi_dbm", "ble_rssi_dbm", "ble_tx_dbm"):
                 if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
-                    return "wifi_rssi_dbm must be null or a whole number"
+                    return f"{key} must be null or a whole number"
             else:
                 words = {"ble": model.BLE_STATES, "board": model.BOARD_NAMES, "board_source": model.BOARD_SOURCES}[key]
                 if v not in words:

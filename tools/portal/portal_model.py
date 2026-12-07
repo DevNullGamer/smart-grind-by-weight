@@ -105,6 +105,7 @@ FIELDS = [
     _f("grind_mode", "enum", "settings", choices=["weight", "time"], default="weight"),
     _f("screen_dim_min", "int", "settings", unit="min", min=0, max=60, default=5),
     _f("screen_off_min", "int", "settings", unit="min", min=0, max=480, default=60),
+    _f("ble_tx_power", "enum", "settings", choices=["low", "medium", "high", "max"], default="medium"),
     _f("single_weight_g", "number", "profile", unit="g", min=5.0, max=1000.0, default=9.0),
     _f("single_time_s", "number", "profile", unit="s", min=0.5, max=25.0, default=5.0),
     _f("double_weight_g", "number", "profile", unit="g", min=5.0, max=1000.0, default=18.0),
@@ -254,10 +255,13 @@ def history_document(entries, persistent, now_s):
 
 
 DIAGNOSTICS_KEYS = ("calibrated", "cal_factor", "std_dev_g", "noise_ok", "sample_rate_sps", "motor_latency_ms",
-                    "wifi_rssi_dbm", "ble", "board", "board_source", "push_armed")
+                    "wifi_rssi_dbm", "ble", "board", "board_source", "push_armed",
+                    "ble_rssi_dbm", "ble_tx_dbm")
 DIAGNOSTICS_FLOAT_MAX = 1e9
 DIAGNOSTICS_LATENCY_MAX_MS = 1e6
 DIAGNOSTICS_RSSI_MIN_DBM = -127
+DIAGNOSTICS_BLE_TX_MIN_DBM = -24
+DIAGNOSTICS_BLE_TX_MAX_DBM = 20
 BLE_STATES = ("off", "advertising", "connected", "link_listening", "link_connected", "link_linked")
 BOARD_NAMES = ("V1", "V2", "UNKNOWN")  # BoardConfig::name()
 BOARD_SOURCES = ("none", "probe", "user", "cached", "default")  # BoardConfig::source_name()
@@ -276,14 +280,21 @@ def bounded_diagnostic(value, allow_negative):
 
 
 def diagnostics_document(d):
-    """The GET /api/diagnostics document (portal_encode_diagnostics): the 11 members in the firmware's order.
-    `d` maps the member names to values (missing members read as the struct defaults); wifi_rssi_dbm None is unknown;
+    """The GET /api/diagnostics document (portal_encode_diagnostics): the 13 members in the firmware's order.
+    `d` maps the member names to values (missing members read as the struct defaults); wifi_rssi_dbm, ble_rssi_dbm
+    and ble_tx_dbm None are unknown (ble_rssi_dbm clamps to -127..0, ble_tx_dbm to -24..20);
     ble, board and board_source outside their word lists become "off", "UNKNOWN" and "none"."""
     latency = float(d.get("motor_latency_ms", 0))
     latency = 0.0 if not math.isfinite(latency) or latency <= 0 else min(latency, DIAGNOSTICS_LATENCY_MAX_MS)
     rssi = d.get("wifi_rssi_dbm")
     if rssi is not None:
         rssi = max(DIAGNOSTICS_RSSI_MIN_DBM, min(0, int(rssi)))
+    ble_rssi = d.get("ble_rssi_dbm")
+    if ble_rssi is not None:
+        ble_rssi = max(DIAGNOSTICS_RSSI_MIN_DBM, min(0, int(ble_rssi)))
+    ble_tx = d.get("ble_tx_dbm")
+    if ble_tx is not None:
+        ble_tx = max(DIAGNOSTICS_BLE_TX_MIN_DBM, min(DIAGNOSTICS_BLE_TX_MAX_DBM, int(ble_tx)))
     ble = d.get("ble", "off")
     board = d.get("board", "UNKNOWN")
     source = d.get("board_source", "none")
@@ -299,6 +310,8 @@ def diagnostics_document(d):
         "board": board if board in BOARD_NAMES else "UNKNOWN",
         "board_source": source if source in BOARD_SOURCES else "none",
         "push_armed": bool(d.get("push_armed", False)),
+        "ble_rssi_dbm": ble_rssi,
+        "ble_tx_dbm": ble_tx,
     }
 
 

@@ -52,6 +52,7 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
     register_controller_events();
 
     refresh_auto_action_settings();
+    refresh_ble_tx_power_setting();  // boot: before main() enables Bluetooth
 
     if (grind_controller) {
         grind_controller->set_diagnostics_controller(diagnostics_controller_.get());
@@ -545,6 +546,11 @@ void UIManager::refresh_auto_action_settings() {
     uint32_t now = millis();
     auto_actions_.last_auto_start_ms = now;
     auto_actions_.last_auto_return_ms = now;
+}
+
+void UIManager::refresh_ble_tx_power_setting() {
+    if (!bluetooth_manager) return;
+    bluetooth_manager->set_tx_power_preset(ble_tx_preset_from_stored(ui_settings.ble_tx_power()));
 }
 
 void UIManager::refresh_screen_timeout_settings() {

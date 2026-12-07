@@ -67,7 +67,7 @@ which the grinder never answers.
 | `GET /api/history` | | the newest finished grinds (section 7, "Recent grinds") |
 | `GET /api/diagnostics` | | read-only health numbers: load cell, motor latency, signal, Bluetooth, board, firmware push (section 7, "Diagnostics") |
 | `GET /api/schema` | | `{"fields":[...],"profiles":[...]}`: everything a page needs to render the settings form |
-| `GET /api/settings` | | `{"values":{<20 keys>},"current_profile":N}` |
+| `GET /api/settings` | | `{"values":{<21 keys>},"current_profile":N}` |
 | `PATCH /api/settings` | flat JSON object, see 4 and 5 | 200 `{"ok":true,"values":{...},"current_profile":N,"adjusted":["key",...]}` (the applied state); with a changed `device_name` also `"address":"<name>.local"` |
 | `POST /api/command` | `{"cmd":"...","profile":N}`, see 6 | 200 or 202 `{"ok":true,"cmd":"..."}` |
 
@@ -79,11 +79,11 @@ needs no snapshot.
 
 Any error is `{"error":"<code>","reason":"<text>"}` with the HTTP status of section 8. Unknown paths and wrong
 methods are answered by the HTTP server (404 / 405) before any of this applies. The buffer sizes the firmware
-needs are 1 KB for the values and patch reply, 4 KB for the schema, 640 bytes for the status (the longest possible status is 470 bytes), 512 bytes for the statistics (the longest possible reply is 334 bytes), 2560 bytes for the history (ten worst-case entries are about 2 KB) and 320 bytes for the diagnostics (the longest possible reply is 253 bytes).
+needs are 1 KB for the values and patch reply, 4 KB for the schema, 640 bytes for the status (the longest possible status is 470 bytes), 512 bytes for the statistics (the longest possible reply is 334 bytes), 2560 bytes for the history (ten worst-case entries are about 2 KB) and 384 bytes for the diagnostics (the longest possible reply is 290 bytes).
 
 ## 4. Settings and profile fields
 
-One flat namespace: the 13 menu settings (the 10 settings of the Settings pages, the two screen timeouts plus the grind mode), the 6
+One flat namespace: the 14 menu settings (the 10 settings of the Settings pages, the two screen timeouts, the grind mode plus the Bluetooth power), the 6
 profile targets (single/double/custom, weight and time) and the **device setting** `device_name`. Names, types and limits of every field are also served
 by `GET /api/schema`. Values in `GET /api/settings` use the same JSON types as the table; numbers are written with at most 3 decimals (trailing zeros trimmed, at least one decimal kept, e.g. `9.0`, `21.5`).
 
@@ -102,6 +102,7 @@ by `GET /api/schema`. Values in `GET /api/settings` use the same JSON types as t
 | `grind_mode` | enum | | `"weight"` (stored 0), `"time"` (stored 1) | | `"weight"` | other string -> `invalid_value` |
 | `screen_dim_min` | int | min | 0 - 60 | steps 1, 2, 5, 10, 15, 30, 60; 0 = Never | 5 | snapped to the nearest step (a tie goes to the lower step), above 60 -> 60; 0 or less -> 0 (Never) |
 | `screen_off_min` | int | min | 0 - 480 | steps 10, 30, 60, 120, 240, 480; 0 = Never | 60 | snapped like `screen_dim_min`, above 480 -> 480; 0 or less -> 0 (Never) |
+| `ble_tx_power` | enum | | `"low"` 0 dBm (stored 0), `"medium"` +9 dBm (1), `"high"` +15 dBm (2), `"max"` +20 dBm (3) | | `"medium"` | other string -> `invalid_value` |
 | `single_weight_g` | number | g | 5 - 1000 | | 9.0 | **refused** (`out_of_range`) |
 | `single_time_s` | number | s | 0.5 - 25 | | 5.0 | **refused** (`out_of_range`) |
 | `double_weight_g` | number | g | 5 - 1000 | | 18.0 | **refused** |
@@ -109,6 +110,10 @@ by `GET /api/schema`. Values in `GET /api/settings` use the same JSON types as t
 | `custom_weight_g` | number | g | 5 - 1000 | | 21.5 | **refused** |
 | `custom_time_s` | number | s | 0.5 - 25 | | 12.0 | **refused** |
 | `device_name` | string | | 1 - 24 characters of `a-z`, `0-9`, `-`; no leading or trailing hyphen | | `"grindbyweight"` | **refused** (`invalid_device_name`), never clamped or folded |
+
+`ble_tx_power` is the strength of the grinder's Bluetooth radio. It is stored like the touchscreen's TX power slider and
+reaches the radio through the UI task and the Bluetooth task, never from the HTTP task. Security: there is no login, so any
+client on the network can set Low (weakening the Bluetooth link) or Max; the touchscreen can undo it.
 
 Profile names are fixed: index 0 `SINGLE`, 1 `DOUBLE`, 2 `CUSTOM` (`GET /api/schema` lists them with the keys of
 their two targets). `current_profile` (0-2, the selection on the screen) is returned by `GET /api/settings` but
@@ -165,7 +170,7 @@ side of the mailbox like every other write (the HTTP task never touches NVS or W
 
 ## 5. Request body rules (`PATCH /api/settings`, `POST /api/command`)
 
-A body is **one flat JSON object** of simple values, at most 512 bytes (the firmware also caps the member count at 24, a defensive limit that cannot be reached: there are only 20 known keys and duplicates are refused). Anything else is
+A body is **one flat JSON object** of simple values, at most 512 bytes (the firmware also caps the member count at 24, a defensive limit that cannot be reached: there are only 21 known keys and duplicates are refused). Anything else is
 refused and nothing is applied (all or nothing, also for a patch with one good and one bad field).
 
 | Rule | Refusal |
@@ -217,7 +222,7 @@ applied, the failing one and everything after it are not touched (the grinder ke
 grind mode that could not be stored is rolled back in memory too, so the screen and the next start agree with what is saved), and the reply is 500 `store_failed` (no `values`
 in it). After a `store_failed` or a `ui_busy` the page must read `GET /api/settings` to see what is stored. The
 grinder's screen follows what was applied (brightness, auto actions, the cached screen timeouts, the READY tab values and grind mode, an open
-menu page) before the reply is sent. A screen that is off stays dark, and the new brightness is used when it wakes. The `values` of a successful reply are re-read from the stored state, so a
+menu page) before the reply is sent. The Bluetooth power is the exception: the Bluetooth task applies it on its next loop pass while Bluetooth is on, after the reply (with Bluetooth off, at the next start). A screen that is off stays dark, and the new brightness is used when it wakes. The `values` of a successful reply are re-read from the stored state, so a
 brightness reads back as the menu would show it (section 4).
 
 **Commands** (`POST /api/command`, body `{"cmd":"<name>"[,"profile":0..2]}`). Unknown members (a free weight or
@@ -456,7 +461,7 @@ memory only (`persistent` is `false`).
 
 Read-only health numbers of the grinder, the same ones its Diagnostics and WiFi pages show, for a Health card on the page.
 Gated by the Web interface switch like every other read (403 `web_interface_off`, `bad_host`, `bad_origin` as usual).
-Nothing here can be changed through the API; Receive, Bluetooth, the GaggiMate link and the board choice stay touch-only.
+Nothing here can be changed through the API; Receive, the Bluetooth Enabled and GaggiMate link switches and the board choice stay touch-only; Bluetooth startup and TX power are settings.
 The reply is a copy the UI task gathers about every 2 seconds while the Web interface is on; it has its own age limit of
 15 s (`PORTAL_DIAGNOSTICS_STALE_MS`; the UI task republishes every `PORTAL_DIAGNOSTICS_REFRESH_MS`, 2 s), after which the route answers 503
 `ui_busy`, as it does before the first publish. The HTTP task only copies the slot (own spinlock, plain data, no call out of
@@ -466,7 +471,8 @@ available". The route is additive: the contract version does not change.
 
 ```
 {"calibrated":true,"cal_factor":1234.56,"std_dev_g":0.012,"noise_ok":true,"sample_rate_sps":10.0,"motor_latency_ms":50,
- "wifi_rssi_dbm":-58,"ble":"off","board":"V2","board_source":"probe","push_armed":false}
+ "wifi_rssi_dbm":-58,"ble":"off","board":"V2","board_source":"probe","push_armed":false,"ble_rssi_dbm":null,
+ "ble_tx_dbm":null}
 ```
 
 | Field | Type | Meaning |
@@ -482,15 +488,17 @@ available". The route is additive: the contract version does not change.
 | `board` | string | the detected board: `V1`, `V2` or `UNKNOWN` (the word `/api/info` reports as `board`) |
 | `board_source` | string | how the board was established: `none`, `probe`, `user`, `cached` or `default` |
 | `push_armed` | bool | the Receive toggle (firmware push) is on; read-only here |
+| `ble_rssi_dbm` | int or null | signal strength of the connected Bluetooth client in whole dBm (-127 to 0), sampled about once a second by the Bluetooth task; `null` with no client, no fresh sample yet or a failed read (the controller's 127 means "not available") |
+| `ble_tx_dbm` | int or null | the Bluetooth transmit power in whole dBm (-24 to +20) as the radio reports it, so it shows the preset actually in effect; `null` while Bluetooth is not serving or nothing has been read yet. Read-only; the `ble_tx_power` setting changes it |
 
 `ble` is one of `off`, `advertising`, `connected` (the plain Bluetooth modes) and `link_listening`, `link_connected`,
 `link_linked` (the GaggiMate link mode: waiting, a client connected, a client linked). A client shows a word it does not
 know as received (a later firmware may add one). The numbers follow the number rule of section 4 (at most 3 decimals,
 one kept) and are bounded so a reply is always valid JSON: a value that is not finite is `0.0`, a negative `std_dev_g` or
 `sample_rate_sps` is `0.0`, magnitudes are cut at 1000000000, a value under 0.0005 is `0.0` (never `-0.0`), the latency is
-rounded and cut to 0..1000000, the signal is cut to -127..0. `board` and `board_source` only ever carry the words above.
-The grinder sends no SSID, address or other free text. Everything is additive: a client ignores members it does not know
-and treats a missing one as unknown.
+rounded and cut to 0..1000000, the signals are cut to -127..0 and `ble_tx_dbm` to -24..20. `board` and `board_source` only ever carry the words above.
+The grinder sends no SSID, address or other free text. The reply has 13 members and at most 290 bytes in a 384 byte buffer (`PORTAL_DIAGNOSTICS_JSON_MAX`); the two Bluetooth members are copied from the Bluetooth manager's atomics by the UI task, never read by the HTTP task. Everything is additive: a client ignores members it does not know
+and treats a missing one as unknown. The Bluetooth signal words (the Health card's "Bluetooth signal" row, from `ble_rssi_dbm`) use the WiFi scale (Excellent from -55 dBm, Good from -67, Fair from -75, Weak below), and an RSSI of 0 is shown as missing, as the WiFi one is.
 
 ## 8. Error codes
 

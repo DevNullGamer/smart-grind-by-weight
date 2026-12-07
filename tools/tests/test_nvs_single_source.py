@@ -17,7 +17,7 @@ SRC = ROOT / "src"
 LITERALS = [
     "bluetooth", "startup", "logging", "enabled", "swipe", "autogrind", "auto_start", "auto_return",
     "brightness", "normal", "screensaver", "grind_mode", "grinder_mode", "grinder_amt_g", "freshness_hrs",
-    "screen", "dim_min", "off_min",
+    "screen", "dim_min", "off_min", "tx_power",
 ]
 LITERAL_RE = re.compile(r'"(' + "|".join(LITERALS) + r')"')
 PREFERENCES_RE = re.compile(r"\bPreferences\b")

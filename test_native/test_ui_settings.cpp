@@ -111,6 +111,7 @@ const GoldenRow kGolden[] = {
     {"grinder", "grinder_mode", T::INT, 1.0f},
     {"grinder", "grinder_amt_g", T::FLOAT, 1.0f},
     {"grinder", "freshness_hrs", T::FLOAT, 8.0f},
+    {"bluetooth", "tx_power", T::INT, 1.0f},
 };
 const int kRows = sizeof(kGolden) / sizeof(kGolden[0]);
 
@@ -139,6 +140,7 @@ const Accessors kAcc[kRows] = {
     {nullptr, nullptr, nullptr, nullptr, &UiSettings::purge_mode, &UiSettings::set_purge_mode},
     {nullptr, nullptr, &UiSettings::purge_amount_g, &UiSettings::set_purge_amount_g, nullptr, nullptr},
     {nullptr, nullptr, &UiSettings::freshness_hours, &UiSettings::set_freshness_hours, nullptr, nullptr},
+    {nullptr, nullptr, nullptr, nullptr, &UiSettings::ble_tx_power, &UiSettings::set_ble_tx_power},
 };
 
 }  // namespace
@@ -159,6 +161,7 @@ static void test_empty_store_returns_legacy_defaults() {
     TEST_ASSERT_EQUAL_INT(1, s.purge_mode());
     TEST_ASSERT_TRUE(float_bits_equal(1.0f, s.purge_amount_g()));
     TEST_ASSERT_TRUE(float_bits_equal(8.0f, s.freshness_hours()));
+    TEST_ASSERT_EQUAL_INT(1, s.ble_tx_power());  // Medium, chg027
 }
 
 static void test_setters_write_exactly_one_legacy_put() {
@@ -293,6 +296,7 @@ static void test_setter_reports_store_failure() {
     TEST_ASSERT_FALSE(s.set_ble_startup(false));
     TEST_ASSERT_FALSE(s.set_purge_mode(0));
     TEST_ASSERT_FALSE(s.set_freshness_hours(4.0f));
+    TEST_ASSERT_FALSE(s.set_ble_tx_power(2));
 }
 
 // ---- link toggle migration: bluetooth/glink -> bluetooth/jgbw_link, once, at boot ----

@@ -1,7 +1,9 @@
 #include <unity.h>
+#include <stdio.h>
 #include <string.h>
 #include <string>
 #include <vector>
+#include "bluetooth/ble_tx_power.h"
 #include "system/menu_setting_table.h"
 #include "system/settings_store.h"
 #include "system/ui_settings.h"
@@ -70,6 +72,8 @@ const Golden kGolden[] = {
      SliderAfter::RELOAD_SCREEN_TIMEOUTS, false},
     {SliderSetting::SCREEN_OFF_TIMEOUT, "Screen off", 0x00AAFF, 0, 6, "int screen/off_min",
      SliderAfter::RELOAD_SCREEN_TIMEOUTS, false},
+    {SliderSetting::BLE_TX_POWER, "TX power", 0x00AAFF, 0, 3, "int bluetooth/tx_power",
+     SliderAfter::APPLY_BLE_TX_POWER, false},
 };
 const size_t kRows = sizeof(kGolden) / sizeof(kGolden[0]);
 
@@ -101,6 +105,10 @@ const Point kPoints[] = {
     {SliderSetting::SCREEN_OFF_TIMEOUT, 2, "Screen off: 1 h", 60.0f},
     {SliderSetting::SCREEN_OFF_TIMEOUT, 4, "Screen off: 4 h", 240.0f},
     {SliderSetting::SCREEN_OFF_TIMEOUT, 6, "Screen off: Never", 0.0f},
+    {SliderSetting::BLE_TX_POWER, 0, "TX: Low 0 dBm", 0.0f},
+    {SliderSetting::BLE_TX_POWER, 1, "TX: Medium +9 dBm", 1.0f},
+    {SliderSetting::BLE_TX_POWER, 2, "TX: High +15 dBm", 2.0f},
+    {SliderSetting::BLE_TX_POWER, 3, "TX: Max +20 dBm", 3.0f},
 };
 
 }  // namespace
@@ -174,6 +182,7 @@ static void test_load_pos_defaults() {
     TEST_ASSERT_EQUAL_INT(5, slider_setting_def(SliderSetting::FRESHNESS).load_pos(s));
     TEST_ASSERT_EQUAL_INT(2, slider_setting_def(SliderSetting::SCREEN_DIM_TIMEOUT).load_pos(s));  // 5 min
     TEST_ASSERT_EQUAL_INT(2, slider_setting_def(SliderSetting::SCREEN_OFF_TIMEOUT).load_pos(s));  // 60 min
+    TEST_ASSERT_EQUAL_INT(1, slider_setting_def(SliderSetting::BLE_TX_POWER).load_pos(s));          // Medium
 }
 
 // A stored value that is not on the step list shows the default step (label and behaviour agree)
@@ -228,6 +237,45 @@ static void test_clamp_pos() {
     TEST_ASSERT_EQUAL_INT(7, slider_setting_def(SliderSetting::SCREEN_DIM_TIMEOUT).clamp_pos(99));
     TEST_ASSERT_EQUAL_INT(0, slider_setting_def(SliderSetting::SCREEN_OFF_TIMEOUT).clamp_pos(-1));
     TEST_ASSERT_EQUAL_INT(6, slider_setting_def(SliderSetting::SCREEN_OFF_TIMEOUT).clamp_pos(7));
+    TEST_ASSERT_EQUAL_INT(0, slider_setting_def(SliderSetting::BLE_TX_POWER).clamp_pos(-1));
+    TEST_ASSERT_EQUAL_INT(3, slider_setting_def(SliderSetting::BLE_TX_POWER).clamp_pos(9));
+}
+
+// APPLY_BLE_TX_POWER only on the TX power row
+static void test_apply_after_only_on_ble_tx_power_row() {
+    for (size_t i = 0; i < SLIDER_SETTING_COUNT; i++) {
+        const bool tx_row = i == static_cast<size_t>(SliderSetting::BLE_TX_POWER);
+        TEST_ASSERT_EQUAL(tx_row, slider_setting_def(static_cast<SliderSetting>(i)).after ==
+                                      SliderAfter::APPLY_BLE_TX_POWER);
+    }
+    TEST_ASSERT_EQUAL_UINT(7, SLIDER_SETTING_COUNT);
+    TEST_ASSERT_NULL(slider_setting_def(SliderSetting::BLE_TX_POWER).live_brightness);
+}
+
+// A stored value outside 0..3 loads as Medium (position 1)
+static void test_ble_tx_power_out_of_range_stored_loads_medium() {
+    for (int stored : {7, -1, 4, 255}) {
+        FloatStore store;
+        store.put_int("bluetooth", "tx_power", stored);
+        UiSettings s(store);
+        TEST_ASSERT_EQUAL_INT(1, slider_setting_def(SliderSetting::BLE_TX_POWER).load_pos(s));
+    }
+}
+
+// Each label carries the dBm of ble_tx_preset_dbm, so a table change cannot drift from the label
+static void test_ble_tx_power_label_matches_preset_dbm() {
+    const SliderSettingDef& d = slider_setting_def(SliderSetting::BLE_TX_POWER);
+    char buf[32];
+    for (int pos = 0; pos < BLE_TX_PRESET_COUNT; pos++) {
+        int dbm = 99;
+        TEST_ASSERT_TRUE(ble_tx_preset_dbm(static_cast<BleTxPreset>(pos), &dbm));
+        char expect[16];
+        snprintf(expect, sizeof(expect), dbm == 0 ? "%d dBm" : "%+d dBm", dbm);
+        const char* label = d.label(buf, sizeof(buf), pos);
+        const size_t el = strlen(expect), ll = strlen(label);
+        TEST_ASSERT_TRUE(ll > el);
+        TEST_ASSERT_EQUAL_STRING(expect, label + ll - el);
+    }
 }
 
 static void test_live_brightness_is_clamped_fraction() {
@@ -249,5 +297,8 @@ void run_menu_setting_sliders_tests() {
     RUN_TEST(test_reload_after_only_on_screen_timeout_rows);
     RUN_TEST(test_store_then_load_round_trips);
     RUN_TEST(test_clamp_pos);
+    RUN_TEST(test_apply_after_only_on_ble_tx_power_row);
+    RUN_TEST(test_ble_tx_power_out_of_range_stored_loads_medium);
+    RUN_TEST(test_ble_tx_power_label_matches_preset_dbm);
     RUN_TEST(test_live_brightness_is_clamped_fraction);
 }

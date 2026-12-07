@@ -158,6 +158,7 @@ static void test_replies_fit_their_buffers_in_the_worst_case() {
     for (size_t i = 0; i < PORTAL_FIELD_COUNT; i++) values.v[i] = (i < PF_BRIGHTNESS_NORMAL) ? 1.0f : 1000.0f;
     values.v[PF_PURGE_MODE] = 1;
     values.v[PF_GRIND_MODE] = 1;
+    values.v[PF_BLE_TX_POWER] = 1;  // "medium", the longest choice word
     values.v[PF_SINGLE_WEIGHT_G] = 999.999f;
     memset(values.device_name, 'a', PORTAL_DEVICE_NAME_MAX_LEN);
     values.device_name[PORTAL_DEVICE_NAME_MAX_LEN] = '\0';

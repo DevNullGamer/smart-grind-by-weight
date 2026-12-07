@@ -15,7 +15,8 @@ const OFFLINE = { state: 'offline' };
 
 function doc(over) {
     return Object.assign({ calibrated: true, cal_factor: 1234.56, std_dev_g: 0.012, noise_ok: true, sample_rate_sps: 10.0,
-        motor_latency_ms: 50, wifi_rssi_dbm: -58, ble: 'off', board: 'V2', board_source: 'probe', push_armed: false }, over || {});
+        motor_latency_ms: 50, wifi_rssi_dbm: -58, ble: 'off', board: 'V2', board_source: 'probe', push_armed: false,
+        ble_rssi_dbm: null, ble_tx_dbm: null }, over || {});
 }
 
 function rowsOf(over) {
@@ -154,6 +155,31 @@ test('an unknown Bluetooth word is shown as received, cut like an unknown warnin
     // inherited property names are not words of the table
     assert.equal(row(rowsOf({ ble: 'constructor' }), 'ble').value, 'constructor');
     assert.equal(row(rowsOf({ ble: '__proto__' }), 'ble').value, '__proto__');
+});
+
+test('Bluetooth signal and TX power: optional rows after Bluetooth, the WiFi words, hidden on null or unusable values', () => {
+    const sig = (v) => row(rowsOf({ ble_rssi_dbm: v }), 'blesig');
+    const tx = (v) => row(rowsOf({ ble_tx_dbm: v }), 'bletx');
+    const ids = rowsOf({ ble_rssi_dbm: -62, ble_tx_dbm: 9 }).map((r) => r.id);
+    assert.deepEqual(ids, ['cal', 'noise', 'rate', 'latency', 'wifi', 'ble', 'blesig', 'bletx', 'push', 'board']);
+    assert.deepEqual([sig(-62).label, sig(-62).value, sig(-62).level], ['Bluetooth signal', 'Good, -62 dBm', 'ok']);
+    assert.equal(sig(-55).value, 'Excellent, -55 dBm');
+    assert.deepEqual([sig(-127).value, sig(-127).level], ['Weak, -127 dBm', 'warning']);
+    assert.equal(sig(-70.4).value, 'Fair, -70 dBm');
+    for (const bad of [null, undefined, 0, 5, -128, NaN, Infinity, '-62', true, [], {}]) assert.equal(sig(bad), undefined, String(bad));
+    assert.deepEqual([tx(9).label, tx(9).value, tx(9).level], ['Bluetooth TX power', '+9 dBm', 'plain']);
+    assert.equal(tx(20).value, '+20 dBm');
+    assert.equal(tx(0).value, '0 dBm');          // 0 dBm is a real power, not "unknown"
+    assert.equal(tx(-24).value, '-24 dBm');
+    for (const bad of [null, undefined, 21, -25, NaN, Infinity, '9', true, [], {}]) assert.equal(tx(bad), undefined, String(bad));
+    // never undefined / NaN / null in any text
+    const text = rowsOf({ ble_rssi_dbm: -62, ble_tx_dbm: 9 }).map((r) => [r.label, r.value, r.note].join('|')).join('|');
+    assert.doesNotMatch(text, /undefined|NaN|null/);
+    // the members are optional: an older firmware has neither
+    const old = doc();
+    delete old.ble_rssi_dbm;
+    delete old.ble_tx_dbm;
+    assert.equal(PV.diagnosticsRows(PV.parseDiagnostics(old)).length, 8);
 });
 
 test('Receive updates: On or Off in the grinder\'s word, a note only while on', () => {

@@ -1173,10 +1173,16 @@
 
     // The reply as plain values, null where a member is unusable. Not an object (or an array): not a diagnostics reply.
     // The signal is a whole dBm from -127 to -1: null (not connected) and 0 (the firmware never sends it) hide the row.
+    // The Bluetooth signal follows the same rule (-127..-1 or no row); the Bluetooth TX power is a whole dBm from -24
+    // to +20 (0 is a real value) and null while Bluetooth is not serving. Older firmware has neither member.
     function parseDiagnostics(doc) {
         if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
         var rssi = diagNumber(doc.wifi_rssi_dbm);
         rssi = rssi === null ? null : Math.round(rssi);
+        var bleRssi = diagNumber(doc.ble_rssi_dbm);
+        bleRssi = bleRssi === null ? null : Math.round(bleRssi);
+        var bleTx = diagNumber(doc.ble_tx_dbm);
+        bleTx = bleTx === null ? null : Math.round(bleTx);
         return {
             calibrated: diagBool(doc.calibrated),
             calFactor: diagNumber(doc.cal_factor),
@@ -1186,6 +1192,8 @@
             latency: diagNonNegative(doc.motor_latency_ms),
             rssi: rssi !== null && rssi >= -127 && rssi <= -1 ? rssi : null,
             ble: diagWord(doc.ble),
+            bleRssi: bleRssi !== null && bleRssi >= -127 && bleRssi <= -1 ? bleRssi : null,
+            bleTx: bleTx !== null && bleTx >= -24 && bleTx <= 20 ? bleTx : null,
             boardSource: diagWord(doc.board_source),
             pushArmed: diagBool(doc.push_armed)
         };
@@ -1232,6 +1240,11 @@
             add('wifi', 'WiFi signal', q.word + ', ' + p.rssi + ' dBm', q.level);
         }
         if (p.ble !== null) add('ble', 'Bluetooth', has(BLE_TEXT, p.ble) ? BLE_TEXT[p.ble] : shortCode(p.ble), 'plain');
+        if (p.bleRssi !== null) {
+            var bq = wifiQuality(p.bleRssi);
+            add('blesig', 'Bluetooth signal', bq.word + ', ' + p.bleRssi + ' dBm', bq.level);
+        }
+        if (p.bleTx !== null) add('bletx', 'Bluetooth TX power', (p.bleTx > 0 ? '+' : '') + p.bleTx + ' dBm', 'plain');
         if (p.pushArmed !== null) {
             add('push', 'Receive updates', p.pushArmed ? 'On' : 'Off', 'plain',
                 p.pushArmed ? 'A computer with the update token can send firmware; Confirm decides if a tap is needed.' : '');
@@ -1544,7 +1557,7 @@
             id: 'grinding', title: 'Grinding', icon: 'motor', hint: '',
             keys: ['grind_mode', 'purge_mode', 'purge_amount_g', 'freshness_hours', 'auto_start', 'auto_return', 'swipe']
         },
-        { id: 'device', title: 'Device', icon: 'device', hint: '', keys: ['ble_startup', 'logging', 'device_name'] }
+        { id: 'device', title: 'Device', icon: 'device', hint: '', keys: ['ble_startup', 'ble_tx_power', 'logging', 'device_name'] }
     ];
     var OTHER_GROUP = { id: 'other', title: 'Other', icon: 'settings', hint: '' };
 
@@ -1573,9 +1586,11 @@
     };
 
     // Shorter labels where the control itself explains the choices.
-    var LABEL_OVERRIDE = { purge_mode: 'Purge mode', device_name: 'Device name' };
+    var LABEL_OVERRIDE = { purge_mode: 'Purge mode', device_name: 'Device name', ble_tx_power: 'Bluetooth power' };
 
     var FIELD_HINT = {
+        ble_tx_power: 'How strongly the Bluetooth of the grinder transmits. Low 0 dBm, Medium +9 dBm (factory setting), High +15 dBm, ' +
+            'Max +20 dBm. Higher reaches further but draws more current. Applies right away while Bluetooth is on.',
         device_name: 'The grinder answers at this name followed by .local. 1 to 24 characters: lowercase a-z, 0-9 and hyphen, ' +
             'no hyphen at the start or end. Changing it means opening this page again at the new address.'
     };

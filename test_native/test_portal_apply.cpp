@@ -78,6 +78,20 @@ static void test_unchanged_fields_are_not_written() {
     TEST_ASSERT_EQUAL_UINT32(1u << PF_LOGGING, outcome.written_mask);
 }
 
+static void test_ble_tx_power_is_written_only_when_it_changes() {
+    PortalValues current = portal_default_values();  // medium
+    FakeTarget same;
+    PortalApplyOutcome outcome = portal_apply_patch(parse("{\"ble_tx_power\":\"medium\"}"), current, same);
+    TEST_ASSERT_EQUAL_UINT32(0, same.calls.size());
+    TEST_ASSERT_EQUAL_UINT32(0, outcome.written_mask);
+    FakeTarget changed;
+    outcome = portal_apply_patch(parse("{\"ble_tx_power\":\"high\"}"), current, changed);
+    TEST_ASSERT_EQUAL_UINT32(1, changed.calls.size());
+    TEST_ASSERT_EQUAL_UINT32(PF_BLE_TX_POWER, changed.calls[0].index);
+    TEST_ASSERT_EQUAL_FLOAT(2.0f, changed.calls[0].value);
+    TEST_ASSERT_EQUAL_UINT32(1u << PF_BLE_TX_POWER, outcome.written_mask);
+}
+
 static void test_a_patch_equal_to_the_state_writes_nothing() {
     const PortalValues current = portal_default_values();
     const PortalPatch patch = parse("{\"ble_startup\":true,\"grind_mode\":\"weight\",\"single_time_s\":5}");
@@ -262,6 +276,7 @@ void run_portal_apply_tests() {
     RUN_TEST(test_a_failed_write_result_carries_the_error);
     RUN_TEST(test_fields_are_written_in_index_order_and_the_name_last);
     RUN_TEST(test_unchanged_fields_are_not_written);
+    RUN_TEST(test_ble_tx_power_is_written_only_when_it_changes);
     RUN_TEST(test_a_patch_equal_to_the_state_writes_nothing);
     RUN_TEST(test_the_name_the_grinder_already_has_changes_nothing);
     RUN_TEST(test_the_name_is_offered_even_when_the_reported_name_matches);

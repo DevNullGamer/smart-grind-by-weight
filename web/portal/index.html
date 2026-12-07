@@ -367,6 +367,7 @@ background: none; color: var(--text); border-radius: var(--r-pill);
 .seg-opts input:checked + span { background: var(--primary); color: var(--on-primary); font-weight: 700; box-shadow: var(--shadow); }
 .seg-opts input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
 .seg-opts input:checked:focus-visible + span { outline-color: var(--on-primary); }
+@media (max-width: 400px) { .seg-opts span { padding: 6px 4px; } }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; }
 .switch-row .lbl { font-weight: 600; min-width: 0; }
 input.switch {
@@ -875,6 +876,7 @@ ota_update_failed: 'Firmware update failed'
 };
 var FIELD_LABELS = {
 ble_startup: 'Bluetooth on at startup',
+ble_tx_power: 'Bluetooth power',
 logging: 'Logging',
 swipe: 'Swipe to change mode',
 auto_start: 'Start on cup',
@@ -1997,6 +1999,10 @@ function parseDiagnostics(doc) {
 if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return null;
 var rssi = diagNumber(doc.wifi_rssi_dbm);
 rssi = rssi === null ? null : Math.round(rssi);
+var bleRssi = diagNumber(doc.ble_rssi_dbm);
+bleRssi = bleRssi === null ? null : Math.round(bleRssi);
+var bleTx = diagNumber(doc.ble_tx_dbm);
+bleTx = bleTx === null ? null : Math.round(bleTx);
 return {
 calibrated: diagBool(doc.calibrated),
 calFactor: diagNumber(doc.cal_factor),
@@ -2006,6 +2012,8 @@ sampleRate: diagNonNegative(doc.sample_rate_sps),
 latency: diagNonNegative(doc.motor_latency_ms),
 rssi: rssi !== null && rssi >= -127 && rssi <= -1 ? rssi : null,
 ble: diagWord(doc.ble),
+bleRssi: bleRssi !== null && bleRssi >= -127 && bleRssi <= -1 ? bleRssi : null,
+bleTx: bleTx !== null && bleTx >= -24 && bleTx <= 20 ? bleTx : null,
 boardSource: diagWord(doc.board_source),
 pushArmed: diagBool(doc.push_armed)
 };
@@ -2045,6 +2053,11 @@ var q = wifiQuality(p.rssi);
 add('wifi', 'WiFi signal', q.word + ', ' + p.rssi + ' dBm', q.level);
 }
 if (p.ble !== null) add('ble', 'Bluetooth', has(BLE_TEXT, p.ble) ? BLE_TEXT[p.ble] : shortCode(p.ble), 'plain');
+if (p.bleRssi !== null) {
+var bq = wifiQuality(p.bleRssi);
+add('blesig', 'Bluetooth signal', bq.word + ', ' + p.bleRssi + ' dBm', bq.level);
+}
+if (p.bleTx !== null) add('bletx', 'Bluetooth TX power', (p.bleTx > 0 ? '+' : '') + p.bleTx + ' dBm', 'plain');
 if (p.pushArmed !== null) {
 add('push', 'Receive updates', p.pushArmed ? 'On' : 'Off', 'plain',
 p.pushArmed ? 'A computer with the update token can send firmware; Confirm decides if a tap is needed.' : '');
@@ -2290,7 +2303,7 @@ keys: ['brightness_normal', 'brightness_screensaver', 'screen_dim_min', 'screen_
 id: 'grinding', title: 'Grinding', icon: 'motor', hint: '',
 keys: ['grind_mode', 'purge_mode', 'purge_amount_g', 'freshness_hours', 'auto_start', 'auto_return', 'swipe']
 },
-{ id: 'device', title: 'Device', icon: 'device', hint: '', keys: ['ble_startup', 'logging', 'device_name'] }
+{ id: 'device', title: 'Device', icon: 'device', hint: '', keys: ['ble_startup', 'ble_tx_power', 'logging', 'device_name'] }
 ];
 var OTHER_GROUP = { id: 'other', title: 'Other', icon: 'settings', hint: '' };
 var WIDGET_BY_KEY = {
@@ -2310,8 +2323,10 @@ var CHOICE_TEXT = {
 purge_mode: { keep: 'Prime (keep)', remove: 'Purge (remove)' },
 grind_mode: { weight: 'Weight', time: 'Time' }
 };
-var LABEL_OVERRIDE = { purge_mode: 'Purge mode', device_name: 'Device name' };
+var LABEL_OVERRIDE = { purge_mode: 'Purge mode', device_name: 'Device name', ble_tx_power: 'Bluetooth power' };
 var FIELD_HINT = {
+ble_tx_power: 'How strongly the Bluetooth of the grinder transmits. Low 0 dBm, Medium +9 dBm (factory setting), High +15 dBm, ' +
+'Max +20 dBm. Higher reaches further but draws more current. Applies right away while Bluetooth is on.',
 device_name: 'The grinder answers at this name followed by .local. 1 to 24 characters: lowercase a-z, 0-9 and hyphen, ' +
 'no hyphen at the start or end. Changing it means opening this page again at the new address.'
 };

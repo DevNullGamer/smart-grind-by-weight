@@ -1,4 +1,5 @@
 #include "system/ui_settings.h"
+#include "bluetooth/ble_tx_power.h"
 #include "config/grind_control.h"
 #include "config/user.h"
 #include "controllers/grind_mode.h"
@@ -10,6 +11,11 @@ bool UiSettings::set_ble_startup(bool enabled) { return store_.put_bool(kBluetoo
 
 bool UiSettings::jgbw_link() const { return store_.get_bool(kBluetoothNs, kJgbwLink, false); }
 bool UiSettings::set_jgbw_link(bool enabled) { return store_.put_bool(kBluetoothNs, kJgbwLink, enabled); }
+
+int UiSettings::ble_tx_power() const {
+    return store_.get_int(kBluetoothNs, kBleTxPower, static_cast<int>(BLE_TX_PRESET_DEFAULT));
+}
+bool UiSettings::set_ble_tx_power(int preset) { return store_.put_int(kBluetoothNs, kBleTxPower, preset); }
 
 bool UiSettings::migrate_link_setting() {
     if (store_.get_int(kBluetoothNs, kLinkMigration, 0) >= kLinkMigrationDone) return true;
