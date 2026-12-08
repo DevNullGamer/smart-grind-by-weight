@@ -1,64 +1,28 @@
-// MenuScreen: Diagnostics page.
+// MenuScreen: Diagnostics page (the layout is the project page menu_diag; this file keeps the live values).
 #include "menu_screen.h"
 #include <Arduino.h>
 #include "../../config/constants.h"
 #include "../event_bridge_lvgl.h"
+#include "../generated/screens.h"
 #include "menu_widgets.h"
 
 
 using namespace menu_ui;
 
-void MenuScreen::create_diagnostics_page(lv_obj_t* parent) {
-    init_column_page(parent);
-    lv_obj_set_style_pad_all(parent, 0, 0);
+// Slots of the page. The warning label (shown only while a diagnostic is active) starts hidden; the status and noise
+// level tones and all texts are set by update_diagnostics().
+void MenuScreen::bind_diagnostics_widgets() {
+    diag_status_label = objects.menu_diag_status_value;
+    diag_calibration_factor_label = objects.menu_diag_cal_factor_value;
+    diag_info_label = objects.menu_diag_info;
+    diag_reset_button = objects.menu_diag_btn_reset;
+    diag_std_dev_g_label = objects.menu_diag_std_dev_g_value;
+    diag_std_dev_adc_label = objects.menu_diag_std_dev_adc_value;
+    diag_noise_level_label = objects.menu_diag_noise_level_value;
+    diag_motor_latency_label = objects.menu_diag_motor_latency_value;
 
-    // Load Cell Status separator
-    create_separator(parent, "Load Cell Status");
+    lv_obj_set_hidden(diag_info_label, true);
 
-    // Status indicator
-    create_data_label(parent, "Status:", &diag_status_label);
-
-    // Calibration factor - stacked for long decimal values
-    create_data_label(parent, "Cal. factor:", &diag_calibration_factor_label);
-
-    // Info label (only shown when not calibrated)
-    diag_info_label = lv_label_create(parent);
-    lv_label_set_text(diag_info_label, "");
-    lv_obj_set_style_text_font(diag_info_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(diag_info_label, lv_color_hex(THEME_COLOR_WARNING), 0);
-    lv_obj_set_style_margin_top(diag_info_label, 10, 0);
-    lv_obj_set_style_margin_bottom(diag_info_label, 10, 0);
-    lv_label_set_long_mode(diag_info_label, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_width(diag_info_label, THEME_CONTENT_INNER_WIDTH_PX);
-    lv_obj_set_hidden(diag_info_label, true); // Hidden by default
-
-    diag_reset_button = create_button(parent, "Reset Diagnostics", lv_color_hex(THEME_COLOR_WARNING));
-    lv_obj_set_style_margin_bottom(diag_reset_button, 10, 0);
-
-    // Noise Floor separator
-    create_separator(parent, "Noise Floor");
-
-    // Std dev readings (moved from System Info) - stacked for precision values
-    create_data_label(parent, "Std Dev (g):", &diag_std_dev_g_label);
-    create_data_label(parent, "Std Dev (ADC):", &diag_std_dev_adc_label);
-    create_data_label(parent, "Noise level:", &diag_noise_level_label);
-
-    // Static info label about calibration dependency
-    lv_obj_t* cal_info = lv_label_create(parent);
-    lv_label_set_text(cal_info, "Noise level readings depend on proper calibration.");
-    lv_obj_set_style_text_font(cal_info, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(cal_info, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
-    lv_obj_set_style_margin_top(cal_info, 10, 0);
-    lv_label_set_long_mode(cal_info, LV_LABEL_LONG_MODE_WRAP);
-    lv_obj_set_width(cal_info, THEME_CONTENT_INNER_WIDTH_PX);
-
-    // Motor Response separator
-    create_separator(parent, "Motor Response");
-
-    // Motor latency
-    create_data_label(parent, "Motor Latency:", &diag_motor_latency_label, true);
-
-    // Register event for the button (done here because widgets are created lazily)
     using ET = EventBridgeLVGL::EventType;
     bind_event(diag_reset_button, LV_EVENT_CLICKED, ET::MENU_DIAGNOSTIC_RESET);
 }

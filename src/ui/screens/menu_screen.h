@@ -214,11 +214,13 @@ private:
     void create_menu_ui();
     bool is_page_current(MenuPage page) const;  // menu visible and `page` is the one on screen
     void on_page_changed(MenuPage page);        // page-entry duties (statistics, scale, WiFi window)
-    void create_info_page(lv_obj_t* parent);
-    // Take the named widgets of the Bluetooth and Logs & Data pages from the project (the table rows are bound by
-    // bind_setting_widgets()) and wire their events
-    void bind_bluetooth_widgets();  // menu_screen_bluetooth.cpp
-    void bind_data_widgets();       // menu_screen_data.cpp
+    // Take the named widgets of the Bluetooth, Logs & Data, Info, Lifetime Stats and Diagnostics pages from the project
+    // (the table rows are bound by bind_setting_widgets()) and wire their events
+    void bind_bluetooth_widgets();    // menu_screen_bluetooth.cpp
+    void bind_data_widgets();         // menu_screen_data.cpp
+    void bind_info_widgets();         // menu_screen_info.cpp
+    void bind_stats_widgets();        // menu_screen_data.cpp
+    void bind_diagnostics_widgets();  // menu_screen_diagnostics.cpp
     // Binds the table-driven widgets of the EEZ pages (menu_bindings.cpp): finds each widget by its identifier, sets
     // the slider range and touch area, wires the events and fills setting_*_[] (a null slot is a page still hand-built)
     void bind_setting_widgets();
@@ -234,6 +236,4 @@ private:
     void update_wifi_firmware();       // Firmware section: Latest row, buttons, notice (menu_screen_wifi.cpp)
     // Opens/closes the BLE provisioning window to match "WiFi page is the current page of the visible menu"
     void sync_wifi_provisioning_window();
-    void create_stats_page(lv_obj_t* parent);
-    void create_diagnostics_page(lv_obj_t* parent);
 };

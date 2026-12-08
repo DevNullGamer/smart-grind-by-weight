@@ -1,4 +1,4 @@
-// MenuScreen: Logs & Data (the layout is the project page menu_data) and Lifetime Stats pages.
+// MenuScreen: Logs & Data and Lifetime Stats pages (the layouts are the project pages menu_data and menu_stats).
 #include "menu_screen.h"
 #include <Arduino.h>
 #include "../../config/constants.h"
@@ -26,25 +26,18 @@ void MenuScreen::bind_data_widgets() {
     bind_event(reset_button, LV_EVENT_CLICKED, ET::MENU_RESET);
 }
 
-void MenuScreen::create_stats_page(lv_obj_t* parent) {
-    init_column_page(parent);
+// Slots of the Lifetime Stats page (the layout is the project page menu_stats); refresh_statistics() fills the values
+void MenuScreen::bind_stats_widgets() {
+    stat_total_grinds_label = objects.menu_stats_total_grinds_value;
+    stat_shots_label = objects.menu_stats_shots_value;
+    stat_motor_runtime_label = objects.menu_stats_motor_runtime_value;
+    stat_device_uptime_label = objects.menu_stats_device_uptime_value;
+    stat_total_weight_label = objects.menu_stats_total_weight_value;
+    stat_mode_grinds_label = objects.menu_stats_mode_grinds_value;
+    stat_avg_accuracy_label = objects.menu_stats_avg_accuracy_value;
+    stat_total_pulses_label = objects.menu_stats_total_pulses_value;
+    refresh_stats_button = objects.menu_stats_btn_refresh;
 
-    create_description_label(parent, "Lifetime totals for the grinder.");
-
-    create_separator(parent, "Lifetime Statistics");
-    create_data_label(parent, "Total Grinds:", &stat_total_grinds_label, true);
-    create_data_label(parent, "Shots (S/D/C):", &stat_shots_label, true);
-    create_data_label(parent, "Motor Runtime:", &stat_motor_runtime_label, true);
-    create_data_label(parent, "Device Uptime:", &stat_device_uptime_label, true);
-    create_data_label(parent, "Total Weight:", &stat_total_weight_label, true);
-    create_data_label(parent, "Mode (W/T):", &stat_mode_grinds_label, true);
-    create_data_label(parent, "Avg Accuracy:", &stat_avg_accuracy_label, true);
-    create_data_label(parent, "Total Pulses:", &stat_total_pulses_label, true);
-
-    refresh_stats_button = create_button(parent, "Refresh Stats");
-    lv_obj_set_style_margin_top(refresh_stats_button, 10, 0);
-
-    // Register event for the button (done here because widgets are created lazily)
     using ET = EventBridgeLVGL::EventType;
     bind_event(refresh_stats_button, LV_EVENT_CLICKED, ET::MENU_REFRESH_STATS);
 }

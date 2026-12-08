@@ -1,34 +1,25 @@
-// MenuScreen: Info page.
+// MenuScreen: Info page (the layout is the project page menu_info; this file keeps the live values).
 #include "menu_screen.h"
 #include <Arduino.h>
 #include "../../config/constants.h"
+#include "../generated/screens.h"
 #include "menu_widgets.h"
 
 
 using namespace menu_ui;
 
-void MenuScreen::create_info_page(lv_obj_t* parent) {
-    init_column_page(parent);
-    lv_obj_set_style_pad_all(parent, 0, 0);
+// Slots of the page. Firmware and Build are fixed at compile time, so they are written once here.
+void MenuScreen::bind_info_widgets() {
+    instant_label = objects.menu_info_instant_value;
+    samples_label = objects.menu_info_samples_value;
+    raw_label = objects.menu_info_raw_value;
+    uptime_label = objects.menu_info_uptime_value;
+    memory_label = objects.menu_info_ram_value;
 
     char build_info[64];
     snprintf(build_info, sizeof(build_info), "#%d", BUILD_NUMBER);
-
-    create_description_label(parent, "Device metrics and current status snapshot.");
-
-    create_static_data_label(parent, "Firmware:", "v" BUILD_FIRMWARE_VERSION);
-    create_static_data_label(parent, "Build:", build_info);    
-    
-    create_separator(parent);
-    
-    create_data_label(parent, "Instant:", &instant_label);
-    create_data_label(parent, "Samples:", &samples_label);
-    create_data_label(parent, "Raw:", &raw_label);
-
-    create_separator(parent);
-   
-    create_data_label(parent, "Uptime:", &uptime_label);
-    create_data_label(parent, "RAM:", &memory_label);
+    lv_label_set_text(objects.menu_info_firmware_value, "v" BUILD_FIRMWARE_VERSION);
+    lv_label_set_text(objects.menu_info_build_value, build_info);
 }
 
 void MenuScreen::update_info(const WeightSensor* weight_sensor, unsigned long uptime_ms, size_t free_heap) {

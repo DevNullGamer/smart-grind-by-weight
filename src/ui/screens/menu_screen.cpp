@@ -54,8 +54,8 @@ void MenuScreen::create_menu_ui() {
     LOG_BLE("[%lums MENU] Creating menu UI\n", millis());
 
     // The frame (header with back button and title, content container), the root list and the Bluetooth, Display,
-    // Grind Settings, Hardware board, Logs & Data and WiFi pages come from eez/ui.eez-project (chg029-M1 to M4); the other
-    // sub-pages are still built by hand
+    // Grind Settings, Hardware board, Logs & Data, WiFi, Info, Lifetime Stats and Diagnostics pages come from
+    // eez/ui.eez-project (chg029-M1 to M5); the Scale page is still built by hand
     create_screen_menu_frame();
     screen = adopt_eez_panel(objects.menu_frame, objects.menu_frame_panel, lv_screen_active());
     lv_obj_set_hidden(screen, true);  // the menu starts hidden; show() reveals it
@@ -84,17 +84,23 @@ void MenuScreen::create_menu_ui() {
     nav_.register_page(MenuPage::DATA, adopt_eez_panel(objects.menu_data, objects.menu_data_panel, content));
     create_screen_menu_wifi();
     nav_.register_page(MenuPage::WIFI, adopt_eez_panel(objects.menu_wifi, objects.menu_wifi_panel, content));
+    create_screen_menu_info();
+    nav_.register_page(MenuPage::INFO, adopt_eez_panel(objects.menu_info, objects.menu_info_panel, content));
+    create_screen_menu_stats();
+    nav_.register_page(MenuPage::STATS, adopt_eez_panel(objects.menu_stats, objects.menu_stats_panel, content));
+    create_screen_menu_diag();
+    nav_.register_page(MenuPage::DIAGNOSTICS, adopt_eez_panel(objects.menu_diag, objects.menu_diag_panel, content));
     bind_setting_widgets();
     bind_bluetooth_widgets();
     bind_data_widgets();
     bind_wifi_widgets();
+    bind_info_widgets();
+    bind_stats_widgets();
+    bind_diagnostics_widgets();
 
-    nav_.build_column_pages();  // the pages that are still hand-built get a plain scrolling column
+    nav_.build_column_pages();  // the pages that are still hand-built (Scale) get a plain scrolling column
 
-    create_info_page(nav_.panel(MenuPage::INFO));
     create_scale_page(nav_.panel(MenuPage::SCALE));
-    create_stats_page(nav_.panel(MenuPage::STATS));
-    create_diagnostics_page(nav_.panel(MenuPage::DIAGNOSTICS));
 
     // Fix-ups the project cannot express: a big touch area around the back chevron, and a spacer as wide and as
     // high as the back button so that the page title is centred in the header
