@@ -92,6 +92,13 @@
     #error "DEBUG_MENU_WALK is for the menu-walk env only (it cannot be combined with the other debug envs' flags)"
 #endif
 
+// OTA update failed screen demo (bench aid for the EEZ Studio pilot, chg028). When 1, setup() does not read the
+// expected-version marker and boots straight into OTA_UPDATE_FAILED with the fixed build "123". NVS is not
+// touched, and OK returns to READY as in the real flow. Only the ...-eez-pilot env sets it. Override with build flag.
+#ifndef DEBUG_OTA_FAILED_SCREEN_DEMO
+    #define DEBUG_OTA_FAILED_SCREEN_DEMO 0
+#endif
+
 // Core debug logging settings
 #define DEBUG_SERIAL_OUTPUT 1                                             // Enable serial debug output
 #define DEBUG_GRIND_CONTROLLER 0                                          // Enable detailed grind debugging

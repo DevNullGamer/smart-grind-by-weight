@@ -2,17 +2,11 @@
 #include <lvgl.h>
 #include "../../config/constants.h"
 
-#define OTA_WARNING_BUTTON_WIDTH 120
-#define OTA_WARNING_BUTTON_HEIGHT 60
-
 class OtaUpdateFailedScreen {
 private:
     lv_obj_t* screen;
-    lv_obj_t* title_label;
-    lv_obj_t* message_label;
     lv_obj_t* details_label;
     lv_obj_t* ok_button;
-    lv_obj_t* ok_button_label;
     bool visible;
 
 public:

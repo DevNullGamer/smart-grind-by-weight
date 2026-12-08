@@ -184,11 +184,23 @@ Design, thresholds and limitations are in the "Safety batch 1" section of [DESIG
 |---|---|---|
 | `-rmt-selftest` | `DEBUG_RMT_PULSE_SELFTEST=1` | Boot-time pulse timing measurement over 20 ms - 4000 ms, prints requested vs measured. Disconnect the grinder from mains. |
 | `-rmt-selftest-v2` | adds `DEBUG_RMT_SELFTEST_FORCE_BOARD_V2=1` | Same, with the board established as V2 (GPIO16 only, nothing stored) for V2 boards that boot from the cached board. `#error` without the self-test flag. |
+| `-eez-pilot` | `DEBUG_OTA_FAILED_SCREEN_DEMO=1` | Boots straight into the OTA_UPDATE_FAILED screen with build "123" (the NVS marker is not read or changed). OK returns to READY. Bench aid for the EEZ Studio pilot (chg028). |
 | `-deadman-test` | `DEBUG_GRINDER_DEADMAN_TEST=1` | Motor deadman fires 3 s after start: any longer continuous run ends with `Err: motor` and the MOTOR_FAULT warning. Also sets `DEBUG_GRINDER_DEADMAN_AUTORUN=1`: ~6 s after boot one continuous run starts by itself (motor really runs 3 s on every boot with a grinder connected), serial `[DEADMAN-TEST] ...` ends with `result: deadman tripped, fault latched, pin LOW` (or `skipped` / `INCONCLUSIVE` / `FAILED`). Seen on a bench V2 with nothing attached, build 304. |
 
   Example: `python3 -m platformio run -e waveshare-esp32s3-touch-amoled-164-rmt-selftest-v2 -t upload`, then watch the serial monitor. Reflash the normal build afterwards; these images must not be used for grinding.
 
 ---
+
+## Editing the UI in EEZ Studio
+
+Pilot (chg028): the OTA update failed page is the first screen built in EEZ Studio. Design, findings and limits are in the "EEZ Studio pilot (chg028)" section of [DESIGN-NOTES.md](DESIGN-NOTES.md).
+
+- Open `eez/ui.eez-project` in EEZ Studio 0.27.1 (the version the export is pinned to), edit, save.
+- Run `python3 tools/eez/export.py`. It runs Studio headless on a copy of the project, so the Studio window does not have to be open. Whether it runs with the window open was not tested; close Studio if the export fails. It normalises the output, writes `src/ui/generated/` and `MANIFEST.json`, and fails loudly if Studio does not report a successful build.
+- Never edit `src/ui/generated/` by hand. `python3 tools/eez/export.py --check` verifies the committed files against `MANIFEST.json` offline, without Studio, and fails on an edited or stale file. Commit the project and the generated files together.
+- Studio is found at its default install path (Windows `%LOCALAPPDATA%\Programs\eezstudio\EEZ Studio.exe`, macOS `/Applications/EEZ Studio.app`). For another location set `EEZ_STUDIO_EXE` to the executable.
+- The export runs Studio with `ELECTRON_RUN_AS_NODE` removed from its environment. A shell that sets it (for example one started from an Electron app) makes Studio exit with "bad option".
+- Studio offers LVGL 9.5 at most, while the firmware pins 9.6.0. The export compiles against 9.6.0; a bump of the pin needs the same check.
 
 ## 📦 Release Process
 

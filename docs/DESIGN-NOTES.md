@@ -332,6 +332,7 @@ Goal: a faulty sensor, a stuck phase, a lost motor command or an interrupted upd
 - `DEBUG_RMT_PULSE_SELFTEST` (env `...-rmt-selftest`): at boot, sends pulses over a range of durations and prints requested vs measured (callback and pin-low). DISCONNECT THE GRINDER FROM MAINS.
 - `DEBUG_RMT_SELFTEST_FORCE_BOARD_V2` (env `...-rmt-selftest-v2`): establishes the board as V2 (source USER, nothing stored) so a V2 that boots from the cached board can run the self-test. GPIO16 only, never GPIO18. `#error` without `DEBUG_RMT_PULSE_SELFTEST`.
 - `DEBUG_GRINDER_DEADMAN_TEST` (env `...-deadman-test`): see above.
+- `DEBUG_OTA_FAILED_SCREEN_DEMO` (env `...-eez-pilot`, chg028): boots straight into OTA_UPDATE_FAILED with the build "123". `setup()` does not read the expected-version marker, so NVS is not touched; OK returns to READY as in the real flow. Bench aid for comparing the EEZ-generated failure page with the device.
 - None of these belong in the main env or releases. After a self-test env, reflash the normal build; the self-test image must not grind.
 
 ### Start refusal (`grind_start_check.*`)
@@ -1362,3 +1363,16 @@ Not yet run on hardware (plan step 7, bench on COM15 grinder and COM16 GaggiMate
 ### Not in this change
 
 Other BLE parameters (connection interval, supervision timeout, latency, PHY, MTU), scan and initiator power, LE Power Control, per-client power, WiFi TX power, antenna selection, RSSI history or graphs, RSSI in the BLE sysinfo characteristics, and web control of the Bluetooth Enabled and GaggiMate link switches.
+
+## EEZ Studio pilot (chg028)
+
+Feasibility pilot: the layout of `OtaUpdateFailedScreen` lives in `eez/ui.eez-project` (EEZ Studio 0.27.1, GPLv3); the generated C is committed in `src/ui/generated/` and compiled into the one firmware image. Behaviour stays in the screen class and its controller. Status: builds and passes all host/native tests; **look on the device not yet verified** (bench env `waveshare-esp32s3-touch-amoled-164-eez-pilot`).
+
+- **Export:** `python3 tools/eez/export.py` runs Studio headless (`--build-project`, an undocumented flag) on a temp copy, normalises to LF, strips `#include "ui.h"` and writes `src/ui/generated/MANIFEST.json` (SHA-256 of every generated file and of the project). `--check` verifies this offline (no Studio, used by `tools/tests/test_eez_generated_guard.py`). `ELECTRON_RUN_AS_NODE` is removed from the child environment (otherwise Studio runs as plain node and rejects the flag). The exit code is not trusted: stdout must contain "Build successfully finished" and no error line. Override the Studio path with `EEZ_STUDIO_EXE`.
+- **Adopt design:** EEZ pages are top-level screens, ours are child panels. The page has one container `ota_failed_panel`; `create()` calls `create_screen_ota_update_failed()`, reparents the panel to `lv_screen_active()`, deletes the empty temporary screen and nulls its `objects` slot. Public interface of the class is unchanged.
+- **LVGL gap:** Studio offers LVGL 9.3-9.5 only; the project is pinned to 9.6.0. The project is set to 9.5.0 and the generated code compiles clean against 9.6.0.
+- **Rules kept:** never call `create_screens()` (re-inits the theme) or `ui_init()` (v8 names). `ui.c/h` and `images.c/h` are removed from the project (`lv_img_dsc_t` is a v8 name under `LV_DISABLE_API_MAPPING`; a screen needing images must normalise it first). Studio emits `lv_obj_add_flag`/`remove_flag` for non-default widget flags; `export.py` has a fail-loud stub (the pilot page emits none), so a page that needs flags first needs a real rewrite to the per-flag setters.
+- **Colours:** Studio writes `lv_color_hex(0x..)` literals (project `colorFormat` BGR emits plain RGB hex, equal to `theme.h`). A guard checks every literal against `THEME_COLOR_*`. The project defines no named colours yet.
+- **Cost:** builds #818 vs #816: flash +248 B, RAM +16 B, no new warnings (the only warnings are the old WebServer, autotune and update_server ones).
+- **Licence:** the project started from the MIT template in eez-open/eez-project-templates (LVGL-9.0); Studio is GPLv3 and its generated code is the user's. EEZ Flow (`eez-flow.*`) is not used. Nothing from GaggiMate (CC BY-NC-SA) may be copied or read.
+- **Editing:** see "Editing the UI in EEZ Studio" in `docs/DEVELOPMENT.md`. Never hand-edit `src/ui/generated/`.

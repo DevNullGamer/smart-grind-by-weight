@@ -138,7 +138,11 @@ void setup() {
     bluetooth_manager.init(hardware_manager.get_preferences());
     
     // Check for OTA failure to determine initial state
+#if DEBUG_OTA_FAILED_SCREEN_DEMO
+    String failed_ota_build = "123";  // bench aid (chg028): fixed build, the NVS marker is not read or changed
+#else
     String failed_ota_build = bluetooth_manager.check_ota_failure_after_boot();
+#endif
     bool ota_failed = !failed_ota_build.isEmpty();
 
     // Check calibration status to determine initial screen

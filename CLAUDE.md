@@ -63,6 +63,11 @@ Key components, grind phases, purge/prime, time-mode pulses, Grind Settings pref
 - `UIManager::init` needs an initialised display; if the display fails the UI stays off (update() no-op).
 - Menu NVS keys only in `system/ui_settings.*` (UI never opens `Preferences`); rows are in `menu_setting_table`.
 
+**EEZ Studio (chg028 pilot; "EEZ Studio pilot (chg028)", `docs/DEVELOPMENT.md` "Editing the UI in EEZ Studio"):** screens moved to EEZ have their layout in `eez/ui.eez-project` and generated C in `src/ui/generated/` (so far only `OtaUpdateFailedScreen`).
+- Never hand-edit `src/ui/generated/`; change the project in Studio and run `python3 tools/eez/export.py` (`--check` works offline; `test_eez_generated_guard.py` fails on drift).
+- The screen class adopts the generated panel (`create_screen_<page>()`, reparent to `lv_screen_active()`, delete the temporary top-level screen); never call the generated `create_screens()` / `ui_init()`. Behaviour and per-frame updates stay in C++.
+- No `lv_obj_add_flag`, v8 names or images in generated code (guarded). Colours in Studio must equal `THEME_COLOR_*`. Nothing from GaggiMate's EEZ files.
+
 **jaapp-gbw / GaggiMate link (chg006; spec `docs/JAAPP-GBW-PROTOCOL.md`, vectors `tools/tests/jgbw_vectors.json`; the GLink protocol is gone from the tree, tag `keep/glink-chg026` keeps it; "jaapp-gbw message layer (chg006 step 5)"):**
 - No authentication, by decision: anyone in radio range with the link or Bluetooth on can read, write the Profile Dose, stop and start. Never describe it as secure.
 - The Bluetooth task never calls LVGL, the controllers, `ProfileController`, `UiSettings` or NVS. Reads use the UI task's snapshot; writes and starts go through the `jgbw_command_gate` mailbox to `JgbwUIController` (`test_jgbw_ble_guard.py`, `test_ble_task_guard.py`). The pure `jgbw_*` / `ble_*` modules are host-tested through `test_native/jgbw_vectors.h`.
