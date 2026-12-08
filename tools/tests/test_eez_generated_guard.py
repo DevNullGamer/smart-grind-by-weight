@@ -16,7 +16,28 @@ ROOT = Path(__file__).resolve().parents[2]
 GENERATED = ROOT / "src" / "ui" / "generated"
 PROJECT = ROOT / "eez" / "ui.eez-project"
 EXPORT_PY = ROOT / "tools" / "eez" / "export.py"
-OTA_SCREEN_CPP = ROOT / "src" / "ui" / "screens" / "ota_update_failed_screen.cpp"
+UI_SRC = ROOT / "src" / "ui"
+THEME_H = ROOT / "src" / "config" / "theme.h"
+HARDWARE_H = ROOT / "src" / "config" / "hardware.h"
+
+# Registry of project pages (chg029 4.6): page name -> identifier prefix. Every widget identifier on a page starts with
+# "<prefix>_", the page's root container is "<prefix>_panel". A new page must be registered here first.
+PAGE_PREFIXES = {
+    "ota_update_failed": "ota_failed",
+    "confirm": "confirm",
+    "purge_confirm": "purge_confirm",
+    "ota_progress": "ota_progress",
+    "blocking_overlay": "blocking_overlay",
+    "grind_arc": "grind_arc",
+    "edit": "edit",
+    "calibration": "calibration",
+    "autotune": "autotune",
+}
+
+# Converted screens must not build widgets in C++ (layout has one source of truth: the project). Allowlist of
+# (source file name -> create calls that stay hand-written as a documented fix-up). Empty until a batch needs one.
+WIDGET_CREATE_ALLOWLIST = {}
+WIDGET_CREATE = re.compile(r"\blv_\w+_create\s*\(")
 
 FLAG_CALL = re.compile(r"\blv_obj_(add|remove|clear)_flag\b")
 V8_NAME = re.compile(r"\blv_(scr|img)_\w+")
@@ -84,13 +105,133 @@ def enabled_fonts():
     return {int(m.group(1)) for m in re.finditer(r"^[ \t]*#define[ \t]+LV_FONT_MONTSERRAT_(\d+)[ \t]+1\b", text, re.M)}
 
 
-def _page_children():
-    data = json.loads(PROJECT.read_text(encoding="utf-8"))
-    pages = data["userPages"]
-    assert len(pages) == 1, [p["name"] for p in pages]
-    screens = pages[0]["components"]
-    assert len(screens) == 1 and screens[0]["type"] == "LVGLScreenWidget", screens
-    return [(c["type"], c.get("identifier")) for c in screens[0]["children"]]
+def _export_module():
+    sys.path.insert(0, str(EXPORT_PY.parent))
+    try:
+        import export
+    finally:
+        sys.path.remove(str(EXPORT_PY.parent))
+    return export
+
+
+def _project():
+    return json.loads(PROJECT.read_text(encoding="utf-8"))
+
+
+def _page_children(data=None):
+    """{page name: [(type, identifier) of the screen widget's children]}; asserts one screen widget per page."""
+    pages = (data or _project())["userPages"]
+    out = {}
+    for page in pages:
+        screens = page["components"]
+        assert len(screens) == 1 and screens[0]["type"] == "LVGLScreenWidget", (page["name"], screens)
+        assert page["name"] not in out, f"duplicate page {page['name']}"
+        out[page["name"]] = [(c["type"], c.get("identifier")) for c in screens[0]["children"]]
+    return out
+
+
+def _walk_identifiers(node):
+    """Every widget identifier below `node` (the screen widget's children and all their descendants)."""
+    found = []
+    if isinstance(node, dict):
+        if node.get("type", "").startswith("LVGL") and node.get("identifier"):
+            found.append(node["identifier"])
+        for value in node.values():
+            found.extend(_walk_identifiers(value))
+    elif isinstance(node, list):
+        for item in node:
+            found.extend(_walk_identifiers(item))
+    return found
+
+
+def page_structure_problems(data=None):
+    data = data or _project()
+    problems = []
+    seen = {}
+    for page in data["userPages"]:
+        name = page["name"]
+        prefix = PAGE_PREFIXES.get(name)
+        if prefix is None:
+            problems.append(f"page {name!r} is not in PAGE_PREFIXES")
+            continue
+        screens = page["components"]
+        if len(screens) != 1 or screens[0]["type"] != "LVGLScreenWidget":
+            problems.append(f"page {name!r}: expected exactly one screen widget")
+            continue
+        children = [(c["type"], c.get("identifier")) for c in screens[0]["children"]]
+        if children != [("LVGLContainerWidget", f"{prefix}_panel")]:
+            problems.append(f"page {name!r}: screen must hold only the container {prefix}_panel, found {children}")
+        for ident in _walk_identifiers(screens[0]["children"]):
+            if not re.fullmatch(r"[a-z][a-z0-9_]*", ident):
+                problems.append(f"{ident!r} is not a lowercase C identifier")
+            if not ident.startswith(prefix + "_"):
+                problems.append(f"{ident!r} (page {name!r}) lacks the prefix {prefix}_")
+            if ident in seen:
+                problems.append(f"identifier {ident!r} used on pages {seen[ident]!r} and {name!r}")
+            seen[ident] = name
+        if name in seen:
+            problems.append(f"page name {name!r} collides with a widget identifier on page {seen[name]!r}")
+    return problems
+
+
+def root_panel_problems(data=None):
+    """Studio defaults (border, padding, bg opacity) must be overridden explicitly on every page's root panel."""
+    required = ("border_width", "bg_opa", "pad_left", "pad_top", "pad_right", "pad_bottom")
+    problems = []
+    for page in (data or _project())["userPages"]:
+        for screen in page["components"]:
+            for panel in screen.get("children", []):
+                main = panel.get("localStyles", {}).get("definition", {}).get("MAIN", {}).get("DEFAULT", {})
+                missing = [key for key in required if key not in main]
+                if missing:
+                    problems.append(f"{panel.get('identifier')}: root panel does not set {missing}")
+    return problems
+
+
+def converted_screen_files(page_names):
+    """{page name: [source files under src/ui (not generated) that call create_screen_<page>()]}."""
+    out = {name: [] for name in page_names}
+    for path in sorted(UI_SRC.rglob("*")):
+        if path.suffix not in (".c", ".cpp") or GENERATED in path.parents:
+            continue
+        code = _strip_comments(path.read_text(encoding="utf-8", errors="ignore"))
+        for name in page_names:
+            if re.search(rf"\bcreate_screen_{name}\s*\(", code):
+                out[name].append(path)
+    return out
+
+
+def adopt_problems(page_names, files_by_page):
+    problems = []
+    for name in page_names:
+        files = files_by_page[name]
+        if len(files) != 1:
+            problems.append(f"page {name!r}: expected one source calling create_screen_{name}(), found {[f.name for f in files]}")
+            continue
+        code = _strip_comments(files[0].read_text(encoding="utf-8"))
+        prefix = PAGE_PREFIXES[name]
+        if "create_screens" in code:
+            problems.append(f"{files[0].name}: calls create_screens")
+        if not re.search(rf"\badopt_eez_panel\(\s*objects\.{name}\s*,\s*objects\.{prefix}_panel\s*\)", code):
+            problems.append(f"{files[0].name}: must call adopt_eez_panel(objects.{name}, objects.{prefix}_panel)")
+    return problems
+
+
+def widget_construction_problems(files):
+    problems = []
+    for path in files:
+        allowed = WIDGET_CREATE_ALLOWLIST.get(path.name, set())
+        code = _strip_comments(path.read_text(encoding="utf-8"))
+        for match in WIDGET_CREATE.finditer(code):
+            if match.group(0).split("(")[0].strip() not in allowed:
+                problems.append(f"{path.name}: {match.group(0)} (build it in the project, or allowlist a fix-up)")
+    return problems
+
+
+def define_value(path, name):
+    match = re.search(rf"^[ \t]*#define[ \t]+{name}[ \t]+(\d+)\b", path.read_text(encoding="utf-8"), re.M)
+    assert match, f"{name} not found in {path.name}"
+    return int(match.group(1))
 
 
 # --------------------------------------------------------------------------- (1) manifest
@@ -153,16 +294,27 @@ def test_generated_colors_are_theme_colors():
 
 
 def test_project_theme_colors_equal_theme_h():
+    """The project's colour list holds exactly the THEME_COLOR_* of theme.h (names and values, both directions)."""
     theme = theme_colors()
-    data = json.loads(PROJECT.read_text(encoding="utf-8"))
-    for entry in data["colors"]:
-        name = entry.get("name", "")
-        if not name.startswith("THEME_COLOR_"):
-            continue
-        assert name in theme, f"{name} is not in theme.h"
-        values = {int(h, 16) for h in re.findall(r"#([0-9a-fA-F]{6})\b", json.dumps(entry))}
-        assert values, f"{name}: no colour value found in the project entry"
-        assert values == {theme[name]}, f"{name}: project {sorted(hex(v) for v in values)} != theme.h {hex(theme[name])}"
+    data = _project()
+    names = [entry["name"] for entry in data["colors"]]
+    assert len(set(names)) == len(names), "duplicate colour names"
+    assert set(names) == set(theme), (
+        f"missing {sorted(set(theme) - set(names))}, extra {sorted(set(names) - set(theme))}; run tools/eez/export.py --sync-colors"
+    )
+    assert data["themes"], "no theme to hold colour values"
+    for project_theme in data["themes"]:
+        values = project_theme["colors"]
+        assert len(values) == len(names), f"theme {project_theme.get('name')}: {len(values)} values for {len(names)} colours"
+        for name, value in zip(names, values):
+            assert int(value.lstrip("#"), 16) == theme[name], f"{name}: project {value} != theme.h {hex(theme[name])}"
+
+
+def test_project_colors_are_in_sync_with_theme_h(tmp_path):
+    export = _export_module()
+    copy = tmp_path / "ui.eez-project"
+    copy.write_bytes(PROJECT.read_bytes())
+    assert export.sync_colors(copy, THEME_H) is False, "colours drifted from theme.h; run tools/eez/export.py --sync-colors"
 
 
 def test_colour_check_catches_mutation():
@@ -188,15 +340,39 @@ def test_font_check_ignores_lookup_table_and_catches_mutation():
 
 # --------------------------------------------------------------------------- (5) adopt pattern
 
-def test_ota_failed_screen_adopts_the_panel():
-    code = _strip_comments(OTA_SCREEN_CPP.read_text(encoding="utf-8"))
-    assert re.search(r"\bcreate_screen_ota_update_failed\s*\(", code)
-    assert "create_screens" not in code
-    assert "objects.ota_failed_panel" in code
-    assert re.search(r"lv_obj_set_parent\(\s*screen\s*,\s*lv_screen_active\(\)\s*\)", code)
+def test_converted_screens_adopt_the_panel():
+    names = list(_page_children())
+    assert names, "no pages in the project"
+    assert adopt_problems(names, converted_screen_files(names)) == []
+
+
+def test_converted_screens_build_no_widgets_in_cpp():
+    names = list(_page_children())
+    files = {p for found in converted_screen_files(names).values() for p in found}
+    assert files, "no converted screen found; guard would pass vacuously"
+    assert widget_construction_problems(sorted(files)) == []
+
+
+def test_adopt_helper_exists():
+    assert re.search(r"\badopt_eez_panel\s*\(", (UI_SRC / "ui_helpers.h").read_text(encoding="utf-8"))
+    assert re.search(r"\badopt_eez_panel\s*\(", (UI_SRC / "ui_helpers.cpp").read_text(encoding="utf-8"))
 
 
 # --------------------------------------------------------------------------- (6) page structure
 
-def test_page_screen_has_only_the_panel_as_child():
-    assert _page_children() == [("LVGLContainerWidget", "ota_failed_panel")]
+def test_every_page_has_only_its_panel_as_child():
+    assert page_structure_problems() == []
+
+
+def test_page_registry_covers_ota_failed_page():
+    assert _page_children()["ota_update_failed"] == [("LVGLContainerWidget", "ota_failed_panel")]
+
+
+def test_root_panels_override_studio_defaults():
+    assert root_panel_problems() == []
+
+
+def test_project_display_size_equals_hardware():
+    general = _project()["settings"]["general"]
+    assert general["displayWidth"] == define_value(HARDWARE_H, "HW_DISPLAY_WIDTH_PX")
+    assert general["displayHeight"] == define_value(HARDWARE_H, "HW_DISPLAY_HEIGHT_PX")

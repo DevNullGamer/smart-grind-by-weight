@@ -3,6 +3,7 @@
 
     python3 tools/eez/export.py            # run EEZ Studio headless, normalise, write files + MANIFEST.json
     python3 tools/eez/export.py --check    # offline: verify the committed files against MANIFEST.json
+    python3 tools/eez/export.py --sync-colors  # offline: rewrite the project's colour list from src/config/theme.h
 
 The generated files are never edited by hand. Everything that must differ from Studio's raw output is done
 here, deterministically (`normalise_text`, `normalise_includes`, `normalise_flags`), so a second export is byte-identical.
@@ -21,11 +22,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 PROJECT_FILE = REPO_ROOT / "eez" / "ui.eez-project"
 GENERATED_DIR = REPO_ROOT / "src" / "ui" / "generated"
+THEME_FILE = REPO_ROOT / "src" / "config" / "theme.h"
 MANIFEST_NAME = "MANIFEST.json"
 STUDIO_BUILD_MARKER = ".eez-project-build"  # Studio's own bookkeeping file, not part of the output
 BUILD_TIMEOUT_S = 120
@@ -35,8 +38,51 @@ MANIFEST_VERSION = 1
 SUCCESS_LINE = "Build successfully finished"
 BENIGN_LINE = "No error and no warning detected"
 ERROR_RE = re.compile(r"\berror\b", re.IGNORECASE)
-# Calls the project forbids (deprecated in LVGL 9.6.0 with LV_DISABLE_API_MAPPING); see normalise_flags
-FLAG_CALL_RE = re.compile(r"\blv_obj_(add_flag|remove_flag|clear_flag)\b")
+# Electron/Chromium's own log lines (e.g. "[1234:1208/072012.020:ERROR:net\disk_cache\cache_util_win.cc:25] Unable to move
+# the cache" when a second Studio instance holds the cache) say nothing about the build result
+CHROMIUM_LOG_RE = re.compile(r"^\[\d+:\d+/[\d.]+:[A-Z]+:")
+
+# Studio's deprecated flag calls (LVGL 9.6.0 with LV_DISABLE_API_MAPPING); see normalise_flags
+# Flag name (without LV_OBJ_FLAG_) -> dedicated `void lv_obj_set_<x>(lv_obj_t *, bool)` setter. Verified against the
+# dispatch body of the deprecated lv_obj_add_flag()/lv_obj_remove_flag() in the pinned LVGL 9.6.0 src/core/lv_obj.c.
+FLAG_SETTERS = {
+    "HIDDEN": "lv_obj_set_hidden",
+    "CLICKABLE": "lv_obj_set_clickable",
+    "CLICK_FOCUSABLE": "lv_obj_set_click_focusable",
+    "CHECKABLE": "lv_obj_set_checkable",
+    "SCROLLABLE": "lv_obj_set_scrollable",
+    "SCROLL_ELASTIC": "lv_obj_set_scroll_elastic",
+    "SCROLL_MOMENTUM": "lv_obj_set_scroll_momentum",
+    "SCROLL_ONE": "lv_obj_set_scroll_one",
+    "SCROLL_CHAIN_HOR": "lv_obj_set_scroll_chain_hor",
+    "SCROLL_CHAIN_VER": "lv_obj_set_scroll_chain_ver",
+    "SCROLL_ON_FOCUS": "lv_obj_set_scroll_on_focus",
+    "SCROLL_WITH_ARROW": "lv_obj_set_scroll_with_arrow",
+    "SNAPPABLE": "lv_obj_set_snappable",
+    "PRESS_LOCK": "lv_obj_set_press_lock",
+    "EVENT_BUBBLE": "lv_obj_set_event_bubble",
+    "GESTURE_BUBBLE": "lv_obj_set_gesture_bubble",
+    "ADV_HITTEST": "lv_obj_set_adv_hittest",
+    "IGNORE_LAYOUT": "lv_obj_set_ignore_layout",
+    "FLOATING": "lv_obj_set_floating",
+    "SEND_DRAW_TASK_EVENTS": "lv_obj_set_send_draw_task_events",
+    "OVERFLOW_VISIBLE": "lv_obj_set_overflow_visible",
+    "EVENT_TRICKLE": "lv_obj_set_event_trickle",
+    "STATE_TRICKLE": "lv_obj_set_state_trickle",
+}
+# Flags with no dedicated setter (user flags stored in spec_attr): fail instead of guessing
+FLAGS_WITHOUT_SETTER = {"LAYOUT_1", "LAYOUT_2", "WIDGET_1", "WIDGET_2", "USER_1", "USER_2", "USER_3", "USER_4"}
+
+# One lexical pass: comments and string literals are kept as they are, a flag call statement is rewritten,
+# any other mention of a flag function (not a plain statement) is an error.
+_FLAG_TOKEN_RE = re.compile(
+    r"""(?P<skip>/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*")
+      | (?P<call>\blv_obj_(?P<fn>add_flag|remove_flag|clear_flag)\s*\(\s*
+            (?P<obj>[^,();]+?)\s*,\s*(?P<flags>[^;]*?)\s*\)\s*;)
+      | (?P<bare>\blv_obj_(?:add_flag|remove_flag|clear_flag)\b)""",
+    re.S | re.X,
+)
+_FLAG_NAME_RE = re.compile(r"LV_OBJ_FLAG_([A-Z0-9_]+)$")
 
 
 class ExportError(Exception):
@@ -59,19 +105,49 @@ def normalise_includes(text):
     return re.sub(r'^#include "ui\.h"\n', "", text, flags=re.MULTILINE)
 
 
-def normalise_flags(text, name):
-    """Rewrite Studio's lv_obj_add_flag/remove_flag calls to per-flag setters.
+def _rewrite_flag_call(match, text, name):
+    value = "true" if match.group("fn") == "add_flag" else "false"
+    flags_arg = match.group("flags").strip()
+    while flags_arg.startswith("(") and flags_arg.endswith(")"):
+        flags_arg = flags_arg[1:-1].strip()
+    setters = []
+    for part in flags_arg.split("|"):
+        flag = _FLAG_NAME_RE.match(part.strip())
+        if not flag:
+            raise ExportError(f"{name}: cannot parse flag expression {match.group(0)!r}")
+        if flag.group(1) in FLAGS_WITHOUT_SETTER:
+            raise ExportError(f"{name}: flag LV_OBJ_FLAG_{flag.group(1)} has no dedicated setter ({match.group(0)!r})")
+        if flag.group(1) not in FLAG_SETTERS:
+            raise ExportError(f"{name}: unknown flag LV_OBJ_FLAG_{flag.group(1)} ({match.group(0)!r})")
+        setters.append(FLAG_SETTERS[flag.group(1)])
+    obj = match.group("obj").strip()
+    line_start = text.rfind("\n", 0, match.start()) + 1
+    indent = text[line_start:match.start()]
+    if indent.strip():
+        indent = ""  # statement shares its line with other code; keep the calls on one line
+        joiner = " "
+    else:
+        joiner = "\n" + indent
+    return joiner.join(f"{setter}({obj}, {value});" for setter in setters)
 
-    Stub (step 1): the pilot page has not been authored yet. Fail loudly if a flag call shows up, so nothing
-    deprecated is committed silently.
+
+def normalise_flags(text, name):
+    """Rewrite Studio's lv_obj_add_flag/remove_flag/clear_flag calls to per-flag setters (chg029).
+
+    `add` -> true, `remove`/`clear` -> false; `A | B` becomes one call per flag in written order; the object
+    expression is kept. Comments and string literals are never touched. Flags without a dedicated setter
+    (LAYOUT_*, WIDGET_*, USER_*), unknown flags and unparsable calls raise ExportError. Idempotent.
     """
-    match = FLAG_CALL_RE.search(text)
-    if match:
-        raise ExportError(
-            f"{name} contains {match.group(0)}; the flag normaliser is not implemented yet "
-            "(project rule: LV_DISABLE_API_MAPPING, use per-flag setters)"
-        )
-    return text
+    def replace(match):
+        if match.group("skip") is not None:
+            return match.group(0)
+        if match.group("bare") is not None:
+            raise ExportError(
+                f"{name} contains {match.group(0)} outside a plain `lv_obj_xxx_flag(obj, FLAGS);` statement"
+            )
+        return _rewrite_flag_call(match, text, name)
+
+    return _FLAG_TOKEN_RE.sub(replace, text)
 
 
 def find_studio():
@@ -110,6 +186,8 @@ def check_studio_output(stdout):
     if SUCCESS_LINE not in " ".join(lines):
         raise ExportError("EEZ Studio did not report 'Build successfully finished'. Output:\n" + stdout.strip())
     for line in lines:
+        if CHROMIUM_LOG_RE.match(line):
+            continue
         if ERROR_RE.search(line.replace(BENIGN_LINE, "")):
             raise ExportError("EEZ Studio reported an error:\n" + stdout.strip())
 
@@ -179,6 +257,51 @@ def check_manifest(generated_dir, project_file):
     return problems
 
 
+# --------------------------------------------------------------------------- colours
+
+THEME_COLOR_RE = re.compile(r"^[ \t]*#define[ \t]+(THEME_COLOR_\w+)[ \t]+0x([0-9a-fA-F]{6})\b", re.MULTILINE)
+COLOR_NAMESPACE = uuid.UUID("5f0d8a53-6f0f-4d4e-9d0c-2b1e7a0c4a11")  # fixed: objIDs derive from the colour name
+
+
+def read_theme_colors(theme_file):
+    """[(name, 'rrggbb')] for every THEME_COLOR_* in theme.h, in file order."""
+    try:
+        text = theme_file.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ExportError(f"cannot read {theme_file}: {exc!r}") from exc
+    colors = [(m.group(1), m.group(2).lower()) for m in THEME_COLOR_RE.finditer(text)]
+    if not colors:
+        raise ExportError(f"no THEME_COLOR_* found in {theme_file}")
+    return colors
+
+
+def sync_colors(project_file, theme_file):
+    """Rewrite the project's `colors` list (and each theme's value list) from theme.h. Returns True if the file changed.
+
+    Colour order follows theme.h; objID is derived from the name and id is the index, so the result is deterministic.
+    """
+    colors = read_theme_colors(theme_file)
+    try:
+        original = project_file.read_bytes()
+        data = json.loads(original.decode("utf-8"))
+        themes = data["themes"]
+    except (OSError, ValueError, KeyError) as exc:
+        raise ExportError(f"cannot read project {project_file}: {exc!r}") from exc
+    if not isinstance(themes, list) or not themes:
+        raise ExportError(f"{project_file}: no themes to hold the colours")
+    data["colors"] = [
+        {"objID": str(uuid.uuid5(COLOR_NAMESPACE, name)), "id": index, "name": name}
+        for index, (name, _) in enumerate(colors)
+    ]
+    for theme in themes:
+        theme["colors"] = [f"#{value}" for _, value in colors]
+    updated = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    if updated == original:
+        return False
+    project_file.write_bytes(updated)
+    return True
+
+
 # --------------------------------------------------------------------------- export
 
 def export(project_file, generated_dir):
@@ -225,8 +348,14 @@ def export(project_file, generated_dir):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--check", action="store_true", help="verify src/ui/generated against MANIFEST.json (offline)")
+    parser.add_argument("--sync-colors", action="store_true",
+                        help="rewrite the project's colour list from src/config/theme.h (offline; re-run the export afterwards)")
     args = parser.parse_args(argv)
     try:
+        if args.sync_colors:
+            changed = sync_colors(PROJECT_FILE, THEME_FILE)
+            print("[OK] colours updated from theme.h; re-run the export" if changed else "[OK] colours already in sync")
+            return 0
         if args.check:
             problems = check_manifest(GENERATED_DIR, PROJECT_FILE)
             for problem in problems:

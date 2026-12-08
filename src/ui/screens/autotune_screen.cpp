@@ -40,7 +40,7 @@ void AutoTuneScreen::create() {
     lv_obj_set_style_text_color(console_textarea, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
     lv_obj_set_style_bg_color(console_textarea, lv_color_hex(THEME_COLOR_BACKGROUND), 0);
     lv_obj_set_style_border_width(console_textarea, 1, 0);
-    lv_obj_set_style_border_color(console_textarea, lv_color_hex(0x333333), 0);
+    lv_obj_set_style_border_color(console_textarea, lv_color_hex(THEME_COLOR_TRACK), 0);
     lv_obj_set_style_pad_all(console_textarea, 8, 0);
     lv_textarea_set_cursor_click_pos(console_textarea, false);
     lv_obj_set_event_bubble(console_textarea, true);
@@ -70,14 +70,14 @@ void AutoTuneScreen::create() {
     previous_latency_label = lv_label_create(result_container);
     lv_label_set_text(previous_latency_label, "Previous Value: 150 ms");
     lv_obj_set_style_text_font(previous_latency_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(previous_latency_label, lv_color_hex(0x888888), 0);
+    lv_obj_set_style_text_color(previous_latency_label, lv_color_hex(THEME_COLOR_MUTED), 0);
     lv_obj_set_style_text_align(previous_latency_label, LV_TEXT_ALIGN_CENTER, 0);
     apply_result_layout();
 
     // Buttons
     button_row = create_dual_button_row(screen, &cancel_button, &ok_button,
                                         LV_SYMBOL_CLOSE, LV_SYMBOL_OK,
-                                        lv_color_hex(0x888888), lv_color_hex(THEME_COLOR_SUCCESS),
+                                        lv_color_hex(THEME_COLOR_MUTED), lv_color_hex(THEME_COLOR_SUCCESS),
                                         80, &lv_font_montserrat_32);
     lv_obj_set_width(button_row, THEME_CONTENT_WIDTH_PX);
     lv_obj_align(button_row, LV_ALIGN_BOTTOM_MID, 0, -10);

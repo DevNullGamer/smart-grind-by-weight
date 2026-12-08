@@ -34,6 +34,14 @@ lv_obj_t* create_button(lv_obj_t* parent, const char* text, lv_color_t bg_color,
     return button;  
 }
 
+lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot) {
+    lv_obj_t* panel = panel_slot;
+    lv_obj_set_parent(panel, lv_screen_active());
+    lv_obj_delete(screen_slot);
+    screen_slot = nullptr;
+    return panel;
+}
+
 bool set_label_text_if_changed(lv_obj_t* label, const char* text) {
     if (!label || !text) return false;
     const char* current = lv_label_get_text(label);

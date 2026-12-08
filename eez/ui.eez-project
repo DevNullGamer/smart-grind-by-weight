@@ -443,12 +443,98 @@
   },
   "fonts": [],
   "bitmaps": [],
-  "colors": [],
+  "colors": [
+    {
+      "objID": "62c259f2-0295-5488-bab2-8834de6ef760",
+      "id": 0,
+      "name": "THEME_COLOR_PRIMARY"
+    },
+    {
+      "objID": "089ca7bc-1869-52d3-b1b9-4bf8e2dcd70e",
+      "id": 1,
+      "name": "THEME_COLOR_ACCENT"
+    },
+    {
+      "objID": "d80d1b99-9b6a-5c85-9dfe-5538881bfef9",
+      "id": 2,
+      "name": "THEME_COLOR_SECONDARY"
+    },
+    {
+      "objID": "07a93d11-0e5f-5490-a2ac-0e555ed9bdb9",
+      "id": 3,
+      "name": "THEME_COLOR_TEXT_PRIMARY"
+    },
+    {
+      "objID": "42c65f36-3e63-5cdb-8b8b-db83448017ec",
+      "id": 4,
+      "name": "THEME_COLOR_TEXT_SECONDARY"
+    },
+    {
+      "objID": "b96fef72-3a3a-526f-81ec-13af41e65dba",
+      "id": 5,
+      "name": "THEME_COLOR_BACKGROUND"
+    },
+    {
+      "objID": "a8172e7c-56ed-580d-890c-35c4d0164513",
+      "id": 6,
+      "name": "THEME_COLOR_NEUTRAL"
+    },
+    {
+      "objID": "846a687b-9900-571d-a458-9493d04f89f2",
+      "id": 7,
+      "name": "THEME_COLOR_TRACK"
+    },
+    {
+      "objID": "70785e32-8ce5-5a9c-8a90-30b7de49d668",
+      "id": 8,
+      "name": "THEME_COLOR_MUTED"
+    },
+    {
+      "objID": "4c552125-d199-5a4f-9a64-ae80461bc236",
+      "id": 9,
+      "name": "THEME_COLOR_BACKGROUND_MOCK"
+    },
+    {
+      "objID": "ef802f58-84b1-5fce-a85f-384fdaea4b75",
+      "id": 10,
+      "name": "THEME_COLOR_SUCCESS"
+    },
+    {
+      "objID": "9cfb4c5d-e4e8-558b-9712-e61aa3375a1c",
+      "id": 11,
+      "name": "THEME_COLOR_ERROR"
+    },
+    {
+      "objID": "d2e5fe05-56b4-508d-a573-5115ed332f5d",
+      "id": 12,
+      "name": "THEME_COLOR_WARNING"
+    },
+    {
+      "objID": "de49bf59-5cb5-54e1-a04a-54cf32de9aa7",
+      "id": 13,
+      "name": "THEME_COLOR_GRINDER_ACTIVE"
+    }
+  ],
   "themes": [
     {
       "objID": "ed882da1-8496-e314-059f-7473f6a898ba",
       "name": "Default",
-      "colors": []
+      "colors": [
+        "#ff3d00",
+        "#00aaff",
+        "#aaaaaa",
+        "#ffffff",
+        "#cccccc",
+        "#000000",
+        "#666666",
+        "#333333",
+        "#888888",
+        "#035e03",
+        "#00aa00",
+        "#ff0000",
+        "#cc8800",
+        "#403800"
+      ]
     }
   ]
 }

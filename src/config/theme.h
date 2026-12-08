@@ -22,6 +22,8 @@
 // Background colors
 #define THEME_COLOR_BACKGROUND 0x000000                                        // Background color (black)
 #define THEME_COLOR_NEUTRAL 0x666666                                           // Neutral color (dark gray)
+#define THEME_COLOR_TRACK 0x333333                                             // Arc track and console border (darker gray)
+#define THEME_COLOR_MUTED 0x888888                                             // Muted secondary text (mid gray)
 #define THEME_COLOR_BACKGROUND_MOCK 0x035e03                                   // Background color when mock hardware is active (dark green)
 
 // Status indication colors

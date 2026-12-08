@@ -12,10 +12,7 @@ void OtaUpdateFailedScreen::create() {
     // stay uncalled (they re-init the theme and use v8 names).
     create_screen_ota_update_failed();
 
-    screen = objects.ota_failed_panel;
-    lv_obj_set_parent(screen, lv_screen_active());
-    lv_obj_delete(objects.ota_update_failed);
-    objects.ota_update_failed = nullptr;
+    screen = adopt_eez_panel(objects.ota_update_failed, objects.ota_failed_panel);
 
     details_label = objects.ota_failed_details;
     ok_button = objects.ota_failed_ok_button;
