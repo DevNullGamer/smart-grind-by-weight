@@ -14,7 +14,10 @@ lv_obj_t* create_button(lv_obj_t* parent, const char* text,
 // are child panels of the active screen, so reparent the panel, delete the empty shell and null its slot.
 // Call once per page, only inside create(), right after the generated create_screen_<page>(); copy every child
 // pointer out of `objects` into members straight away (a reused page template overwrites the slots).
-// Returns the panel (the slot is left set).
+// Returns the panel (the slot is left set), or nullptr when the panel slot is null (e.g. already adopted and cleared
+// by the caller) or the parent is null; a repeated call with the same slots is a safe no-op apart from the reparent.
+// The 3-arg form adopts into `parent` (menu pages under the menu content container); the 2-arg form uses the active screen.
+lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot, lv_obj_t* parent);
 lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot);
 
 // lv_label_set_text reallocates and invalidates on every call. Per-frame code must set label

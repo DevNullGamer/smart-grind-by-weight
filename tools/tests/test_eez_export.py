@@ -41,9 +41,38 @@ def test_or_expansion_keeps_written_order_and_indent():
     )
 
 
-def test_or_expansion_on_shared_line_stays_on_one_line():
-    out = norm(f"if (x) lv_obj_remove_flag(o, {F}HIDDEN | {F}CLICKABLE);")
-    assert out == "if (x) lv_obj_set_hidden(o, false); lv_obj_set_clickable(o, false);"
+def test_or_expansion_on_shared_line_fails_instead_of_changing_meaning():
+    # `if (x) set_a(); set_b();` would run set_b unconditionally
+    with pytest.raises(ExportError, match="shares its line|brace-less"):
+        norm(f"if (x) lv_obj_remove_flag(o, {F}HIDDEN | {F}CLICKABLE);")
+    with pytest.raises(ExportError, match="shares its line|brace-less"):
+        norm(f"else lv_obj_add_flag(o, {F}HIDDEN | {F}SCROLL_CHAIN_HOR);")
+
+
+@pytest.mark.parametrize("head", ["if (x)", "else", "else if (y)", "for (;;)", "while (z)", "do", "if (x) // c", "if (x) /* c */"])
+def test_or_expansion_as_unbraced_body_on_next_line_fails(head):
+    with pytest.raises(ExportError, match="brace-less"):
+        norm(f"{head}\n    lv_obj_add_flag(o, {F}HIDDEN | {F}CLICKABLE);\n")
+
+
+@pytest.mark.parametrize("head", ["a = 1;", "if (x) {", "}", "{", "case 1:", "#endif", "/* c */", ""])
+def test_or_expansion_after_statement_or_brace_still_works(head):
+    out = norm(f"{head}\n    lv_obj_add_flag(o, {F}HIDDEN | {F}CLICKABLE);\n")
+    assert "lv_obj_set_hidden(o, true);\n    lv_obj_set_clickable(o, true);" in out
+
+
+def test_single_flag_as_unbraced_body_is_fine():
+    assert norm(f"if (x)\n    lv_obj_add_flag(o, {F}HIDDEN);\n") == "if (x)\n    lv_obj_set_hidden(o, true);\n"
+
+
+def test_single_flag_on_shared_line_stays_on_one_line():
+    assert norm(f"if (x) lv_obj_add_flag(o, {F}HIDDEN);") == "if (x) lv_obj_set_hidden(o, true);"
+    assert norm(f"if (x) lv_obj_add_flag(o, {F}SCROLL_CHAIN);") == "if (x) lv_obj_set_scroll_chain(o, true);"
+
+
+def test_scroll_chain_and_flex_in_new_track_have_setters():
+    assert norm(f"lv_obj_add_flag(o, {F}SCROLL_CHAIN);") == "lv_obj_set_scroll_chain(o, true);"
+    assert norm(f"lv_obj_clear_flag(o, {F}FLEX_IN_NEW_TRACK);") == "lv_obj_set_flex_in_new_track(o, false);"
 
 
 @pytest.mark.parametrize("arg", [f"({F}HIDDEN)", f"(({F}HIDDEN))", f"( {F}HIDDEN )"])

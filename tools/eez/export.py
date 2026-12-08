@@ -54,6 +54,7 @@ FLAG_SETTERS = {
     "SCROLL_ELASTIC": "lv_obj_set_scroll_elastic",
     "SCROLL_MOMENTUM": "lv_obj_set_scroll_momentum",
     "SCROLL_ONE": "lv_obj_set_scroll_one",
+    "SCROLL_CHAIN": "lv_obj_set_scroll_chain",  # composite HOR|VER, setter exists in 9.6.0
     "SCROLL_CHAIN_HOR": "lv_obj_set_scroll_chain_hor",
     "SCROLL_CHAIN_VER": "lv_obj_set_scroll_chain_ver",
     "SCROLL_ON_FOCUS": "lv_obj_set_scroll_on_focus",
@@ -65,6 +66,7 @@ FLAG_SETTERS = {
     "ADV_HITTEST": "lv_obj_set_adv_hittest",
     "IGNORE_LAYOUT": "lv_obj_set_ignore_layout",
     "FLOATING": "lv_obj_set_floating",
+    "FLEX_IN_NEW_TRACK": "lv_obj_set_flex_in_new_track",  # alias of LAYOUT_1, own setter in 9.6.0
     "SEND_DRAW_TASK_EVENTS": "lv_obj_set_send_draw_task_events",
     "OVERFLOW_VISIBLE": "lv_obj_set_overflow_visible",
     "EVENT_TRICKLE": "lv_obj_set_event_trickle",
@@ -105,6 +107,16 @@ def normalise_includes(text):
     return re.sub(r'^#include "ui\.h"\n', "", text, flags=re.MULTILINE)
 
 
+def _is_unbraced_body(before):
+    """True if the code just before a statement is a control head (`if (c)`, `else`, `do`) without braces."""
+    code = re.sub(r"/\*.*?\*/|//[^\n]*", "", before, flags=re.S).rstrip()
+    if not code or code[-1] in ";{}:":
+        return False
+    if code.endswith(")"):
+        return True
+    return re.search(r"\b(else|do)$", code) is not None
+
+
 def _rewrite_flag_call(match, text, name):
     value = "true" if match.group("fn") == "add_flag" else "false"
     flags_arg = match.group("flags").strip()
@@ -120,11 +132,22 @@ def _rewrite_flag_call(match, text, name):
         if flag.group(1) not in FLAG_SETTERS:
             raise ExportError(f"{name}: unknown flag LV_OBJ_FLAG_{flag.group(1)} ({match.group(0)!r})")
         setters.append(FLAG_SETTERS[flag.group(1)])
+    if len(setters) > 1 and _is_unbraced_body(text[:match.start()]):
+        raise ExportError(
+            f"{name}: {match.group(0)!r} is the body of a brace-less if/else/for/while/do; "
+            "expanding it to several calls would change meaning"
+        )
     obj = match.group("obj").strip()
     line_start = text.rfind("\n", 0, match.start()) + 1
     indent = text[line_start:match.start()]
     if indent.strip():
-        indent = ""  # statement shares its line with other code; keep the calls on one line
+        if len(setters) > 1:
+            # `if (c) lv_obj_add_flag(o, A | B);` would turn into `if (c) set_a(); set_b();` (meaning changed)
+            raise ExportError(
+                f"{name}: {match.group(0)!r} shares its line with other code and expands to {len(setters)} calls; "
+                "a brace-less if/else would change meaning"
+            )
+        indent = ""  # statement shares its line with other code; keep the call on one line
         joiner = " "
     else:
         joiner = "\n" + indent

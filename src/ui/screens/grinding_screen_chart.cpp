@@ -36,7 +36,7 @@ void GrindingScreenChart::create() {
     // Chart styling - dark background
     lv_obj_set_style_bg_color(chart, lv_color_hex(0x111111), LV_PART_MAIN);
     lv_obj_set_style_border_width(chart, 1, LV_PART_MAIN);
-    lv_obj_set_style_border_color(chart, lv_color_hex(0x333333), LV_PART_MAIN);
+    lv_obj_set_style_border_color(chart, lv_color_hex(THEME_COLOR_TRACK), LV_PART_MAIN);
     lv_obj_set_style_pad_all(chart, 0, LV_PART_MAIN);
     
     // Initialize data tracking

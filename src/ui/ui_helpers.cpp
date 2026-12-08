@@ -34,12 +34,19 @@ lv_obj_t* create_button(lv_obj_t* parent, const char* text, lv_color_t bg_color,
     return button;  
 }
 
-lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot) {
+lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot, lv_obj_t* parent) {
     lv_obj_t* panel = panel_slot;
-    lv_obj_set_parent(panel, lv_screen_active());
-    lv_obj_delete(screen_slot);
-    screen_slot = nullptr;
+    if (!panel || !parent) return nullptr;  // nothing to adopt (or no target): leave everything untouched
+    lv_obj_set_parent(panel, parent);
+    if (screen_slot) {  // a second call finds the shell already gone and only repeats the (harmless) reparent
+        lv_obj_delete(screen_slot);
+        screen_slot = nullptr;
+    }
     return panel;
+}
+
+lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot) {
+    return adopt_eez_panel(screen_slot, panel_slot, lv_screen_active());
 }
 
 bool set_label_text_if_changed(lv_obj_t* label, const char* text) {

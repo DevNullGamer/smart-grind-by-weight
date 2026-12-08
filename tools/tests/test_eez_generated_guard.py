@@ -34,10 +34,24 @@ PAGE_PREFIXES = {
     "autotune": "autotune",
 }
 
+# chg029-M: the Menu pages. Not in the project until their batch lands; page_structure_problems tolerates a registered
+# page that is absent, but a page present in the project and missing from the registry still fails.
+MENU_PAGE_PREFIXES = {
+    name: name
+    for name in (
+        "menu_frame", "menu_main", "menu_info", "menu_bluetooth", "menu_wifi", "menu_display",
+        "menu_grind", "menu_board", "menu_scale", "menu_data", "menu_stats", "menu_diag",
+    )
+}
+PAGE_PREFIXES.update(MENU_PAGE_PREFIXES)
+
 # Converted screens must not build widgets in C++ (layout has one source of truth: the project). Allowlist of
 # (source file name -> create calls that stay hand-written as a documented fix-up). Empty until a batch needs one.
 WIDGET_CREATE_ALLOWLIST = {}
 WIDGET_CREATE = re.compile(r"\blv_\w+_create\s*\(")
+# Hand-written builder helpers (they wrap lv_*_create) are forbidden in converted screens as well
+HELPER_HEADERS = (UI_SRC / "ui_helpers.h", UI_SRC / "screens" / "menu_widgets.h")
+HELPER_DECL = re.compile(r"^[ \t]*[\w:<>]+[ \t\*&]+\*?[ \t]*(create_\w+)[ \t]*\(", re.M)
 
 FLAG_CALL = re.compile(r"\blv_obj_(add|remove|clear)_flag\b")
 V8_NAME = re.compile(r"\blv_(scr|img)_\w+")
@@ -212,17 +226,35 @@ def adopt_problems(page_names, files_by_page):
         prefix = PAGE_PREFIXES[name]
         if "create_screens" in code:
             problems.append(f"{files[0].name}: calls create_screens")
-        if not re.search(rf"\badopt_eez_panel\(\s*objects\.{name}\s*,\s*objects\.{prefix}_panel\s*\)", code):
-            problems.append(f"{files[0].name}: must call adopt_eez_panel(objects.{name}, objects.{prefix}_panel)")
+        # menu pages must use the target-parent form adopt_eez_panel(screen, panel, parent); other pages may use either
+        parent_arg = r"(,\s*[^,()]+(\([^()]*\))?[^,()]*)" if name in MENU_PAGE_PREFIXES else r"(,\s*[^,()]+(\([^()]*\))?[^,()]*)?"
+        if not re.search(
+            rf"\badopt_eez_panel\(\s*objects\.{name}\s*,\s*objects\.{prefix}_panel\s*{parent_arg}\)",
+            code,
+        ):
+            problems.append(
+                f"{files[0].name}: must call adopt_eez_panel(objects.{name}, objects.{prefix}_panel[, parent])"
+            )
     return problems
 
 
-def widget_construction_problems(files):
+def builder_helper_names(headers=HELPER_HEADERS):
+    """create_* helper functions declared in the given headers (the hand-written widget builders)."""
+    names = set()
+    for header in headers:
+        names.update(HELPER_DECL.findall(_strip_comments(header.read_text(encoding="utf-8"))))
+    return names
+
+
+def widget_construction_problems(files, helper_names=None):
+    helpers = builder_helper_names() if helper_names is None else helper_names
+    helper_call = re.compile(r"\b(" + "|".join(sorted(map(re.escape, helpers))) + r")\s*\(") if helpers else None
     problems = []
     for path in files:
         allowed = WIDGET_CREATE_ALLOWLIST.get(path.name, set())
         code = _strip_comments(path.read_text(encoding="utf-8"))
-        for match in WIDGET_CREATE.finditer(code):
+        matches = list(WIDGET_CREATE.finditer(code)) + (list(helper_call.finditer(code)) if helper_call else [])
+        for match in matches:
             if match.group(0).split("(")[0].strip() not in allowed:
                 problems.append(f"{path.name}: {match.group(0)} (build it in the project, or allowlist a fix-up)")
     return problems
@@ -376,3 +408,79 @@ def test_project_display_size_equals_hardware():
     general = _project()["settings"]["general"]
     assert general["displayWidth"] == define_value(HARDWARE_H, "HW_DISPLAY_WIDTH_PX")
     assert general["displayHeight"] == define_value(HARDWARE_H, "HW_DISPLAY_HEIGHT_PX")
+
+
+# --------------------------------------------------------------------------- (7) chg029-M framework
+
+def _fake_source(tmp_path, body):
+    path = tmp_path / "x_screen.cpp"
+    path.write_text(body, encoding="utf-8")
+    return path
+
+
+def test_menu_prefixes_are_registered():
+    assert len(MENU_PAGE_PREFIXES) == 12
+    for name, prefix in MENU_PAGE_PREFIXES.items():
+        assert PAGE_PREFIXES[name] == prefix == name
+
+
+def _page(name, prefix, children=None):
+    panel = {"type": "LVGLContainerWidget", "identifier": f"{prefix}_panel", "children": children or []}
+    return {"name": name, "components": [{"type": "LVGLScreenWidget", "children": [panel]}]}
+
+
+def test_absent_menu_pages_are_tolerated_but_unregistered_pages_fail():
+    assert page_structure_problems({"userPages": []}) == []
+    assert page_structure_problems({"userPages": [_page("menu_info", "menu_info")]}) == []
+    problems = page_structure_problems({"userPages": [_page("menu_unknown", "menu_unknown")]})
+    assert any("not in PAGE_PREFIXES" in p for p in problems)
+
+
+def test_adopt_guard_accepts_both_forms_and_rejects_mismatch(tmp_path):
+    two = _fake_source(tmp_path, "void f(){ create_screen_confirm(); adopt_eez_panel(objects.confirm, objects.confirm_panel); }")
+    assert adopt_problems(["confirm"], {"confirm": [two]}) == []
+    three = _fake_source(
+        tmp_path, "void f(){ create_screen_confirm(); adopt_eez_panel(objects.confirm, objects.confirm_panel, host_); }"
+    )
+    assert adopt_problems(["confirm"], {"confirm": [three]}) == []
+    three_call = _fake_source(
+        tmp_path, "void f(){ create_screen_confirm(); adopt_eez_panel(objects.confirm, objects.confirm_panel, content()); }"
+    )
+    assert adopt_problems(["confirm"], {"confirm": [three_call]}) == []
+    wrong = _fake_source(tmp_path, "void f(){ create_screen_confirm(); adopt_eez_panel(objects.confirm, objects.other_panel); }")
+    assert adopt_problems(["confirm"], {"confirm": [wrong]})
+
+
+def test_menu_pages_need_the_three_arg_adopt_form(tmp_path):
+    two = _fake_source(tmp_path, "void f(){ create_screen_menu_info(); adopt_eez_panel(objects.menu_info, objects.menu_info_panel); }")
+    assert adopt_problems(["menu_info"], {"menu_info": [two]})
+    three = _fake_source(
+        tmp_path, "void f(){ create_screen_menu_info(); adopt_eez_panel(objects.menu_info, objects.menu_info_panel, host_); }"
+    )
+    assert adopt_problems(["menu_info"], {"menu_info": [three]}) == []
+
+
+def test_adopt_helper_has_target_parent_variant_and_null_safe_second_call():
+    header = (UI_SRC / "ui_helpers.h").read_text(encoding="utf-8")
+    source = (UI_SRC / "ui_helpers.cpp").read_text(encoding="utf-8")
+    assert re.search(r"adopt_eez_panel\(lv_obj_t\*& screen_slot, lv_obj_t\*& panel_slot, lv_obj_t\* parent\)", header)
+    assert re.search(r"adopt_eez_panel\(lv_obj_t\*& screen_slot, lv_obj_t\*& panel_slot\)", header)
+    body = source[source.index("adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot, lv_obj_t* parent)"):]
+    assert "if (!panel || !parent) return nullptr;" in body, "a second call (slots already null) must be a safe no-op"
+
+
+def test_builder_helpers_are_listed_from_headers():
+    names = builder_helper_names()
+    assert {"create_button", "create_dual_button_row", "create_profile_label", "create_data_label"} <= names
+    assert {"create_separator", "create_menu_item", "create_toggle_row", "create_slider_row", "create_block"} <= names
+
+
+def test_helper_builders_are_forbidden_in_converted_screens(tmp_path):
+    clean = _fake_source(tmp_path, "void f(){ set_label_text_if_changed(l, \"x\"); create_screen_confirm(); }")
+    assert widget_construction_problems([clean]) == []
+    for call in ("create_button(p, \"x\")", "create_dual_button_row(p, &a, &b, \"a\", \"b\")",
+                 "create_profile_label (p, &a, &b)", "create_toggle_row(p, \"t\", &o)"):
+        dirty = _fake_source(tmp_path, f"void f(){{ {call}; }}")
+        assert widget_construction_problems([dirty]), call
+    commented = _fake_source(tmp_path, "// create_button(p, 1);\nvoid f(){}")
+    assert widget_construction_problems([commented]) == []
