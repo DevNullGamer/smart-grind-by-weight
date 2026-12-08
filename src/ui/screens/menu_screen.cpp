@@ -52,10 +52,12 @@ void MenuScreen::create_menu_ui() {
 
     LOG_BLE("[%lums MENU] Creating menu UI\n", millis());
 
-    // The frame (header with back button and title, content container) and the root list come from
-    // eez/ui.eez-project (pages menu_frame and menu_main, chg029-M1); the sub-pages are still built by hand
+    // The frame (header with back button and title, content container), the root list and the Display, Grind
+    // Settings and Hardware board pages come from eez/ui.eez-project (chg029-M1, M2); the other sub-pages are
+    // still built by hand
     create_screen_menu_frame();
     screen = adopt_eez_panel(objects.menu_frame, objects.menu_frame_panel, lv_screen_active());
+    lv_obj_set_hidden(screen, true);  // the menu starts hidden; show() reveals it
     lv_obj_t* back_button = objects.menu_frame_back_btn;
     lv_obj_t* content = objects.menu_frame_content;
     lv_obj_t* title_label = objects.menu_frame_title;
@@ -67,14 +69,21 @@ void MenuScreen::create_menu_ui() {
 
     nav_.set_frame(title_label, content);
     nav_.register_page(MenuPage::ROOT, root_panel);
-    nav_.build_column_pages();
+
+    create_screen_menu_display();
+    nav_.register_page(MenuPage::DISPLAY_PAGE, adopt_eez_panel(objects.menu_display, objects.menu_display_panel, content));
+    create_screen_menu_grind();
+    nav_.register_page(MenuPage::GRIND, adopt_eez_panel(objects.menu_grind, objects.menu_grind_panel, content));
+    create_screen_menu_board();
+    nav_.register_page(MenuPage::BOARD, adopt_eez_panel(objects.menu_board, objects.menu_board_panel, content));
+    board_status_label = objects.menu_board_status_value;
+    bind_setting_widgets();
+
+    nav_.build_column_pages();  // the pages that are still hand-built get a plain scrolling column
 
     create_info_page(nav_.panel(MenuPage::INFO));
     create_bluetooth_page(nav_.panel(MenuPage::BLUETOOTH));
     create_wifi_page(nav_.panel(MenuPage::WIFI));
-    create_display_page(nav_.panel(MenuPage::DISPLAY_PAGE));
-    create_grind_mode_page(nav_.panel(MenuPage::GRIND));
-    create_board_page(nav_.panel(MenuPage::BOARD));
     create_scale_page(nav_.panel(MenuPage::SCALE));
     create_data_page(nav_.panel(MenuPage::DATA));
     create_stats_page(nav_.panel(MenuPage::STATS));
@@ -96,19 +105,19 @@ void MenuScreen::create_menu_ui() {
         lv_obj_t* MenuScreen::* handle;
     };
     static const MainRow kMainRows[] = {
-        {&objects.menu_main_row_scale,       MenuPage::SCALE,       kNoAction,         &MenuScreen::scale_item},
-        {&objects.menu_main_row_calibrate,   MenuPage::ROOT,        ET::MENU_CALIBRATE,   &MenuScreen::cal_button},
-        {&objects.menu_main_row_autotune,    MenuPage::ROOT,        ET::MENU_AUTOTUNE,    &MenuScreen::autotune_button},
-        {&objects.menu_main_row_motor_test,  MenuPage::ROOT,        ET::MENU_MOTOR_TEST,  &MenuScreen::motor_test_button},
-        {&objects.menu_main_row_bluetooth,   MenuPage::BLUETOOTH,   kNoAction,         nullptr},
-        {&objects.menu_main_row_wifi,        MenuPage::WIFI,        kNoAction,         nullptr},
-        {&objects.menu_main_row_display,     MenuPage::DISPLAY_PAGE,     kNoAction,         nullptr},
-        {&objects.menu_main_row_grind,       MenuPage::GRIND,       kNoAction,         nullptr},
-        {&objects.menu_main_row_board,       MenuPage::BOARD,       kNoAction,         nullptr},
-        {&objects.menu_main_row_diagnostics, MenuPage::DIAGNOSTICS, kNoAction,         nullptr},
-        {&objects.menu_main_row_info,        MenuPage::INFO,        kNoAction,         nullptr},
-        {&objects.menu_main_row_data,        MenuPage::DATA,        kNoAction,         nullptr},
-        {&objects.menu_main_row_stats,       MenuPage::STATS,       kNoAction,         nullptr},
+        {&objects.menu_main_row_scale,       MenuPage::SCALE,        kNoAction,           &MenuScreen::scale_item},
+        {&objects.menu_main_row_calibrate,   MenuPage::ROOT,         ET::MENU_CALIBRATE,  &MenuScreen::cal_button},
+        {&objects.menu_main_row_autotune,    MenuPage::ROOT,         ET::MENU_AUTOTUNE,   &MenuScreen::autotune_button},
+        {&objects.menu_main_row_motor_test,  MenuPage::ROOT,         ET::MENU_MOTOR_TEST, &MenuScreen::motor_test_button},
+        {&objects.menu_main_row_bluetooth,   MenuPage::BLUETOOTH,    kNoAction,           nullptr},
+        {&objects.menu_main_row_wifi,        MenuPage::WIFI,         kNoAction,           nullptr},
+        {&objects.menu_main_row_display,     MenuPage::DISPLAY_PAGE, kNoAction,           nullptr},
+        {&objects.menu_main_row_grind,       MenuPage::GRIND,        kNoAction,           nullptr},
+        {&objects.menu_main_row_board,       MenuPage::BOARD,        kNoAction,           nullptr},
+        {&objects.menu_main_row_diagnostics, MenuPage::DIAGNOSTICS,  kNoAction,           nullptr},
+        {&objects.menu_main_row_info,        MenuPage::INFO,         kNoAction,           nullptr},
+        {&objects.menu_main_row_data,        MenuPage::DATA,         kNoAction,           nullptr},
+        {&objects.menu_main_row_stats,       MenuPage::STATS,        kNoAction,           nullptr},
     };
     for (const MainRow& entry : kMainRows) {
         lv_obj_t* row = *entry.slot;
@@ -124,8 +133,6 @@ void MenuScreen::create_menu_ui() {
     // The menu is the landing page. The callback is set afterwards: showing the list at boot is not a page change
     nav_.show_root();
     nav_.set_changed_callback([](MenuPage page, void* ctx) { static_cast<MenuScreen*>(ctx)->on_page_changed(page); }, this);
-
-    lv_obj_set_hidden(screen, true);
 
     LOG_BLE("[%lums MENU] Menu UI created successfully\n", millis());
 }

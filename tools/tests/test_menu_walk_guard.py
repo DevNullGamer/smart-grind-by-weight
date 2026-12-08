@@ -133,3 +133,25 @@ def test_row_page_pattern_catches_a_wrong_page():
     good = "{&objects.menu_main_row_info, MenuPage::INFO, \"Info\"},"
     bad = "{&objects.menu_main_row_info, MenuPage::DATA, \"Info\"},"
     assert set(ROW_PAGE.findall(good)) != set(ROW_PAGE.findall(bad))
+
+
+# --------------------------------------------------------------------------- every safe table row is walked (chg029-M2)
+
+# Rows the walk deliberately never drives: the GaggiMate link starts the BLE stack, the TX power drives the radio (M3),
+# the board override changes which pins the next boot uses
+WALK_SKIPPED_SETTINGS = {
+    "ToggleSetting": {"JGBW_LINK"},
+    "SliderSetting": {"BLE_TX_POWER"},
+    "RadioSetting": {"BOARD_OVERRIDE"},
+}
+
+
+def test_walk_drives_every_table_row_except_the_documented_unsafe_ones():
+    walk = _code("src/ui/menu_walk_debug.cpp")
+    header = (ROOT / "src" / "system" / "menu_setting_table.h").read_text(encoding="utf-8")
+    for enum_name, skipped in WALK_SKIPPED_SETTINGS.items():
+        enumerators = set(menu_guard.enum_names(header, enum_name))
+        driven = set(re.findall(rf"\b{enum_name}::(\w+)", walk))
+        assert skipped <= enumerators, (enum_name, skipped - enumerators)
+        assert not (driven & skipped), f"the walk drives a row it must not touch: {driven & skipped}"
+        assert enumerators - skipped <= driven, f"{enum_name}: the walk misses {sorted(enumerators - skipped - driven)}"

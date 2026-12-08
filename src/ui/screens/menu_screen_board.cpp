@@ -1,4 +1,4 @@
-// MenuScreen: Hardware board page.
+// MenuScreen: Hardware board page (the layout is the project page menu_board; this file keeps the live status).
 #include "menu_screen.h"
 #include <Arduino.h>
 #include "../../config/constants.h"
@@ -8,17 +8,6 @@
 
 
 using namespace menu_ui;
-
-void MenuScreen::create_board_page(lv_obj_t* parent) {
-    init_column_page(parent);
-
-    create_description_label(parent, "Waveshare 1.64\" board revision this grinder runs on.");
-    create_data_label(parent, "Detected:", &board_status_label);
-
-    create_separator(parent, "Override");
-    create_setting_radio(parent, RadioSetting::BOARD_OVERRIDE);
-    create_description_label(parent, "Use Auto unless the board is not recognised. A change applies after restarting the grinder.");
-}
 
 void MenuScreen::update_board_page() {
     if (board_status_label) {

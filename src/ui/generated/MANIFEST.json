@@ -2,15 +2,15 @@
   "files": {
     "actions.h": "b68da3eef72ee2caf471d93ebd4ea3fd756dbab14a07c148dd845d8a664cc0d8",
     "fonts.h": "64ab2c2e6b2f7792bc5955bbbe1486fe4e0d5d71a34872813d20371c45d7f761",
-    "screens.c": "ffcfe05c65a128fcb6e15a12bc38a1ab8369b6c06cfb7d373b1f616fd7b841c7",
-    "screens.h": "e650a878e231695fc5a884be8dfa4e2c2857684d022ed13e6aa533b01940f3ab",
+    "screens.c": "e48bed1db6114016ff9c1bd89eedb2611dd5aa041d766c3875df42aad080e9e7",
+    "screens.h": "fa90fb1910021e1ed03992555c237c49b5bcdb0183ae8bead5c9446fa0bbb5cb",
     "structs.h": "1b4960b3a2f5bcdec014c8451ab012a7e24732f926e8396d7c4e3d91cf3ad447",
-    "styles.c": "6a239f6bf9478c4c9a4ced5ac9f1e8f888dce242e5492333264f6341c5e3d586",
-    "styles.h": "28e49cf6687970eff0b6b3aaf7664418df4a9a124fad3a43b66c234d33a0630d",
+    "styles.c": "192a1332dda05149eb91179d200a7f0540c7323e0535eb717c80897ade2fc55e",
+    "styles.h": "b0d36a543f8b5e7f2c96330c6465b97ab2de2821ac044cfbf085cfb9cced240f",
     "vars.h": "4aca0f99c8a7295146eabf8b57aedb978d8a7808701b30732acb233e53cf2180"
   },
   "generator": "EEZ Studio 0.27.1",
   "manifest_version": 1,
   "project": "eez/ui.eez-project",
-  "project_sha256": "adb033bbdc29a9ebdd4c9f43fcfaefff70251de922bb756cde0b64f9f6ede495"
+  "project_sha256": "c10cdd76de367c34009ecda798ca5eeeec1df92219f926bd75de830b01c37d27"
 }

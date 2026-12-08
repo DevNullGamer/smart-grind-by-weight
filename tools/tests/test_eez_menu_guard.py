@@ -7,9 +7,11 @@ test_eez_generated_guard.py; this file reuses it for the menu pages.
 
 Rules (numbers as in plan-menu.md):
  1. every enumerator of ToggleSetting/SliderSetting/RadioSetting has a `case` in toggle_slot/slider_slot/radio_slot
-    that returns `objects.<id>`; no `default` (-Wswitch stays a backstop)
- 2. the identifier exists in the project with the right type and name (`<page>_sw_|_sl_|_rg_<enum_lower>`, a `_label`
-    slot; radio: container with exactly `count` button children `<id>_opt<i>`)
+    that returns `objects.<id>`; no `default` (-Wswitch stays a backstop). An enumerator whose page is still
+    hand-built is listed in PENDING_BINDINGS and returns `nullptr` (remove it from the list when its page converts)
+ 2. the identifier exists in the project with the right type and name (`<page>_sw_|_sl_|_rg_<enum_lower>`; toggle and
+    slider have a `_label` slot, and slider_label_slot() returns exactly that one; radio: container whose children are
+    exactly `count` buttons named `<id>_opt<i>`)
  3. Studio static text of table-bound labels equals the table text ("edit the table, not Studio")
  4. reverse: functional-looking identifiers (`_sw_ _sl_ _rg_ _btn _row_`) are referenced as `objects.<id>` in C++
  5. every `objects.menu_*` reference in C++ exists in the project
@@ -55,6 +57,16 @@ KINDS = {
     "slider": ("SliderSetting", "slider_slot", "sl", "LVGLSliderWidget", "kSliderDefs"),
     "radio": ("RadioSetting", "radio_slot", "rg", "LVGLContainerWidget", "kRadioDefs"),
 }
+
+# Enumerators whose page is not an EEZ page yet (their case returns `nullptr`; the hand-built page creates the widget).
+# Remove an entry in the batch that converts its page (M3: Bluetooth and Logs & Data).
+PENDING_BINDINGS = {
+    "toggle": {"BLE_STARTUP", "LOGGING", "JGBW_LINK"},
+    "slider": {"BLE_TX_POWER"},
+    "radio": set(),
+}
+NULLPTR = "nullptr"
+LABEL_SLOT_FUNC = "slider_label_slot"
 
 FUNCTIONAL_ID = re.compile(r"_(sw|sl|rg)_|_btn(_|$)|_row_")
 # Sub-widgets of a functional widget (text slots, radio options) are reached through it; rules 2/3 check their existence
@@ -126,8 +138,8 @@ def binding_cases(binding_text, func, enum_name=None):
     for index, label in enumerate(labels):
         end = labels[index + 1].start() if index + 1 < len(labels) else len(body)
         segment = body[label.end():end]
-        ret = re.match(r"\s*\{?\s*return\s+objects\.(\w+)\s*;", segment)
-        cases[label.group(2)] = ret.group(1) if ret else None
+        ret = re.match(r"\s*\{?\s*return\s+(?:objects\.(\w+)|(nullptr))\s*;", segment)
+        cases[label.group(2)] = (ret.group(1) or NULLPTR) if ret else None
         if enum_name and label.group(1) != enum_name:
             wrong_type.append(f"{label.group(1)}::{label.group(2)}")
     return cases, has_default, wrong_type
@@ -195,7 +207,8 @@ def _label_text(node):
 
 # --------------------------------------------------------------------------- rules 1-3
 
-def binding_problems(enums_h, binding_text, table_cpp_text, data):
+def binding_problems(enums_h, binding_text, table_cpp_text, data, pending=None):
+    pending = pending or {}
     problems = []
     widgets = project_widgets(data)
     for kind, (enum_name, func, infix, widget_type, _) in KINDS.items():
@@ -214,15 +227,37 @@ def binding_problems(enums_h, binding_text, table_cpp_text, data):
             problems.append(f"{func}(): `default:` hides a missing case from -Wswitch")
         for extra in sorted(set(cases) - set(enumerators) - {"COUNT"}):
             problems.append(f"{func}(): case {extra} is not an enumerator of {enum_name}")
+        for stale in sorted(pending.get(kind, set()) - set(enumerators)):
+            problems.append(f"PENDING_BINDINGS lists {stale}, which is not an enumerator of {enum_name}")
+        label_cases = None
+        if kind == "slider":
+            label_cases, label_default, label_wrong = binding_cases(binding_text, LABEL_SLOT_FUNC, enum_name)
+            if label_cases is None:
+                problems.append(f"{LABEL_SLOT_FUNC}() not found in menu_bindings.cpp")
+            else:
+                if label_default:
+                    problems.append(f"{LABEL_SLOT_FUNC}(): `default:` hides a missing case from -Wswitch")
+                problems.extend(f"{LABEL_SLOT_FUNC}(): case {foreign} is not of type {enum_name}" for foreign in label_wrong)
         for name, text in zip(enumerators, texts):
             ident = cases.get(name)
             if name not in cases:
                 problems.append(f"{func}(): no case for {enum_name}::{name}")
                 continue
+            if name in pending.get(kind, set()):
+                if ident != NULLPTR:
+                    problems.append(f"{func}(): {enum_name}::{name} is pending (hand-built page) but does not `return nullptr;`")
+                if label_cases is not None and label_cases.get(name) != NULLPTR:
+                    problems.append(f"{LABEL_SLOT_FUNC}(): pending {enum_name}::{name} must `return nullptr;`")
+                continue
             if ident is None:
                 problems.append(f"{func}(): case {name} does not `return objects.<id>;`")
                 continue
+            if ident == NULLPTR:
+                problems.append(f"{func}(): case {name} returns nullptr but is not in PENDING_BINDINGS")
+                continue
             problems.extend(_widget_problems(kind, name, ident, text, infix, widget_type, widgets))
+            if label_cases is not None and label_cases.get(name) != f"{ident}_label":
+                problems.append(f"{LABEL_SLOT_FUNC}(): case {name} must `return objects.{ident}_label;`")
     return problems
 
 
@@ -238,13 +273,15 @@ def _widget_problems(kind, enumerator, ident, text, infix, widget_type, widgets)
     elif ident != f"{MENU_PREFIXES[page]}_{infix}_{enumerator.lower()}":
         problems.append(f"{ident}: expected name {MENU_PREFIXES[page]}_{infix}_{enumerator.lower()}")
     label = widgets.get(f"{ident}_label")
-    if label is None or label[1]["type"] != "LVGLLabelWidget":
+    if kind != "radio" and (label is None or label[1]["type"] != "LVGLLabelWidget"):
         problems.append(f"{ident}: missing label slot {ident}_label")
     if kind == "radio":
         option_labels, count = text
         buttons = [c for c in node.get("children", []) if c["type"] == "LVGLButtonWidget"]
         if len(buttons) != count:
             problems.append(f"{ident}: {len(buttons)} button children, table has {count} options")
+        if len(node.get("children", [])) != len(buttons):
+            problems.append(f"{ident}: every child of a radio group must be an option button (attach_radio_group reads children 0..n-1)")
         for index, button in enumerate(buttons):
             if button.get("identifier") != f"{ident}_opt{index}":
                 problems.append(f"{ident}: option {index} must be named {ident}_opt{index}")
@@ -386,6 +423,13 @@ lv_obj_t* slider_slot(SliderSetting id) {
     }
     return nullptr;
 }
+lv_obj_t* slider_label_slot(SliderSetting id) {
+    switch (id) {
+        case SliderSetting::LEVEL: return objects.menu_display_sl_level_label;
+        case SliderSetting::COUNT: break;
+    }
+    return nullptr;
+}
 lv_obj_t* radio_slot(RadioSetting id) {
     switch (id) {
         case RadioSetting::MODE: return objects.menu_grind_rg_mode;
@@ -425,7 +469,6 @@ def project_fixture():
             _w("LVGLButtonWidget", "menu_grind_rg_mode_opt1",
                [_w("LVGLLabelWidget", "menu_grind_rg_mode_opt1_text", text="Time")]),
         ]),
-        _w("LVGLLabelWidget", "menu_grind_rg_mode_label", text="Mode"),
     ]
     display = [
         _w("LVGLSliderWidget", "menu_display_sl_level"),
@@ -443,8 +486,8 @@ CPP_FIXTURE = [BINDING_FIXTURE_CPP, ROWS_FIXTURE]
 HELPERS = {"create_button", "create_toggle_row", "create_menu_item"}
 
 
-def _problems(binding=BINDING_FIXTURE_CPP, table=TABLE_FIXTURE_CPP, data=None):
-    return binding_problems(ENUMS_H, binding, table, data or project_fixture())
+def _problems(binding=BINDING_FIXTURE_CPP, table=TABLE_FIXTURE_CPP, data=None, pending=None):
+    return binding_problems(ENUMS_H, binding, table, data or project_fixture(), pending)
 
 
 # --------------------------------------------------------------------------- fixture tests: parsers
@@ -695,7 +738,7 @@ def test_real_tree_bindings_rules_1_to_3():
     _need_bindings()
     problems = binding_problems(
         TABLE_H.read_text(encoding="utf-8"), BINDINGS_CPP.read_text(encoding="utf-8"),
-        TABLE_CPP.read_text(encoding="utf-8"), gen._project(),
+        TABLE_CPP.read_text(encoding="utf-8"), gen._project(), PENDING_BINDINGS,
     )
     assert problems == []
 
@@ -744,6 +787,40 @@ def test_real_tree_generic_page_rules_rule_8():
     assert gen.page_structure_problems(only_menu) == []
     assert gen.root_panel_problems(only_menu) == []
     assert gen.adopt_problems(pages, gen.converted_screen_files(pages)) == []
+
+
+# --------------------------------------------------------------------------- M2 additions: pending pages, label slots, radio children
+
+def test_pending_enumerator_must_return_nullptr_and_the_list_must_be_current():
+    pending = {"toggle": {"BETA_ONE"}}
+    hand_built = BINDING_FIXTURE_CPP.replace("return objects.menu_grind_sw_beta_one;", "return nullptr;")
+    assert _problems(binding=hand_built, pending=pending) == []
+    # nullptr without a PENDING entry, a PENDING entry that is bound, and a stale entry are all caught
+    assert any("not in PENDING_BINDINGS" in p for p in _problems(binding=hand_built))
+    assert any("is pending" in p for p in _problems(pending={"toggle": {"ALPHA"}}))
+    assert any("not an enumerator" in p for p in _problems(pending={"toggle": {"GHOST"}}))
+
+
+def test_slider_label_slot_must_cover_every_slider_and_return_the_label_of_the_slider():
+    assert any("slider_label_slot() not found" in p for p in _problems(binding=BINDING_FIXTURE_CPP.split("lv_obj_t* slider_label_slot")[0]
+                                                                         + "lv_obj_t* radio_slot" + BINDING_FIXTURE_CPP.split("lv_obj_t* radio_slot")[1]))
+    wrong = BINDING_FIXTURE_CPP.replace("return objects.menu_display_sl_level_label;", "return objects.menu_display_sl_level;")
+    assert any("must `return objects.menu_display_sl_level_label;`" in p for p in _problems(binding=wrong))
+    missing = BINDING_FIXTURE_CPP.replace("        case SliderSetting::LEVEL: return objects.menu_display_sl_level_label;" + chr(10), "")
+    assert any("slider_label_slot(): no case" in p or "must `return objects.menu_display_sl_level_label;`" in p
+               for p in _problems(binding=missing))
+    marker = "case SliderSetting::LEVEL: return objects.menu_display_sl_level_label;"
+    with_default = BINDING_FIXTURE_CPP.replace(marker, "default: break;")
+    assert with_default != BINDING_FIXTURE_CPP
+    assert any("slider_label_slot(): `default:`" in p for p in _problems(binding=with_default))
+
+
+def test_radio_group_children_must_all_be_option_buttons_and_needs_no_label_slot():
+    assert _problems() == []  # the fixture's radio group has no label slot
+    data = project_fixture()
+    group = project_widgets(data)["menu_grind_rg_mode"][1]
+    group["children"].append(_w("LVGLLabelWidget", "menu_grind_rg_mode_note", text="x"))
+    assert any("every child of a radio group must be an option button" in p for p in _problems(data=data))
 
 
 # --------------------------------------------------------------------------- review follow-ups

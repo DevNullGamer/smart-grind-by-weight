@@ -205,14 +205,10 @@ static void radio_button_event_handler(lv_event_t* e) {
     // Update selection
     data->selected_index = clicked_index;
 
-    // Update visual states
+    // Update visual states (the selected look is the CHECKED style of the button, authored in the project)
     for (int i = 0; i < data->button_count; i++) {
         if (data->buttons[i] && lv_obj_is_in_widget_tree(data->buttons[i])) {
-            if (i == clicked_index) {
-                lv_obj_set_style_bg_color(data->buttons[i], lv_color_hex(THEME_COLOR_PRIMARY), 0);
-            } else {
-                lv_obj_set_style_bg_color(data->buttons[i], lv_color_hex(THEME_COLOR_NEUTRAL), 0);
-            }
+            lv_obj_set_state(data->buttons[i], LV_STATE_CHECKED, i == clicked_index);
         }
     }
 
@@ -252,39 +248,15 @@ static void radio_button_group_delete_handler(lv_event_t* e) {
     Serial.printf("[%lums RADIO_BTN] Radio button group freed successfully\n", millis());
 }
 
-lv_obj_t* create_radio_button_group(
-    lv_obj_t* parent,
-    const char* const options[],
-    int option_count,
-    lv_flex_flow_t layout,
-    int initial_selection,
-    int32_t button_width,
-    int32_t button_height,
-    radio_button_callback_t callback,
-    void* user_data) {
-    
-    // Create container
-    lv_obj_t* group_container = lv_obj_create(parent);
-    lv_obj_set_style_bg_opa(group_container, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(group_container, 0, 0);
-    lv_obj_set_style_pad_all(group_container, 0, 0);
-    lv_obj_set_style_margin_all(group_container, 0, 0);
-    lv_obj_set_style_margin_bottom(group_container, 10, 0);
-    
-    // Set layout
-    lv_obj_set_layout(group_container, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(group_container, layout);
-    
-    if (layout == LV_FLEX_FLOW_ROW) {
-        lv_obj_set_flex_align(group_container, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(group_container, 10, 0);
-        lv_obj_set_size(group_container, THEME_CONTENT_WIDTH_PX, LV_SIZE_CONTENT);
-    } else {
-        lv_obj_set_flex_align(group_container, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_row(group_container, 10, 0);
-        lv_obj_set_size(group_container, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+void attach_radio_group(lv_obj_t* group, int option_count, int initial_selection,
+                        radio_button_callback_t callback, void* user_data) {
+    if (!group || option_count <= 0) return;
+    const int child_count = static_cast<int>(lv_obj_get_child_count(group));
+    if (option_count > child_count) {
+        Serial.printf("[%lums RADIO_BTN] attach skipped: %d options but group has %d children\n", millis(), option_count, child_count);
+        return;
     }
-    
+
     // Allocate data structure
     RadioButtonGroupData* data = (RadioButtonGroupData*)malloc(sizeof(RadioButtonGroupData));
     data->buttons = (lv_obj_t**)malloc(sizeof(lv_obj_t*) * option_count);
@@ -292,29 +264,19 @@ lv_obj_t* create_radio_button_group(
     data->selected_index = initial_selection;
     data->callback = callback;
     data->user_data = user_data;
-    
-    // Calculate button width if auto
-    int32_t actual_button_width = button_width;
-    if (layout == LV_FLEX_FLOW_ROW && button_width == -1) {
-        actual_button_width = (THEME_CONTENT_WIDTH_PX - (option_count - 1) * 10) / option_count;
-    }
-    
-    // Create buttons
+
+    // The option buttons are the first children of the group, in option order
     for (int i = 0; i < option_count; i++) {
-        lv_color_t color = (i == initial_selection) ? lv_color_hex(THEME_COLOR_PRIMARY) : lv_color_hex(THEME_COLOR_NEUTRAL);
-        data->buttons[i] = create_button(group_container, options[i], color, actual_button_width, button_height, &lv_font_montserrat_24);
-        
-        // Add event handler
+        data->buttons[i] = lv_obj_get_child(group, i);
+        lv_obj_set_state(data->buttons[i], LV_STATE_CHECKED, i == initial_selection);
         lv_obj_add_event_cb(data->buttons[i], radio_button_event_handler, LV_EVENT_CLICKED, nullptr);
     }
-    
+
     // Store data in container
-    lv_obj_set_user_data(group_container, data);
+    lv_obj_set_user_data(group, data);
 
     // Add cleanup handler
-    lv_obj_add_event_cb(group_container, radio_button_group_delete_handler, LV_EVENT_DELETE, nullptr);
-    
-    return group_container;
+    lv_obj_add_event_cb(group, radio_button_group_delete_handler, LV_EVENT_DELETE, nullptr);
 }
 
 void radio_button_group_set_selection(lv_obj_t* group, int selected_index) {
@@ -327,11 +289,7 @@ void radio_button_group_set_selection(lv_obj_t* group, int selected_index) {
     // Update visual states
     for (int i = 0; i < data->button_count; i++) {
         if (data->buttons[i] && lv_obj_is_in_widget_tree(data->buttons[i])) {
-            if (i == selected_index) {
-                lv_obj_set_style_bg_color(data->buttons[i], lv_color_hex(THEME_COLOR_PRIMARY), 0);
-            } else {
-                lv_obj_set_style_bg_color(data->buttons[i], lv_color_hex(THEME_COLOR_NEUTRAL), 0);
-            }
+            lv_obj_set_state(data->buttons[i], LV_STATE_CHECKED, i == selected_index);
         }
     }
 }

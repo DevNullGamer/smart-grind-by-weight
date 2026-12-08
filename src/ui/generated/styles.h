@@ -43,6 +43,53 @@ lv_style_t *get_style_menu_separator_label_MAIN_DEFAULT();
 void add_style_menu_separator_label(lv_obj_t *obj);
 void remove_style_menu_separator_label(lv_obj_t *obj);
 
+// Style: menu_setting_row
+lv_style_t *get_style_menu_setting_row_MAIN_DEFAULT();
+void add_style_menu_setting_row(lv_obj_t *obj);
+void remove_style_menu_setting_row(lv_obj_t *obj);
+
+// Style: menu_slider
+lv_style_t *get_style_menu_slider_MAIN_DEFAULT();
+lv_style_t *get_style_menu_slider_KNOB_DEFAULT();
+void add_style_menu_slider(lv_obj_t *obj);
+void remove_style_menu_slider(lv_obj_t *obj);
+
+// Style: menu_radio_button
+lv_style_t *get_style_menu_radio_button_MAIN_DEFAULT();
+lv_style_t *get_style_menu_radio_button_MAIN_CHECKED();
+void add_style_menu_radio_button(lv_obj_t *obj);
+void remove_style_menu_radio_button(lv_obj_t *obj);
+
+// Style: menu_radio_group
+lv_style_t *get_style_menu_radio_group_MAIN_DEFAULT();
+void add_style_menu_radio_group(lv_obj_t *obj);
+void remove_style_menu_radio_group(lv_obj_t *obj);
+
+// Style: menu_description
+lv_style_t *get_style_menu_description_MAIN_DEFAULT();
+void add_style_menu_description(lv_obj_t *obj);
+void remove_style_menu_description(lv_obj_t *obj);
+
+// Style: menu_description_text
+lv_style_t *get_style_menu_description_text_MAIN_DEFAULT();
+void add_style_menu_description_text(lv_obj_t *obj);
+void remove_style_menu_description_text(lv_obj_t *obj);
+
+// Style: menu_data_row
+lv_style_t *get_style_menu_data_row_MAIN_DEFAULT();
+void add_style_menu_data_row(lv_obj_t *obj);
+void remove_style_menu_data_row(lv_obj_t *obj);
+
+// Style: menu_data_name
+lv_style_t *get_style_menu_data_name_MAIN_DEFAULT();
+void add_style_menu_data_name(lv_obj_t *obj);
+void remove_style_menu_data_name(lv_obj_t *obj);
+
+// Style: menu_data_value
+lv_style_t *get_style_menu_data_value_MAIN_DEFAULT();
+void add_style_menu_data_value(lv_obj_t *obj);
+void remove_style_menu_data_value(lv_obj_t *obj);
+
 #ifdef __cplusplus
 }
 #endif

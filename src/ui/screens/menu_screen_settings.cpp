@@ -23,10 +23,16 @@ EventBridgeLVGL::EventType MenuScreen::setting_toggle_event(ToggleSetting id) {
     return kSettingToggleEvents[static_cast<size_t>(id)];
 }
 
+void MenuScreen::bind_setting_toggle(ToggleSetting id, lv_obj_t* toggle) {
+    setting_toggles_[static_cast<size_t>(id)] = toggle;
+    bind_event(toggle, LV_EVENT_VALUE_CHANGED, setting_toggle_event(id));
+}
+
+// Rows of pages that are not EEZ pages yet (menu_bindings.cpp binds the project's)
 void MenuScreen::create_setting_toggle_row(lv_obj_t* parent, ToggleSetting id) {
-    lv_obj_t** toggle = &setting_toggles_[static_cast<size_t>(id)];
-    create_toggle_row(parent, toggle_setting_def(id).label, toggle);
-    bind_event(*toggle, LV_EVENT_VALUE_CHANGED, setting_toggle_event(id));
+    lv_obj_t* toggle = nullptr;
+    create_toggle_row(parent, toggle_setting_def(id).label, &toggle);
+    bind_setting_toggle(id, toggle);
 }
 
 void MenuScreen::refresh_setting_toggles() {
@@ -57,13 +63,22 @@ EventBridgeLVGL::EventType MenuScreen::setting_slider_event(SliderSetting id, bo
     return kSettingSliderEvents[static_cast<size_t>(id)][released ? 1 : 0];
 }
 
-void MenuScreen::create_setting_slider_row(lv_obj_t* parent, SliderSetting id) {
+void MenuScreen::bind_setting_slider(SliderSetting id, lv_obj_t* slider, lv_obj_t* label) {
     const size_t i = static_cast<size_t>(id);
+    setting_sliders_[i] = slider;
+    setting_slider_labels_[i] = label;
+    bind_event(slider, LV_EVENT_VALUE_CHANGED, setting_slider_event(id, false));
+    bind_event(slider, LV_EVENT_RELEASED, setting_slider_event(id, true));
+}
+
+// Rows of pages that are not EEZ pages yet (menu_bindings.cpp binds the project's)
+void MenuScreen::create_setting_slider_row(lv_obj_t* parent, SliderSetting id) {
     const SliderSettingDef& def = slider_setting_def(id);
-    create_slider_row(parent, def.row_label, &setting_slider_labels_[i], &setting_sliders_[i],
-                      lv_color_hex(def.color), static_cast<uint32_t>(def.min), static_cast<uint32_t>(def.max));
-    bind_event(setting_sliders_[i], LV_EVENT_VALUE_CHANGED, setting_slider_event(id, false));
-    bind_event(setting_sliders_[i], LV_EVENT_RELEASED, setting_slider_event(id, true));
+    lv_obj_t* label = nullptr;
+    lv_obj_t* slider = nullptr;
+    create_slider_row(parent, def.row_label, &label, &slider, lv_color_hex(def.color),
+                      static_cast<uint32_t>(def.min), static_cast<uint32_t>(def.max));
+    bind_setting_slider(id, slider, label);
 }
 
 void MenuScreen::set_setting_slider_label(SliderSetting id, int pos) {
@@ -106,18 +121,12 @@ static void setting_radio_callback(int selected_index, void* user_data) {
         static_cast<EventBridgeLVGL::EventType>(reinterpret_cast<uintptr_t>(user_data)), nullptr);
 }
 
-void MenuScreen::create_setting_radio(lv_obj_t* parent, RadioSetting id) {
+// The group container and its option buttons come from the project (menu_bindings.cpp)
+void MenuScreen::bind_setting_radio(RadioSetting id, lv_obj_t* group) {
     const RadioSettingDef& def = radio_setting_def(id);
-    setting_radios_[static_cast<size_t>(id)] = create_radio_button_group(
-        parent,
-        def.labels,
-        def.count,
-        LV_FLEX_FLOW_ROW,
-        def.initial_index,
-        def.width, def.height,
-        setting_radio_callback,
-        reinterpret_cast<void*>(static_cast<uintptr_t>(setting_radio_event(id)))
-    );
+    setting_radios_[static_cast<size_t>(id)] = group;
+    attach_radio_group(group, def.count, def.initial_index, setting_radio_callback,
+                       reinterpret_cast<void*>(static_cast<uintptr_t>(setting_radio_event(id))));
 }
 
 // Selected button index of a radio group as stored

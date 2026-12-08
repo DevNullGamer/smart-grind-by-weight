@@ -44,18 +44,11 @@ lv_obj_t* create_data_label(lv_obj_t* parent, const char* name, lv_obj_t** value
 // Callback signature for radio button selection changes
 typedef void (*radio_button_callback_t)(int selected_index, void* user_data);
 
-// Radio button group helper
-lv_obj_t* create_radio_button_group(
-    lv_obj_t* parent,
-    const char* const options[],           // Array of button labels
-    int option_count,                // Number of options
-    lv_flex_flow_t layout,          // LV_FLEX_FLOW_ROW or LV_FLEX_FLOW_COLUMN
-    int initial_selection,           // Initially selected index (0-based)
-    int32_t button_width,           // Width per button (-1 for auto)
-    int32_t button_height,          // Height per button
-    radio_button_callback_t callback, // Called when selection changes
-    void* user_data                 // Passed to callback
-);
+// Radio button group over buttons that already exist (the project builds them): the first `option_count` children of
+// `group` are the options, in order. The selected option carries LV_STATE_CHECKED (its look is authored in the
+// project); a click moves the selection and calls `callback`. The group container owns its data (freed on delete).
+void attach_radio_group(lv_obj_t* group, int option_count, int initial_selection,
+                        radio_button_callback_t callback, void* user_data);
 
 // Radio button group utility functions
 void radio_button_group_set_selection(lv_obj_t* group, int selected_index);

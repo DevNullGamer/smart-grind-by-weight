@@ -16,7 +16,10 @@ enum ScreensEnum {
     SCREEN_ID_PURGE_CONFIRM = 3,
     SCREEN_ID_MENU_FRAME = 4,
     SCREEN_ID_MENU_MAIN = 5,
-    _SCREEN_ID_LAST = 5
+    SCREEN_ID_MENU_DISPLAY = 6,
+    SCREEN_ID_MENU_GRIND = 7,
+    SCREEN_ID_MENU_BOARD = 8,
+    _SCREEN_ID_LAST = 8
 };
 
 typedef struct _objects_t {
@@ -25,6 +28,9 @@ typedef struct _objects_t {
     lv_obj_t *purge_confirm;
     lv_obj_t *menu_frame;
     lv_obj_t *menu_main;
+    lv_obj_t *menu_display;
+    lv_obj_t *menu_grind;
+    lv_obj_t *menu_board;
     lv_obj_t *ota_failed_panel;
     lv_obj_t *ota_failed_title;
     lv_obj_t *ota_failed_message;
@@ -66,6 +72,46 @@ typedef struct _objects_t {
     lv_obj_t *menu_main_row_info;
     lv_obj_t *menu_main_row_data;
     lv_obj_t *menu_main_row_stats;
+    lv_obj_t *menu_display_panel;
+    lv_obj_t *menu_display_sl_brightness_normal_label;
+    lv_obj_t *menu_display_sl_brightness_normal;
+    lv_obj_t *menu_display_sl_brightness_screensaver_label;
+    lv_obj_t *menu_display_sl_brightness_screensaver;
+    lv_obj_t *menu_display_sl_screen_dim_timeout_label;
+    lv_obj_t *menu_display_sl_screen_dim_timeout;
+    lv_obj_t *menu_display_sl_screen_off_timeout_label;
+    lv_obj_t *menu_display_sl_screen_off_timeout;
+    lv_obj_t *menu_grind_panel;
+    lv_obj_t *menu_grind_rg_grind_mode;
+    lv_obj_t *menu_grind_rg_grind_mode_opt0;
+    lv_obj_t *menu_grind_rg_grind_mode_opt0_label;
+    lv_obj_t *menu_grind_rg_grind_mode_opt1;
+    lv_obj_t *menu_grind_rg_grind_mode_opt1_label;
+    lv_obj_t *menu_grind_swipe_hint;
+    lv_obj_t *menu_grind_sw_swipe_label;
+    lv_obj_t *menu_grind_sw_swipe;
+    lv_obj_t *menu_grind_sw_auto_start_label;
+    lv_obj_t *menu_grind_sw_auto_start;
+    lv_obj_t *menu_grind_sw_auto_return_label;
+    lv_obj_t *menu_grind_sw_auto_return;
+    lv_obj_t *menu_grind_rg_purge_mode;
+    lv_obj_t *menu_grind_rg_purge_mode_opt0;
+    lv_obj_t *menu_grind_rg_purge_mode_opt0_label;
+    lv_obj_t *menu_grind_rg_purge_mode_opt1;
+    lv_obj_t *menu_grind_rg_purge_mode_opt1_label;
+    lv_obj_t *menu_grind_sl_purge_amount_label;
+    lv_obj_t *menu_grind_sl_purge_amount;
+    lv_obj_t *menu_grind_sl_freshness_label;
+    lv_obj_t *menu_grind_sl_freshness;
+    lv_obj_t *menu_board_panel;
+    lv_obj_t *menu_board_status_value;
+    lv_obj_t *menu_board_rg_board_override;
+    lv_obj_t *menu_board_rg_board_override_opt0;
+    lv_obj_t *menu_board_rg_board_override_opt0_label;
+    lv_obj_t *menu_board_rg_board_override_opt1;
+    lv_obj_t *menu_board_rg_board_override_opt1_label;
+    lv_obj_t *menu_board_rg_board_override_opt2;
+    lv_obj_t *menu_board_rg_board_override_opt2_label;
 } objects_t;
 
 extern objects_t objects;
@@ -84,6 +130,15 @@ void tick_screen_menu_frame();
 
 void create_screen_menu_main();
 void tick_screen_menu_main();
+
+void create_screen_menu_display();
+void tick_screen_menu_display();
+
+void create_screen_menu_grind();
+void tick_screen_menu_grind();
+
+void create_screen_menu_board();
+void tick_screen_menu_board();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

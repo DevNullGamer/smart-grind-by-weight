@@ -14,7 +14,9 @@
 //      uses hard-coded legacy namespace / key / type (deliberately independent of any settings facade);
 //   4. restores every NVS value exactly (removing keys that did not exist), returns to the original UI state
 //      and logs "[MENUWALK] DONE fail=<n>".
-// BLE enable, WiFi and the board override are never touched; no grind or motor action is started.
+// Every safe table-driven row of the Display and Grind Settings pages is driven (all their toggles, sliders and
+// radio groups); BLE enable, the GaggiMate link, the TX power, WiFi and the board override are never touched, and
+// no grind or motor action is started.
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -51,6 +53,7 @@ struct NvsKey {
 enum KeyId {
     K_BLE_STARTUP, K_LOGGING, K_SWIPE, K_AUTO_START, K_AUTO_RETURN,
     K_BRIGHT_NORMAL, K_BRIGHT_SAVER, K_GRIND_MODE, K_PURGE_MODE, K_PURGE_AMOUNT, K_FRESHNESS,
+    K_SCREEN_DIM, K_SCREEN_OFF,
     K_COUNT
 };
 
@@ -66,6 +69,8 @@ const NvsKey kKeys[K_COUNT] = {
     {"purge_mode", "grinder", "grinder_mode", Kind::INT, 1.0f},
     {"purge_amount_g", "grinder", "grinder_amt_g", Kind::FLOAT, 1.0f},
     {"freshness_hours", "grinder", "freshness_hrs", Kind::FLOAT, 8.0f},
+    {"screen_dim_minutes", "screen", "dim_min", Kind::INT, 5.0f},
+    {"screen_off_minutes", "screen", "off_min", Kind::INT, 60.0f},
 };
 
 struct RawVal {
@@ -194,7 +199,8 @@ void fingerprint_obj(lv_obj_t* o, Fingerprint& f, bool hidden_above) {
 
 enum class Op {
     ENTER_MENU, FP_ROOT, OPEN, FP, FP_POST, BACK,
-    TOGGLE, SLIDER_BRIGHTNESS, SLIDER_PURGE_AMOUNT, SLIDER_FRESHNESS, RADIO_GRIND_MODE, RADIO_PURGE_MODE,
+    TOGGLE, SLIDER_BRIGHTNESS, SLIDER_SCREEN_DIM, SLIDER_SCREEN_OFF, SLIDER_PURGE_AMOUNT, SLIDER_FRESHNESS,
+    RADIO_GRIND_MODE, RADIO_PURGE_MODE,
     FINISH
 };
 
@@ -222,6 +228,9 @@ const PageDef kPages[] = {
 constexpr int kPageCount = sizeof(kPages) / sizeof(kPages[0]);
 
 const float kFreshnessStepsH[9] = {0.5f, 1.0f, 2.0f, 3.0f, 4.0f, 8.0f, 12.0f, 24.0f, 48.0f};
+// Slider positions of the screen timeouts in minutes (0 = Never), written out here on purpose (independent oracle)
+const int kDimMinutes[8] = {1, 2, 5, 10, 15, 30, 60, 0};
+const int kOffMinutes[7] = {10, 30, 60, 120, 240, 480, 0};
 
 struct Walk {
     UIManager* ui = nullptr;
@@ -320,8 +329,6 @@ void drive_toggle(KeyId id) {
     log_check(id, ui_state ? "restored=1" : "restored=0", ui_state ? 1.0f : 0.0f, nullptr);
 }
 
-lv_obj_t* slider_label(lv_obj_t* slider) { return lv_obj_get_child(lv_obj_get_parent(slider), 0); }
-
 void send_slider_events(lv_obj_t* slider, int value) {
     lv_slider_set_value(slider, value, LV_ANIM_OFF);
     lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, nullptr);
@@ -334,20 +341,24 @@ float expect_brightness(int percent) {
 }
 float expect_purge(int units) { return units / 10.0f; }
 float expect_freshness(int index) { return kFreshnessStepsH[index < 0 ? 0 : (index > 8 ? 8 : index)]; }
+float expect_dim(int index) { return static_cast<float>(kDimMinutes[index < 0 ? 0 : (index > 7 ? 7 : index)]); }
+float expect_off(int index) { return static_cast<float>(kOffMinutes[index < 0 ? 0 : (index > 6 ? 6 : index)]); }
 
-void drive_slider(KeyId id, lv_obj_t* slider, const int* values, int count, float (*expect)(int)) {
-    if (!slider) { check(false, kKeys[id].name); return; }
+void drive_slider(KeyId id, SliderSetting setting, const int* values, int count, float (*expect)(int)) {
+    lv_obj_t* slider = menu_screen().get_setting_slider(setting);
+    lv_obj_t* label = menu_screen().get_setting_slider_label(setting);
+    if (!slider || !label) { check(false, kKeys[id].name); return; }
     log_before(id);
     const int orig = lv_slider_get_value(slider);
     char what[32];
     for (int i = 0; i < count; i++) {
         send_slider_events(slider, values[i]);
         snprintf(what, sizeof(what), "set=%d", values[i]);
-        log_check(id, what, expect(values[i]), lv_label_get_text(slider_label(slider)));
+        log_check(id, what, expect(values[i]), lv_label_get_text(label));
     }
     send_slider_events(slider, orig);
     snprintf(what, sizeof(what), "restored=%d", orig);
-    log_check(id, what, expect(orig), lv_label_get_text(slider_label(slider)));
+    log_check(id, what, expect(orig), lv_label_get_text(label));
 }
 
 void click_radio(lv_obj_t* group, int index) {
@@ -397,8 +408,9 @@ void finish() {
         Serial.printf("[MENUWALK] final %s present=%d raw=%g ty=%d %s\n", kKeys[i].name, now.present ? 1 : 0,
                       static_cast<double>(now.value), now.type, verdict(ok));
     }
-    // Live state: auto-action flags and display brightness follow NVS again
+    // Live state: auto-action flags, screen timeouts and display brightness follow NVS again
     g_walk.ui->refresh_auto_action_settings();
+    g_walk.ui->refresh_screen_timeout_settings();
     float normal = g_walk.original[K_BRIGHT_NORMAL].value;
     if (normal < 0.15f) normal = 0.15f;
     if (auto* hw = g_walk.ui->get_hardware_manager()) {
@@ -442,18 +454,28 @@ void run_step(const Step& s) {
             static const int values[] = {5, 60, 100};  // 5 must clamp to 15 % and store 0.15
             const bool normal = (s.arg == K_BRIGHT_NORMAL);
             drive_slider(static_cast<KeyId>(s.arg),
-                         menu_screen().get_setting_slider(normal ? SliderSetting::BRIGHTNESS_NORMAL : SliderSetting::BRIGHTNESS_SCREENSAVER),
+                         normal ? SliderSetting::BRIGHTNESS_NORMAL : SliderSetting::BRIGHTNESS_SCREENSAVER,
                          values, 3, expect_brightness);
+            break;
+        }
+        case Op::SLIDER_SCREEN_DIM: {
+            static const int values[] = {1, 3, 7};  // 2 min, 10 min, Never (never a value short enough to dim the walk)
+            drive_slider(K_SCREEN_DIM, SliderSetting::SCREEN_DIM_TIMEOUT, values, 3, expect_dim);
+            break;
+        }
+        case Op::SLIDER_SCREEN_OFF: {
+            static const int values[] = {1, 3, 6};  // 30 min, 120 min, Never
+            drive_slider(K_SCREEN_OFF, SliderSetting::SCREEN_OFF_TIMEOUT, values, 3, expect_off);
             break;
         }
         case Op::SLIDER_PURGE_AMOUNT: {
             static const int values[] = {1, 13, 25};  // 0.1 g, 1.3 g, 2.5 g
-            drive_slider(K_PURGE_AMOUNT, menu_screen().get_setting_slider(SliderSetting::PURGE_AMOUNT), values, 3, expect_purge);
+            drive_slider(K_PURGE_AMOUNT, SliderSetting::PURGE_AMOUNT, values, 3, expect_purge);
             break;
         }
         case Op::SLIDER_FRESHNESS: {
             static const int values[] = {0, 3, 8};  // 0.5 h, 3 h, 48 h
-            drive_slider(K_FRESHNESS, menu_screen().get_setting_slider(SliderSetting::FRESHNESS), values, 3, expect_freshness);
+            drive_slider(K_FRESHNESS, SliderSetting::FRESHNESS, values, 3, expect_freshness);
             break;
         }
         case Op::RADIO_GRIND_MODE:
@@ -482,6 +504,8 @@ void build_program() {
         } else if (strcmp(name, "Display") == 0) {
             p.push_back({Op::SLIDER_BRIGHTNESS, K_BRIGHT_NORMAL});
             p.push_back({Op::SLIDER_BRIGHTNESS, K_BRIGHT_SAVER});
+            p.push_back({Op::SLIDER_SCREEN_DIM, 0});
+            p.push_back({Op::SLIDER_SCREEN_OFF, 0});
         } else if (strcmp(name, "Grind Settings") == 0) {
             p.push_back({Op::TOGGLE, K_SWIPE});
             p.push_back({Op::TOGGLE, K_AUTO_START});

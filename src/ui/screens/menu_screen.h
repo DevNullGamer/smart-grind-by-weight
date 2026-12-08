@@ -166,6 +166,7 @@ public:
     lv_obj_t* get_refresh_stats_button() const { return refresh_stats_button; }
     lv_obj_t* get_diag_reset_button() const { return diag_reset_button; }
     lv_obj_t* get_setting_slider(SliderSetting id) const { return setting_sliders_[static_cast<size_t>(id)]; }
+    lv_obj_t* get_setting_slider_label(SliderSetting id) const { return setting_slider_labels_[static_cast<size_t>(id)]; }
     static EventBridgeLVGL::EventType setting_slider_event(SliderSetting id, bool released);
     lv_obj_t* get_setting_radio(RadioSetting id) const { return setting_radios_[static_cast<size_t>(id)]; }
     static EventBridgeLVGL::EventType setting_radio_event(RadioSetting id);
@@ -184,6 +185,7 @@ public:
     // 0 = root list, then Info, Bluetooth, WiFi, Display, Grind Settings, Hardware board, Scale, Logs & Data,
     // Lifetime Stats, Diagnostics (kDebugPageCount entries). The menu must already be shown.
     static constexpr int kDebugPageCount = 11;
+    static_assert(kDebugPageCount == static_cast<int>(MenuPage::COUNT), "debug page indices follow MenuPage");
     void debug_open_page(int index);
     // Scrolls the shown page by about one screen (dir > 0 down, dir < 0 up); false when it is already at that end
     bool debug_scroll_step(int dir);
@@ -195,16 +197,16 @@ private:
     void on_page_changed(MenuPage page);        // page-entry duties (statistics, scale, WiFi window)
     void create_info_page(lv_obj_t* parent);
     void create_bluetooth_page(lv_obj_t* parent);
-    // Label + switch row of a table-driven setting, wired to its event (menu_screen_settings.cpp)
+    // Binds the table-driven widgets of the EEZ pages (menu_bindings.cpp): finds each widget by its identifier, sets
+    // the slider range and touch area, wires the events and fills setting_*_[] (a null slot is a page still hand-built)
+    void bind_setting_widgets();
+    void bind_setting_toggle(ToggleSetting id, lv_obj_t* toggle);                         // menu_screen_settings.cpp
+    void bind_setting_slider(SliderSetting id, lv_obj_t* slider, lv_obj_t* label);        // menu_screen_settings.cpp
+    void bind_setting_radio(RadioSetting id, lv_obj_t* group);                            // menu_screen_settings.cpp
+    // Label + switch row / label + slider row of a table-driven setting on a hand-built page (menu_screen_settings.cpp)
     void create_setting_toggle_row(lv_obj_t* parent, ToggleSetting id);
-    // Label + slider row of a table-driven setting, wired to its events (menu_screen_settings.cpp)
     void create_setting_slider_row(lv_obj_t* parent, SliderSetting id);
-    // Radio button group of a table-driven setting, wired to its event (menu_screen_settings.cpp)
-    void create_setting_radio(lv_obj_t* parent, RadioSetting id);
-    void create_display_page(lv_obj_t* parent);
-    void create_grind_mode_page(lv_obj_t* parent);
     void create_scale_page(lv_obj_t* parent);
-    void create_board_page(lv_obj_t* parent);
     void create_wifi_page(lv_obj_t* parent);
     void apply_wifi_update_toggles();  // Receive / Confirm switch states and greying (menu_screen_wifi.cpp)
     void update_wifi_firmware();       // Firmware section: Latest row, buttons, notice (menu_screen_wifi.cpp)
