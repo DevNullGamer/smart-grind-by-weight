@@ -4,28 +4,35 @@
 #include "../../logging/grind_logging.h"
 #include "../../system/statistics_manager.h"
 #include "../../hardware/hardware_manager.h"
+#include "../generated/screens.h"
 #include "grinding_screen.h"
 #include "../event_bridge_lvgl.h"
 #include "../../config/logging.h"
 #include "../components/blocking_overlay.h"
 #include "menu_widgets.h"
 
-// lv_menu is deprecated since LVGL 9.6 (removed in v10); replacing it is tracked separately
-// (chg006 item 23). All deprecation warnings are suppressed in this file, not only lv_menu ones.
-LV_DEPRECATIONS_IGNORE_BEGIN
-
 using namespace menu_ui;
 
-static void back_event_handler(lv_event_t * e)
-{
-    lv_obj_t * obj = lv_event_get_target_obj(e);
-    lv_obj_t * menu = (lv_obj_t *)lv_event_get_user_data(e);
+namespace {
 
-    if(lv_menu_back_button_is_root(menu, obj)) {
-        // Call the EventBridge handle_event directly with MENU_BACK event
-        EventBridgeLVGL::handle_event(EventBridgeLVGL::EventType::MENU_BACK, e);
+using ET = EventBridgeLVGL::EventType;
+constexpr ET kNoAction = static_cast<ET>(-1);
+
+// Back button: leaves a sub-page; on the root list it raises MENU_BACK (the controller leaves the menu)
+void back_clicked(lv_event_t* e) {
+    MenuNav* nav = static_cast<MenuNav*>(lv_event_get_user_data(e));
+    if (!nav->back()) {
+        EventBridgeLVGL::handle_event(ET::MENU_BACK, e);
     }
 }
+
+// Tap on a main-list row that opens a page
+void row_clicked(lv_event_t* e) {
+    const MenuNavTarget* target = static_cast<const MenuNavTarget*>(lv_event_get_user_data(e));
+    target->nav->open(target->page);
+}
+
+}  // namespace
 
 void MenuScreen::create(BluetoothManager* bluetooth, GrindController* grind_ctrl, GrindingScreen* grind_screen, class HardwareManager* hw_mgr, DiagnosticsController* diag_ctrl) {
     bluetooth_manager = bluetooth;
@@ -34,190 +41,114 @@ void MenuScreen::create(BluetoothManager* bluetooth, GrindController* grind_ctrl
     hardware_manager = hw_mgr;
     diagnostics_controller = diag_ctrl;
 
-    screen = lv_obj_create(lv_screen_active());
-    lv_obj_set_size(screen, LV_PCT(100), LV_PCT(100));
-    lv_obj_align(screen, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(screen, 0, 0);
-    lv_obj_set_style_pad_all(screen, 0, 0);
-
-    lv_obj_set_hidden(screen, true);
-
     // Create menu UI immediately at boot for instant access
     create_menu_ui();
 }
 
 void MenuScreen::create_menu_ui() {
-    if (menu) {
+    if (screen) {
         return; // Already created
     }
 
     LOG_BLE("[%lums MENU] Creating menu UI\n", millis());
 
-    // Create menu instead of tabview
-    menu = lv_menu_create(screen);
-    lv_obj_set_size(menu, LV_PCT(100), LV_PCT(100));
-    lv_obj_align(menu, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_bg_opa(menu, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_pad_all(menu, 0, 0);
-    lv_menu_set_mode_root_back_button(menu, LV_MENU_ROOT_BACK_BUTTON_ENABLED);
-    lv_obj_add_event_cb(menu, back_event_handler, LV_EVENT_CLICKED, menu);
+    // The frame (header with back button and title, content container) and the root list come from
+    // eez/ui.eez-project (pages menu_frame and menu_main, chg029-M1); the sub-pages are still built by hand
+    create_screen_menu_frame();
+    screen = adopt_eez_panel(objects.menu_frame, objects.menu_frame_panel, lv_screen_active());
+    lv_obj_t* back_button = objects.menu_frame_back_btn;
+    lv_obj_t* content = objects.menu_frame_content;
+    lv_obj_t* title_label = objects.menu_frame_title;
+    lv_obj_t* spacer = objects.menu_frame_spacer;
+    lv_obj_t* header = objects.menu_frame_header;
 
-    // Get header and set up flex layout
-    lv_obj_t* header = lv_menu_get_main_header(menu);
-    lv_obj_set_layout(header, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(header, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    int32_t title_base_height = lv_font_get_line_height(&lv_font_montserrat_36);
-    int32_t title_target_height = (title_base_height * 3) / 2; // ~50% taller
-    int32_t title_padding = (title_target_height - title_base_height) / 2;
-    lv_obj_set_style_min_height(header, title_target_height, 0);
-    lv_obj_set_style_pad_top(header, title_padding, 0);
-    lv_obj_set_style_pad_bottom(header, title_padding, 0);
+    create_screen_menu_main();
+    lv_obj_t* root_panel = adopt_eez_panel(objects.menu_main, objects.menu_main_panel, content);
 
-    // Get the header label
-    lv_obj_t* header_label = lv_obj_get_child(header, -1);
-    if (header_label) {
-        lv_obj_set_style_text_align(header_label, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(header_label, &lv_font_montserrat_36, 0);
-        lv_obj_set_style_text_color(header_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
-        lv_obj_set_style_min_height(header_label, title_target_height, 0);
-        lv_obj_set_style_pad_top(header_label, title_padding, 0);
-        lv_obj_set_style_pad_bottom(header_label, title_padding, 0);
-    }
-    // Get and style the chevron first
-    lv_obj_t* back_chevron = lv_menu_get_main_header_back_button(menu);
-    lv_obj_set_style_text_font(back_chevron, &lv_font_montserrat_32, 0);
-    lv_obj_set_ext_click_area(back_chevron, 200);
-    lv_obj_set_style_text_color(back_chevron, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
-    lv_obj_set_style_min_height(back_chevron, title_target_height, 0);
-    lv_obj_set_style_pad_top(back_chevron, title_padding, 0);
-    lv_obj_set_style_pad_bottom(back_chevron, title_padding, 0);
+    nav_.set_frame(title_label, content);
+    nav_.register_page(MenuPage::ROOT, root_panel);
+    nav_.build_column_pages();
 
-    // Force layout update to get proper chevron dimensions
+    create_info_page(nav_.panel(MenuPage::INFO));
+    create_bluetooth_page(nav_.panel(MenuPage::BLUETOOTH));
+    create_wifi_page(nav_.panel(MenuPage::WIFI));
+    create_display_page(nav_.panel(MenuPage::DISPLAY_PAGE));
+    create_grind_mode_page(nav_.panel(MenuPage::GRIND));
+    create_board_page(nav_.panel(MenuPage::BOARD));
+    create_scale_page(nav_.panel(MenuPage::SCALE));
+    create_data_page(nav_.panel(MenuPage::DATA));
+    create_stats_page(nav_.panel(MenuPage::STATS));
+    create_diagnostics_page(nav_.panel(MenuPage::DIAGNOSTICS));
+
+    // Fix-ups the project cannot express: a big touch area around the back chevron, and a spacer as wide and as
+    // high as the back button so that the page title is centred in the header
+    lv_obj_set_ext_click_area(back_button, 200);
+    lv_obj_add_event_cb(back_button, back_clicked, LV_EVENT_CLICKED, &nav_);
     lv_obj_update_layout(header);
+    lv_obj_set_size(spacer, lv_obj_get_width(back_button), lv_obj_get_height(back_button));
 
-    // Create spacer using chevron's actual size
-    // Spacer is used to center name of the page name in the header
-    lv_obj_t* spacer = lv_obj_create(header);
-    lv_obj_set_size(spacer, lv_obj_get_width(back_chevron), lv_obj_get_height(back_chevron));
-    lv_obj_set_style_bg_opa(spacer, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(spacer, 0, 0);
-    lv_obj_set_scrollable(spacer, false);
-
-    // Create main page last
-    lv_obj_t* main_page = lv_menu_page_create(menu, "Menu");
-    lv_obj_set_layout(main_page, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(main_page, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_all(main_page, 0, 0);
-    lv_obj_set_style_pad_gap(main_page, 0, 0);
-    lv_obj_set_scroll_dir(main_page, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(main_page, LV_SCROLLBAR_MODE_AUTO);
-
-    // Create sub-pages with titles
-    info_page = lv_menu_page_create(menu, "Info");
-    create_info_page(info_page);
-
-    bluetooth_page = lv_menu_page_create(menu, "Bluetooth");
-    create_bluetooth_page(bluetooth_page);
-
-    wifi_page = lv_menu_page_create(menu, "WiFi");
-    create_wifi_page(wifi_page);
-
-    display_page = lv_menu_page_create(menu, "Display");
-    create_display_page(display_page);
-
-    grind_mode_page = lv_menu_page_create(menu, "Grind Settings");
-    create_grind_mode_page(grind_mode_page);
-    
-    board_page = lv_menu_page_create(menu, "Hardware board");
-    create_board_page(board_page);
-
-    scale_page = lv_menu_page_create(menu, "Scale");
-    create_scale_page(scale_page);
-
-    data_page = lv_menu_page_create(menu, "Logs & Data");
-    create_data_page(data_page);
-
-    stats_page = lv_menu_page_create(menu, "Lifetime Stats");
-    create_stats_page(stats_page);
-
-    diagnostics_page = lv_menu_page_create(menu, "Diagnostics");
-    create_diagnostics_page(diagnostics_page);
-
-    // Main-page rows, grouped by section. `item` keeps the row handle for entries other code needs, `page` is
-    // the sub-page a tap opens, `action` an event raised on tap (kNoAction = none).
-    using ET = EventBridgeLVGL::EventType;
-    constexpr ET kNoAction = static_cast<ET>(-1);
-    struct MainItem {
-        const char* section;
-        const char* label;
-        lv_obj_t* MenuScreen::* item;
-        lv_obj_t* MenuScreen::* page;
+    // Main-list rows, in list order. `handle` keeps the row for entries other code needs, `page` is the sub-page a
+    // tap opens (ROOT = none), `action` an event raised on tap (kNoAction = none). One entry per menu_main_row_*.
+    struct MainRow {
+        lv_obj_t* const* slot;
+        MenuPage page;
         ET action;
+        lv_obj_t* MenuScreen::* handle;
     };
-    const MainItem main_items[] = {
-        {"Tools",    "Scale",          &MenuScreen::scale_item,        &MenuScreen::scale_page,       kNoAction},
-        {"Tools",    "Calibrate",      &MenuScreen::cal_button,        nullptr,                       ET::MENU_CALIBRATE},
-        {"Tools",    "Tune Pulses",    &MenuScreen::autotune_button,   nullptr,                       ET::MENU_AUTOTUNE},
-        {"Tools",    "Motor Test",     &MenuScreen::motor_test_button, nullptr,                       ET::MENU_MOTOR_TEST},
-        {"Settings", "Bluetooth",      nullptr,                        &MenuScreen::bluetooth_page,   kNoAction},
-        {"Settings", "WiFi",           nullptr,                        &MenuScreen::wifi_page,        kNoAction},
-        {"Settings", "Display",        nullptr,                        &MenuScreen::display_page,     kNoAction},
-        {"Settings", "Grind Settings", nullptr,                        &MenuScreen::grind_mode_page,  kNoAction},
-        {"Settings", "Hardware board", nullptr,                        &MenuScreen::board_page,       kNoAction},
-        {"Info",     "Diagnostics",    nullptr,                        &MenuScreen::diagnostics_page, kNoAction},
-        {"Info",     "System Info",    nullptr,                        &MenuScreen::info_page,        kNoAction},
-        {"Info",     "Logs & Data",    nullptr,                        &MenuScreen::data_page,        kNoAction},
-        {"Info",     "Lifetime Stats", nullptr,                        &MenuScreen::stats_page,       kNoAction},
+    static const MainRow kMainRows[] = {
+        {&objects.menu_main_row_scale,       MenuPage::SCALE,       kNoAction,         &MenuScreen::scale_item},
+        {&objects.menu_main_row_calibrate,   MenuPage::ROOT,        ET::MENU_CALIBRATE,   &MenuScreen::cal_button},
+        {&objects.menu_main_row_autotune,    MenuPage::ROOT,        ET::MENU_AUTOTUNE,    &MenuScreen::autotune_button},
+        {&objects.menu_main_row_motor_test,  MenuPage::ROOT,        ET::MENU_MOTOR_TEST,  &MenuScreen::motor_test_button},
+        {&objects.menu_main_row_bluetooth,   MenuPage::BLUETOOTH,   kNoAction,         nullptr},
+        {&objects.menu_main_row_wifi,        MenuPage::WIFI,        kNoAction,         nullptr},
+        {&objects.menu_main_row_display,     MenuPage::DISPLAY_PAGE,     kNoAction,         nullptr},
+        {&objects.menu_main_row_grind,       MenuPage::GRIND,       kNoAction,         nullptr},
+        {&objects.menu_main_row_board,       MenuPage::BOARD,       kNoAction,         nullptr},
+        {&objects.menu_main_row_diagnostics, MenuPage::DIAGNOSTICS, kNoAction,         nullptr},
+        {&objects.menu_main_row_info,        MenuPage::INFO,        kNoAction,         nullptr},
+        {&objects.menu_main_row_data,        MenuPage::DATA,        kNoAction,         nullptr},
+        {&objects.menu_main_row_stats,       MenuPage::STATS,       kNoAction,         nullptr},
     };
-    const char* current_section = nullptr;
-    for (const MainItem& entry : main_items) {
-        if (entry.section != current_section) {
-            current_section = entry.section;
-            create_separator(main_page, current_section);
+    for (const MainRow& entry : kMainRows) {
+        lv_obj_t* row = *entry.slot;
+        if (entry.handle) this->*(entry.handle) = row;
+        if (entry.page != MenuPage::ROOT) {
+            MenuNavTarget& target = nav_targets_[static_cast<size_t>(entry.page)];
+            target = {&nav_, entry.page};
+            lv_obj_add_event_cb(row, row_clicked, LV_EVENT_CLICKED, &target);
         }
-        lv_obj_t* row = create_menu_item(main_page, entry.label);
-        if (entry.item) this->*(entry.item) = row;
-        if (entry.page) lv_menu_set_load_page_event(menu, row, this->*(entry.page));
-        lv_obj_set_clickable(row, true);
         if (entry.action != kNoAction) bind_event(row, LV_EVENT_CLICKED, entry.action);
     }
 
+    // The menu is the landing page. The callback is set afterwards: showing the list at boot is not a page change
+    nav_.show_root();
+    nav_.set_changed_callback([](MenuPage page, void* ctx) { static_cast<MenuScreen*>(ctx)->on_page_changed(page); }, this);
 
-#if DEBUG_EEZ_SCREEN_DEMO
-    root_page = main_page;
-#endif
-
-    // Set main page as active (menu will be the landing page)
-    lv_menu_set_page(menu, main_page);
-
-    // Refresh lifetime/log statistics whenever the Data or Stats page is displayed
-    auto changing_page_callback = [](lv_event_t * e) {
-        MenuScreen * self = static_cast<MenuScreen*>(lv_event_get_user_data(e));
-        lv_obj_t * menu = static_cast<lv_obj_t *>(lv_event_get_target(e));
-        lv_obj_t * cur = lv_menu_get_cur_main_page(menu);
-        if (cur == self->data_page || cur == self->stats_page) {
-            self->refresh_statistics();
-        }
-
-        bool on_scale = (cur == self->scale_page);
-        if (on_scale) {
-            if (!self->scale_active) {
-                self->scale_active = true;
-                self->reset_scale_display();
-                EventBridgeLVGL::handle_event(EventBridgeLVGL::EventType::MENU_SCALE_OPEN, e);
-            }
-        } else if (self->scale_active) {
-            self->scale_active = false;
-        }
-
-        self->sync_wifi_provisioning_window();
-    };
-
-    lv_obj_add_event_cb(menu, changing_page_callback, LV_EVENT_VALUE_CHANGED, this);
+    lv_obj_set_hidden(screen, true);
 
     LOG_BLE("[%lums MENU] Menu UI created successfully\n", millis());
+}
+
+// Duties on every page change: refresh the statistics when the Data or Stats page is displayed, open the Scale page
+// (tares through the controller), and open/close the WiFi provisioning window
+void MenuScreen::on_page_changed(MenuPage page) {
+    if (page == MenuPage::DATA || page == MenuPage::STATS) {
+        refresh_statistics();
+    }
+
+    const bool on_scale = (page == MenuPage::SCALE);
+    if (on_scale) {
+        if (!scale_active) {
+            scale_active = true;
+            reset_scale_display();
+            EventBridgeLVGL::handle_event(EventBridgeLVGL::EventType::MENU_SCALE_OPEN, nullptr);
+        }
+    } else if (scale_active) {
+        scale_active = false;
+    }
+
+    sync_wifi_provisioning_window();
 }
 
 void MenuScreen::show() {
@@ -251,30 +182,26 @@ void MenuScreen::hide() {
     LOG_BLE("[%lums MENU] Menu screen hidden successfully\n", millis());
 }
 
-bool MenuScreen::is_page_current(lv_obj_t* page) const {
-    return visible && menu && page && lv_menu_get_cur_main_page(menu) == page;
+bool MenuScreen::is_page_current(MenuPage page) const {
+    return visible && nav_.current() == page;
 }
 
-bool MenuScreen::is_info_page_current() const { return is_page_current(info_page); }
-bool MenuScreen::is_diagnostics_page_current() const { return is_page_current(diagnostics_page); }
-bool MenuScreen::is_ble_page_current() const { return is_page_current(bluetooth_page); }
-bool MenuScreen::is_wifi_page_current() const { return is_page_current(wifi_page); }
+bool MenuScreen::is_info_page_current() const { return is_page_current(MenuPage::INFO); }
+bool MenuScreen::is_diagnostics_page_current() const { return is_page_current(MenuPage::DIAGNOSTICS); }
+bool MenuScreen::is_ble_page_current() const { return is_page_current(MenuPage::BLUETOOTH); }
+bool MenuScreen::is_wifi_page_current() const { return is_page_current(MenuPage::WIFI); }
 
 #if DEBUG_EEZ_SCREEN_DEMO
 void MenuScreen::debug_open_page(int index) {
-    lv_obj_t* const pages[kDebugPageCount] = {nullptr,     info_page,       bluetooth_page, wifi_page,
-                                              display_page, grind_mode_page, board_page,     scale_page,
-                                              data_page,    stats_page,      diagnostics_page};
-    if (!menu || !root_page || index < 0 || index >= kDebugPageCount) return;
+    if (!screen || index < 0 || index >= kDebugPageCount) return;
 
-    // Same history a user has: root at depth 1, the opened page on top of it
-    lv_menu_set_page(menu, nullptr);  // empty page clears the history
-    lv_menu_set_page(menu, root_page);
-    if (index > 0) lv_menu_set_page(menu, pages[index]);
-    lv_obj_update_layout(menu);
+    // Same path a user takes: root list first, the opened page on top of it
+    nav_.show_root();
+    if (index > 0) nav_.open(static_cast<MenuPage>(index));
+    lv_obj_update_layout(screen);
 
-    // A page keeps its scroll position while stored: every scenario starts at the top
-    lv_obj_t* shown = lv_menu_get_cur_main_page(menu);
+    // A page keeps its scroll position while hidden: every scenario starts at the top
+    lv_obj_t* shown = nav_.current_panel();
     if (shown) {
         lv_obj_scroll_to_y(shown, 0, LV_ANIM_OFF);
         lv_obj_scroll_to_y(lv_obj_get_parent(shown), 0, LV_ANIM_OFF);
@@ -282,7 +209,7 @@ void MenuScreen::debug_open_page(int index) {
 }
 
 bool MenuScreen::debug_scroll_step(int dir) {
-    lv_obj_t* shown = menu ? lv_menu_get_cur_main_page(menu) : nullptr;
+    lv_obj_t* shown = screen ? nav_.current_panel() : nullptr;
     if (!shown || dir == 0) return false;
 
     // The page scrolls (init_column_page); its container is tried too for pages that do not
@@ -300,5 +227,3 @@ bool MenuScreen::debug_scroll_step(int dir) {
     return false;
 }
 #endif
-
-LV_DEPRECATIONS_IGNORE_END

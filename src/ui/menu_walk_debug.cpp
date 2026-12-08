@@ -6,7 +6,8 @@
 //
 // One lv_timer on the UI task performs ONE action per tick (so layout settles in between):
 //   1. switches to the MENU state and opens every page the walk covers (Scale and WiFi are skipped: Scale
-//      tares, WiFi opens the BLE provisioning window) by sending LV_EVENT_CLICKED to the real root item;
+//      tares, WiFi opens the BLE provisioning window) by sending LV_EVENT_CLICKED to the named root row
+//      (objects.menu_main_row_*) and leaves it with a click on the named back button (objects.menu_frame_back_btn);
 //   2. logs a page fingerprint (object count + FNV-1a over hidden/checked/disabled flags, label text without
 //      digits, slider values, button colours and geometry of visible non-label objects);
 //   3. drives each setting widget through its real event path and checks NVS with a raw Preferences read that
@@ -23,11 +24,10 @@
 #include "../hardware/hardware_manager.h"
 #include "../system/state_machine.h"
 #include "components/blocking_overlay.h"
+#include "generated/screens.h"
+#include "screens/menu_nav.h"
 #include "ui_helpers.h"
 #include "ui_manager.h"
-
-// lv_menu is deprecated since LVGL 9.6 (same file-level suppression as the menu screen files)
-LV_DEPRECATIONS_IGNORE_BEGIN
 
 namespace {
 
@@ -204,19 +204,20 @@ struct Step {
 };
 
 struct PageDef {
-    const char* item;   // label of the root list item
-    const char* name;   // page name used in the log
+    lv_obj_t* const* row;  // the named row of the root list (Studio slot objects.menu_main_row_*)
+    MenuPage page;         // the page that row must open
+    const char* name;      // page name used in the log
 };
 
 const PageDef kPages[] = {
-    {"System Info", "Info"},
-    {"Bluetooth", "Bluetooth"},
-    {"Display", "Display"},
-    {"Grind Settings", "Grind Settings"},
-    {"Hardware board", "Hardware board"},
-    {"Logs & Data", "Logs & Data"},
-    {"Lifetime Stats", "Lifetime Stats"},
-    {"Diagnostics", "Diagnostics"},
+    {&objects.menu_main_row_info, MenuPage::INFO, "Info"},
+    {&objects.menu_main_row_bluetooth, MenuPage::BLUETOOTH, "Bluetooth"},
+    {&objects.menu_main_row_display, MenuPage::DISPLAY_PAGE, "Display"},
+    {&objects.menu_main_row_grind, MenuPage::GRIND, "Grind Settings"},
+    {&objects.menu_main_row_board, MenuPage::BOARD, "Hardware board"},
+    {&objects.menu_main_row_data, MenuPage::DATA, "Logs & Data"},
+    {&objects.menu_main_row_stats, MenuPage::STATS, "Lifetime Stats"},
+    {&objects.menu_main_row_diagnostics, MenuPage::DIAGNOSTICS, "Diagnostics"},
 };
 constexpr int kPageCount = sizeof(kPages) / sizeof(kPages[0]);
 
@@ -231,14 +232,13 @@ struct Walk {
     int fail = 0;
     bool waiting_logged = false;
     UIState original_state = UIState::READY;
-    lv_obj_t* root_page = nullptr;
     RawVal original[K_COUNT];
 };
 
 Walk g_walk;
 
 MenuScreen& menu_screen() { return g_walk.ui->menu_screen; }
-lv_obj_t* menu_obj() { return menu_screen().get_tabview(); }
+const MenuNav& nav() { return menu_screen().get_nav(); }
 
 void check(bool ok, const char* what) {
     if (!ok) {
@@ -252,26 +252,13 @@ const char* verdict(bool ok) {
     return ok ? "OK" : "FAIL";
 }
 
-lv_obj_t* find_root_item(const char* text) {
-    lv_obj_t* root = g_walk.root_page;
-    const uint32_t n = lv_obj_get_child_count(root);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_obj_t* item = lv_obj_get_child(root, i);
-        if (lv_obj_get_child_count(item) == 0) continue;
-        lv_obj_t* first = lv_obj_get_child(item, 0);
-        if (lv_obj_has_class(first, &lv_label_class) && strcmp(lv_label_get_text(first), text) == 0) return item;
-    }
-    return nullptr;
-}
-
 const char* header_title() {
-    lv_obj_t* header = lv_menu_get_main_header(menu_obj());
-    lv_obj_t* title = header ? lv_obj_get_child(header, 1) : nullptr;
+    lv_obj_t* title = objects.menu_frame_title;
     return (title && lv_obj_has_class(title, &lv_label_class)) ? lv_label_get_text(title) : "?";
 }
 
 void log_fingerprint(const char* name, const char* suffix) {
-    lv_obj_t* cur = lv_menu_get_cur_main_page(menu_obj());
+    lv_obj_t* cur = nav().current_panel();
     lv_obj_update_layout(lv_screen_active());
     Fingerprint f;
     fingerprint_obj(cur, f, false);
@@ -425,29 +412,28 @@ void run_step(const Step& s) {
     switch (s.op) {
         case Op::ENTER_MENU:
             g_walk.ui->switch_to_state(UIState::MENU);
-            g_walk.root_page = lv_menu_get_cur_main_page(menu_obj());
-            check(g_walk.root_page != nullptr, "root page");
+            check(nav().current_panel() != nullptr, "root page");
             break;
         case Op::FP_ROOT:
-            check(lv_menu_get_cur_main_page(menu_obj()) == g_walk.root_page, "at root");
+            check(nav().at_root(), "at root");
             log_fingerprint("Menu", "");
             break;
         case Op::OPEN: {
-            check(lv_menu_get_cur_main_page(menu_obj()) == g_walk.root_page, "at root before open");
-            lv_obj_t* item = find_root_item(kPages[s.arg].item);
-            check(item != nullptr, kPages[s.arg].item);
-            if (item) lv_obj_send_event(item, LV_EVENT_CLICKED, nullptr);
+            check(nav().at_root(), "at root before open");
+            lv_obj_t* row = *kPages[s.arg].row;
+            check(row != nullptr, kPages[s.arg].name);
+            if (row) lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
             break;
         }
         case Op::FP:
-            check(lv_menu_get_cur_main_page(menu_obj()) != g_walk.root_page, "page opened");
+            check(nav().current() == kPages[s.arg].page, "page opened");
             log_fingerprint(kPages[s.arg].name, "");
             break;
         case Op::FP_POST:
             log_fingerprint(kPages[s.arg].name, ".post");
             break;
         case Op::BACK:
-            lv_obj_send_event(lv_menu_get_main_header_back_button(menu_obj()), LV_EVENT_CLICKED, nullptr);
+            lv_obj_send_event(objects.menu_frame_back_btn, LV_EVENT_CLICKED, nullptr);
             break;
         case Op::TOGGLE:
             drive_toggle(static_cast<KeyId>(s.arg));
@@ -552,7 +538,5 @@ void menu_walk_start(UIManager* ui, StateMachine* state_machine) {
     g_walk.timer = lv_timer_create(walk_tick, kTickMs, nullptr);
     Serial.printf("[MENUWALK] armed, %u steps\n", static_cast<unsigned>(g_walk.program.size()));
 }
-
-LV_DEPRECATIONS_IGNORE_END
 
 #endif  // DEBUG_MENU_WALK

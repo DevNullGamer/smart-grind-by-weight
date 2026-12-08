@@ -4,9 +4,6 @@
 #include "../../config/constants.h"
 #include "menu_widgets.h"
 
-// lv_menu is deprecated since LVGL 9.6 (removed in v10); replacing it is tracked separately
-// (chg006 item 23). All deprecation warnings are suppressed in this file, not only lv_menu ones.
-LV_DEPRECATIONS_IGNORE_BEGIN
 
 using namespace menu_ui;
 
@@ -53,5 +50,3 @@ void MenuScreen::update_info(const WeightSensor* weight_sensor, unsigned long up
 
     set_label_text_int(memory_label, free_heap / 1024, "kB");
 }
-
-LV_DEPRECATIONS_IGNORE_END

@@ -14,13 +14,17 @@ enum ScreensEnum {
     SCREEN_ID_OTA_UPDATE_FAILED = 1,
     SCREEN_ID_CONFIRM = 2,
     SCREEN_ID_PURGE_CONFIRM = 3,
-    _SCREEN_ID_LAST = 3
+    SCREEN_ID_MENU_FRAME = 4,
+    SCREEN_ID_MENU_MAIN = 5,
+    _SCREEN_ID_LAST = 5
 };
 
 typedef struct _objects_t {
     lv_obj_t *ota_update_failed;
     lv_obj_t *confirm;
     lv_obj_t *purge_confirm;
+    lv_obj_t *menu_frame;
+    lv_obj_t *menu_main;
     lv_obj_t *ota_failed_panel;
     lv_obj_t *ota_failed_title;
     lv_obj_t *ota_failed_message;
@@ -41,6 +45,27 @@ typedef struct _objects_t {
     lv_obj_t *purge_confirm_message_container;
     lv_obj_t *purge_confirm_message;
     lv_obj_t *purge_confirm_checkbox;
+    lv_obj_t *menu_frame_panel;
+    lv_obj_t *menu_frame_header;
+    lv_obj_t *menu_frame_back_btn;
+    lv_obj_t *menu_frame_back_chevron;
+    lv_obj_t *menu_frame_title;
+    lv_obj_t *menu_frame_spacer;
+    lv_obj_t *menu_frame_content;
+    lv_obj_t *menu_main_panel;
+    lv_obj_t *menu_main_row_scale;
+    lv_obj_t *menu_main_row_calibrate;
+    lv_obj_t *menu_main_row_autotune;
+    lv_obj_t *menu_main_row_motor_test;
+    lv_obj_t *menu_main_row_bluetooth;
+    lv_obj_t *menu_main_row_wifi;
+    lv_obj_t *menu_main_row_display;
+    lv_obj_t *menu_main_row_grind;
+    lv_obj_t *menu_main_row_board;
+    lv_obj_t *menu_main_row_diagnostics;
+    lv_obj_t *menu_main_row_info;
+    lv_obj_t *menu_main_row_data;
+    lv_obj_t *menu_main_row_stats;
 } objects_t;
 
 extern objects_t objects;
@@ -53,6 +78,12 @@ void tick_screen_confirm();
 
 void create_screen_purge_confirm();
 void tick_screen_purge_confirm();
+
+void create_screen_menu_frame();
+void tick_screen_menu_frame();
+
+void create_screen_menu_main();
+void tick_screen_menu_main();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

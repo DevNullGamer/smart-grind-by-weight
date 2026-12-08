@@ -11,9 +11,6 @@
 #include "../event_bridge_lvgl.h"
 #include "menu_widgets.h"
 
-// lv_menu is deprecated since LVGL 9.6 (removed in v10); replacing it is tracked separately
-// (chg006 item 23). All deprecation warnings are suppressed in this file, not only lv_menu ones.
-LV_DEPRECATIONS_IGNORE_BEGIN
 
 using namespace menu_ui;
 
@@ -272,5 +269,3 @@ void MenuScreen::update_wifi_firmware() {
     // The label sits in its own padded container (create_description_label): hide that, not just the text
     set_visible(lv_obj_get_parent(wifi_fw_notice_label), view.notice[0] != '\0');
 }
-
-LV_DEPRECATIONS_IGNORE_END

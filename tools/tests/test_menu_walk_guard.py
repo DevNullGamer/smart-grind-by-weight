@@ -5,7 +5,14 @@ Pure text checks on platformio.ini, the sources and the release workflow: no bui
 """
 
 import re
+import sys
 from pathlib import Path
+
+TESTS_DIR = Path(__file__).resolve().parent
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
+import test_eez_generated_guard as gen  # noqa: E402
+import test_eez_menu_guard as menu_guard  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 MAIN_ENV = "waveshare-esp32s3-touch-amoled-164"
@@ -86,3 +93,43 @@ def test_release_workflow_does_not_build_the_walk_env():
         text = wf.read_text(encoding="utf-8", errors="ignore")
         assert "menu-walk" not in text, wf.name
         assert FLAG not in text, wf.name
+
+
+# --------------------------------------------------------------------------- MenuNav and named slots (chg029-M1)
+
+# Rows the walk never taps: Scale tares, WiFi opens the BLE provisioning window, the other three start a tool
+WALK_SKIPPED_ROWS = {
+    "menu_main_row_scale", "menu_main_row_wifi", "menu_main_row_calibrate", "menu_main_row_autotune",
+    "menu_main_row_motor_test",
+}
+ROW_PAGE = re.compile(r"\{\s*&objects\.(menu_main_row_\w+)\s*,\s*MenuPage::(\w+)")
+
+
+def _code(path):
+    return gen._strip_comments((ROOT / path).read_text(encoding="utf-8"))
+
+
+def test_walk_has_no_lv_menu_and_reaches_every_page_row_by_named_slot():
+    walk = _code("src/ui/menu_walk_debug.cpp")
+    assert not re.search(r"\blv_menu_\w+|LV_DEPRECATIONS_IGNORE|get_tabview", walk)
+    walked = {row for row, _page in ROW_PAGE.findall(walk)}
+    rows = {
+        ident
+        for ident, (page, node) in menu_guard.project_widgets(gen._project()).items()
+        if page == "menu_main" and menu_guard.MAIN_ROW_ID.match(ident) and node["type"] == "LVGLContainerWidget"
+    }
+    assert rows, "no menu_main_row_* in the project"
+    assert walked == rows - WALK_SKIPPED_ROWS
+    assert "objects.menu_frame_back_btn" in walk
+
+
+def test_walk_rows_open_the_pages_the_main_list_opens():
+    walk_pairs = set(ROW_PAGE.findall(_code("src/ui/menu_walk_debug.cpp")))
+    screen_pairs = set(ROW_PAGE.findall(_code("src/ui/screens/menu_screen.cpp")))
+    assert walk_pairs and walk_pairs <= screen_pairs
+
+
+def test_row_page_pattern_catches_a_wrong_page():
+    good = "{&objects.menu_main_row_info, MenuPage::INFO, \"Info\"},"
+    bad = "{&objects.menu_main_row_info, MenuPage::DATA, \"Info\"},"
+    assert set(ROW_PAGE.findall(good)) != set(ROW_PAGE.findall(bad))

@@ -1,10 +1,6 @@
 #include "menu_widgets.h"
 #include "../../config/constants.h"
 
-// lv_menu is deprecated since LVGL 9.6 (removed in v10); replacing it is tracked separately
-// (chg006 item 23). All deprecation warnings are suppressed in this file, not only lv_menu ones.
-LV_DEPRECATIONS_IGNORE_BEGIN
-
 namespace menu_ui {
 
 lv_obj_t* create_separator(lv_obj_t* parent, const char* text) {
@@ -46,26 +42,6 @@ lv_obj_t* create_separator(lv_obj_t* parent, const char* text) {
     lv_obj_set_style_border_width(right_line, 0, 0);
 
     return separator_container;
-}
-
-lv_obj_t* create_menu_item(lv_obj_t* parent, const char* text) {
-    lv_obj_t* cont = lv_menu_cont_create(parent);
-    style_as_button(cont);
-    lv_obj_set_style_margin_bottom(cont, 10, 0);
-
-    // Set layout
-    lv_obj_set_layout(cont, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-    lv_obj_t* label = lv_label_create(cont);
-    lv_label_set_text(label, text);
-
-    lv_obj_t* chevron = lv_label_create(cont);
-    lv_label_set_text(chevron, LV_SYMBOL_RIGHT);
-    lv_obj_set_style_text_color(chevron, lv_color_hex(THEME_COLOR_SECONDARY), 0);
-
-    return cont;
 }
 
 lv_obj_t* create_toggle_row(lv_obj_t* parent, const char* text, lv_obj_t** out_toggle) {
@@ -195,7 +171,7 @@ void init_column_page(lv_obj_t* parent) {
 
 void bind_event(lv_obj_t* obj, lv_event_code_t code, EventBridgeLVGL::EventType type) {
 #if DEBUG_EEZ_SCREEN_DEMO
-    // Screen demo: the menu binds navigation only (lv_menu's own page and back events); no action row, setting
+    // Screen demo: the menu binds navigation only (MenuScreen's page and back events); no action row, setting
     // widget or button raises an event.
     (void)obj; (void)code; (void)type;
     return;
@@ -206,5 +182,3 @@ void bind_event(lv_obj_t* obj, lv_event_code_t code, EventBridgeLVGL::EventType 
 }
 
 }  // namespace menu_ui
-
-LV_DEPRECATIONS_IGNORE_END

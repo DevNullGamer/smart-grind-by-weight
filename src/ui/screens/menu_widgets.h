@@ -10,9 +10,6 @@ namespace menu_ui {
 // Horizontal rule, with a centred caption when text is given
 lv_obj_t* create_separator(lv_obj_t* parent, const char* text = nullptr);
 
-// Tappable row of the main menu page (label + chevron)
-lv_obj_t* create_menu_item(lv_obj_t* parent, const char* text);
-
 // Row with a label and a switch; the switch is returned through out_toggle
 lv_obj_t* create_toggle_row(lv_obj_t* parent, const char* text, lv_obj_t** out_toggle);
 
@@ -36,7 +33,8 @@ void wrap_button_text(lv_obj_t* button);
 void set_enabled(lv_obj_t* obj, bool enabled);
 void set_visible(lv_obj_t* obj, bool show);
 
-// Flex column layout with vertical scrolling shared by the menu sub-pages
+// Flex column layout with vertical scrolling shared by the menu sub-pages. The page container itself (no padding,
+// no gap, transparent: what lv_menu_page looked like) is made by MenuNav::build_column_pages().
 void init_column_page(lv_obj_t* parent);
 
 // Null-safe: routes the LVGL event `code` of obj to EventBridgeLVGL (user_data = event type)

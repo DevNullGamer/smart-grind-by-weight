@@ -9,26 +9,15 @@
 #include "../../system/menu_setting_table.h"
 #include "../event_bridge_lvgl.h"
 #include "../ui_helpers.h"
+#include "menu_nav.h"
 
 class GrindingScreen;  // Forward declaration
 
 class MenuScreen {
 private:
-    lv_obj_t* screen = nullptr;
-    lv_obj_t* menu = nullptr;
-    lv_obj_t* info_page = nullptr;
-    lv_obj_t* bluetooth_page = nullptr;
-    lv_obj_t* display_page = nullptr;
-    lv_obj_t* grind_mode_page = nullptr;
-    lv_obj_t* data_page = nullptr;
-    lv_obj_t* stats_page = nullptr;
-    lv_obj_t* diagnostics_page = nullptr;
-    lv_obj_t* scale_page = nullptr;
-    lv_obj_t* board_page = nullptr;
-    lv_obj_t* wifi_page = nullptr;
-#if DEBUG_EEZ_SCREEN_DEMO
-    lv_obj_t* root_page = nullptr;  // the main list (the demo opens pages without a tap on its rows)
-#endif
+    lv_obj_t* screen = nullptr;  // menu_frame_panel (EEZ project): header, title, content container
+    MenuNav nav_;                // shows one page at a time; the root list is menu_main (EEZ project)
+    MenuNavTarget nav_targets_[static_cast<size_t>(MenuPage::COUNT)] = {};  // user data of the main list rows
 
     // Info tab elements
     lv_obj_t* uptime_label = nullptr;
@@ -163,8 +152,8 @@ public:
 
     bool is_visible() const { return visible; }
     lv_obj_t* get_screen() const { return screen; }
-    lv_obj_t* get_tabview() const { return menu; }
-    lv_obj_t* get_diagnostics_page() const { return diagnostics_page; }
+    const MenuNav& get_nav() const { return nav_; }
+    lv_obj_t* get_diagnostics_page() const { return nav_.panel(MenuPage::DIAGNOSTICS); }
     lv_obj_t* get_cal_button() const { return cal_button; }
     lv_obj_t* get_purge_button() const { return purge_button; }
     lv_obj_t* get_reset_button() const { return reset_button; }
@@ -188,10 +177,10 @@ public:
     lv_obj_t* get_wifi_install_button() const { return wifi_install_button; }
 
 #if DEBUG_EEZ_SCREEN_DEMO
-    // Screen demo only (ui/eez_demo.cpp). Opens a page scrolled to the top. lv_menu_set_page() still sends
-    // VALUE_CHANGED, so changing_page_callback runs as on the grinder: statistics refresh (Data and Stats pages,
-    // with the LOADING STATISTICS overlay), scale reset, an unhandled MENU_SCALE_OPEN (log only) and the WiFi
-    // window check (no BLE window in the demo). Nothing writes or drives hardware.
+    // Screen demo only (ui/eez_demo.cpp). Opens a page scrolled to the top. MenuNav still calls the page-changed
+    // callback, so on_page_changed runs as on the grinder: statistics refresh (Data and Stats pages, with the
+    // LOADING STATISTICS overlay), scale reset, an unhandled MENU_SCALE_OPEN (log only) and the WiFi window check
+    // (no BLE window in the demo). Nothing writes or drives hardware.
     // 0 = root list, then Info, Bluetooth, WiFi, Display, Grind Settings, Hardware board, Scale, Logs & Data,
     // Lifetime Stats, Diagnostics (kDebugPageCount entries). The menu must already be shown.
     static constexpr int kDebugPageCount = 11;
@@ -202,7 +191,8 @@ public:
 
 private:
     void create_menu_ui();
-    bool is_page_current(lv_obj_t* page) const;  // menu visible and `page` is the one on screen
+    bool is_page_current(MenuPage page) const;  // menu visible and `page` is the one on screen
+    void on_page_changed(MenuPage page);        // page-entry duties (statistics, scale, WiFi window)
     void create_info_page(lv_obj_t* parent);
     void create_bluetooth_page(lv_obj_t* parent);
     // Label + switch row of a table-driven setting, wired to its event (menu_screen_settings.cpp)

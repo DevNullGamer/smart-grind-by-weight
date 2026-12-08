@@ -9,7 +9,7 @@
 //     menu_ui::bind_event() binds nothing. A touch can scroll and press visually, nothing more.
 //   - This file only sets texts and states on the screens through their public display API and switch_to_state().
 //     It never calls a grind, pulse, autotune, motor test, calibration, tare, update, WiFi, Bluetooth or NVS function.
-//   - Menu page opens go through lv_menu_set_page(), which sends VALUE_CHANGED: the menu's changing_page_callback
+//   - Menu page opens go through MenuNav, whose page-changed callback (MenuScreen::on_page_changed)
 //     runs as on the grinder (statistics refresh with the LOADING STATISTICS overlay, scale reset, an unhandled
 //     MENU_SCALE_OPEN that only logs, WiFi window check). They read or display only; nothing writes or drives hardware.
 //   - The one hardware call is Grinder::lock_out() at start (belt and braces): it refuses starts while set, but

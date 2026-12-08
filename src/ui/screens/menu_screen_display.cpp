@@ -3,9 +3,6 @@
 #include "../../config/constants.h"
 #include "menu_widgets.h"
 
-// lv_menu is deprecated since LVGL 9.6 (removed in v10); replacing it is tracked separately
-// (chg006 item 23). All deprecation warnings are suppressed in this file, not only lv_menu ones.
-LV_DEPRECATIONS_IGNORE_BEGIN
 
 using namespace menu_ui;
 
@@ -20,5 +17,3 @@ void MenuScreen::create_display_page(lv_obj_t* parent) {
     create_setting_slider_row(parent, SliderSetting::SCREEN_DIM_TIMEOUT);
     create_setting_slider_row(parent, SliderSetting::SCREEN_OFF_TIMEOUT);
 }
-
-LV_DEPRECATIONS_IGNORE_END

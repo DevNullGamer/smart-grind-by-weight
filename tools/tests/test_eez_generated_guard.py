@@ -485,7 +485,7 @@ def test_adopt_helper_has_target_parent_variant_and_null_safe_second_call():
 def test_builder_helpers_are_listed_from_headers():
     names = builder_helper_names()
     assert {"create_button", "create_dual_button_row", "create_profile_label", "create_data_label"} <= names
-    assert {"create_separator", "create_menu_item", "create_toggle_row", "create_slider_row", "create_block"} <= names
+    assert {"create_separator", "create_toggle_row", "create_slider_row", "create_block"} <= names
 
 
 def test_helper_builders_are_forbidden_in_converted_screens(tmp_path):
