@@ -1,58 +1,26 @@
 #include "confirm_screen.h"
 #include <Arduino.h>
+#include "../generated/screens.h"
 #include "../ui_helpers.h"
 
 void ConfirmScreen::create() {
-    screen = lv_obj_create(lv_screen_active());
-    lv_obj_set_size(screen, LV_PCT(100), LV_PCT(100));
-    lv_obj_align(screen, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(screen, 0, 0);
-    lv_obj_set_style_pad_ver(screen, 6, 0);
-    lv_obj_set_style_pad_hor(screen, 0, 0);
-    lv_obj_set_style_pad_gap(screen, 5, 0);
-    
-    // Set up flex layout (column)
-    lv_obj_set_layout(screen, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(screen, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    
-    // Title label
-    title_label = lv_label_create(screen);
-    lv_obj_set_style_text_font(title_label, &lv_font_montserrat_36, 0);
-    lv_obj_set_style_text_align(title_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(title_label, LV_PCT(100));
-    // Title takes only the space it needs
-    lv_obj_set_flex_grow(title_label, 0);
-    
-    lv_obj_t *message_container = lv_obj_create(screen);
-    lv_obj_set_width(message_container, LV_PCT(100));
-    lv_obj_set_flex_grow(message_container, 1);
-    lv_obj_set_style_bg_opa(message_container, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(message_container, 0, 0);
+    // The layout comes from eez/ui.eez-project (page "confirm", chg029): title, scrollable message and the
+    // confirm/cancel button row. The title colour, confirm button colour and texts are set in show().
+    create_screen_confirm();
 
-    // Set up container to center content
-    lv_obj_set_layout(message_container, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(message_container, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(message_container, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_scrollable(message_container, true);
-    lv_obj_set_scroll_dir(message_container, LV_DIR_VER);
+    screen = adopt_eez_panel(objects.confirm, objects.confirm_panel);
 
-    // Create the actual message label inside the container
-    message_label = lv_label_create(message_container);
-    lv_obj_set_style_text_font(message_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(message_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
-    lv_obj_set_style_text_align(message_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(message_label, LV_PCT(100));
-    lv_label_set_long_mode(message_label, LV_LABEL_LONG_MODE_WRAP);
+    title_label = objects.confirm_title;
+    message_label = objects.confirm_message;
+    confirm_button = objects.confirm_confirm_button;
+    cancel_button = objects.confirm_cancel_button;
+    confirm_button_label = objects.confirm_confirm_label;
+    cancel_button_label = objects.confirm_cancel_label;
 
+    lv_obj_t* message_container = objects.confirm_message_container;
     lv_obj_update_layout(message_container);
     lv_obj_scroll_to_y(message_container, 0, LV_ANIM_OFF);  // Scroll to top
 
-    create_dual_button_row(screen, &confirm_button, &cancel_button, "Confirm", "Cancel", lv_color_hex(THEME_COLOR_SUCCESS));
-    confirm_button_label = lv_obj_get_child(confirm_button, -1);
-    cancel_button_label = lv_obj_get_child(cancel_button, -1);
-    
     visible = false;
     lv_obj_set_hidden(screen, true);
 }

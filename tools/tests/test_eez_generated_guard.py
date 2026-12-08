@@ -404,6 +404,19 @@ def test_root_panels_override_studio_defaults():
     assert root_panel_problems() == []
 
 
+PURGE_CONFIRM_BUTTON_AREA_PX = 120  # bottom strip the purge panel must leave free for the grinding controller's buttons
+
+
+def test_purge_confirm_panel_height_leaves_the_button_area_free():
+    panel = _project_page("purge_confirm")["components"][0]["children"][0]
+    expected = define_value(HARDWARE_H, "HW_DISPLAY_HEIGHT_PX") - PURGE_CONFIRM_BUTTON_AREA_PX
+    assert (panel["height"], panel["heightUnit"]) == (expected, "px")
+
+
+def _project_page(name):
+    return next(page for page in _project()["userPages"] if page["name"] == name)
+
+
 def test_project_display_size_equals_hardware():
     general = _project()["settings"]["general"]
     assert general["displayWidth"] == define_value(HARDWARE_H, "HW_DISPLAY_WIDTH_PX")
