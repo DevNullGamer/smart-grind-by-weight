@@ -14,9 +14,9 @@
 //      uses hard-coded legacy namespace / key / type (deliberately independent of any settings facade);
 //   4. restores every NVS value exactly (removing keys that did not exist), returns to the original UI state
 //      and logs "[MENUWALK] DONE fail=<n>".
-// Every safe table-driven row of the Display and Grind Settings pages is driven (all their toggles, sliders and
-// radio groups); BLE enable, the GaggiMate link, the TX power, WiFi and the board override are never touched, and
-// no grind or motor action is started.
+// Every safe table-driven row of the Display, Grind Settings, Bluetooth (Startup) and Logs & Data (Logging) pages is
+// driven; BLE enable, the GaggiMate link, the TX power, WiFi, the board override, Remove GaggiMate profile, Purge
+// Logs and Factory Reset are never touched, and no grind or motor action is started.
 
 #include <Arduino.h>
 #include <Preferences.h>

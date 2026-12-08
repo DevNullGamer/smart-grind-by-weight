@@ -1,10 +1,10 @@
-// MenuScreen: binds the table-driven setting widgets of the EEZ menu pages to system/menu_setting_table.h (chg029-M2).
+// MenuScreen: binds the table-driven setting widgets of the EEZ menu pages to system/menu_setting_table.h (chg029-M2, M3).
 //
 // The widgets are authored in eez/ui.eez-project and named `<page>_sw_<enum_lower>` (switch), `<page>_sl_<enum_lower>`
 // (slider, plus `_label`) and `<page>_rg_<enum_lower>` (radio group with buttons `_opt0..`). The switches below return
 // the generated slot of each enumerator. There is deliberately no `default`: a new table row without a case stops the
 // build (-Wswitch), and tools/tests/test_eez_menu_guard.py checks that the named widget exists with the right type.
-// A setting whose page is not an EEZ page yet returns nullptr; its hand-built page creates and binds the widget.
+// A setting whose page is not an EEZ page yet would return nullptr (none now: every table row sits on an EEZ page).
 #include "menu_screen.h"
 #include "../generated/screens.h"
 #include "menu_widgets.h"
@@ -15,12 +15,12 @@ constexpr int32_t kExtClickAreaPx = 20;  // bigger touch area around switches an
 
 lv_obj_t* toggle_slot(ToggleSetting id) {
     switch (id) {
-        case ToggleSetting::BLE_STARTUP: return nullptr;  // Bluetooth page, still hand-built
-        case ToggleSetting::LOGGING: return nullptr;      // Logs & Data page, still hand-built
+        case ToggleSetting::BLE_STARTUP: return objects.menu_bluetooth_sw_ble_startup;
+        case ToggleSetting::LOGGING: return objects.menu_data_sw_logging;
         case ToggleSetting::SWIPE: return objects.menu_grind_sw_swipe;
         case ToggleSetting::AUTO_START: return objects.menu_grind_sw_auto_start;
         case ToggleSetting::AUTO_RETURN: return objects.menu_grind_sw_auto_return;
-        case ToggleSetting::JGBW_LINK: return nullptr;    // Bluetooth page, still hand-built
+        case ToggleSetting::JGBW_LINK: return objects.menu_bluetooth_sw_jgbw_link;
         case ToggleSetting::COUNT: break;
     }
     return nullptr;
@@ -34,7 +34,7 @@ lv_obj_t* slider_slot(SliderSetting id) {
         case SliderSetting::FRESHNESS: return objects.menu_grind_sl_freshness;
         case SliderSetting::SCREEN_DIM_TIMEOUT: return objects.menu_display_sl_screen_dim_timeout;
         case SliderSetting::SCREEN_OFF_TIMEOUT: return objects.menu_display_sl_screen_off_timeout;
-        case SliderSetting::BLE_TX_POWER: return nullptr;  // Bluetooth page, still hand-built
+        case SliderSetting::BLE_TX_POWER: return objects.menu_bluetooth_sl_ble_tx_power;
         case SliderSetting::COUNT: break;
     }
     return nullptr;
@@ -49,7 +49,7 @@ lv_obj_t* slider_label_slot(SliderSetting id) {
         case SliderSetting::FRESHNESS: return objects.menu_grind_sl_freshness_label;
         case SliderSetting::SCREEN_DIM_TIMEOUT: return objects.menu_display_sl_screen_dim_timeout_label;
         case SliderSetting::SCREEN_OFF_TIMEOUT: return objects.menu_display_sl_screen_off_timeout_label;
-        case SliderSetting::BLE_TX_POWER: return nullptr;  // Bluetooth page, still hand-built
+        case SliderSetting::BLE_TX_POWER: return objects.menu_bluetooth_sl_ble_tx_power_label;
         case SliderSetting::COUNT: break;
     }
     return nullptr;

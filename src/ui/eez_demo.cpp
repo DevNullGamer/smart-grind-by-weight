@@ -477,6 +477,13 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
         {"Menu: Logs & Data", [](UIManager& u) { menu(u, 8); }, 8},
         {"Menu: Lifetime Stats", [](UIManager& u) { menu(u, 9); }, 9},
         {"Menu: Diagnostics", [](UIManager& u) { menu(u, 10); }, 10},
+
+        // Bluetooth page states (made-up display states through MenuScreen::debug_show_ble_variant)
+        {"Menu: Bluetooth on, advertising", [](UIManager& u) { menu(u, 2); u.menu_screen.debug_show_ble_variant(0); }, 2},
+        {"Menu: Bluetooth on, connected", [](UIManager& u) { menu(u, 2); u.menu_screen.debug_show_ble_variant(1); }, 2},
+        {"Menu: Bluetooth GaggiMate link listening", [](UIManager& u) { menu(u, 2); u.menu_screen.debug_show_ble_variant(2); }, 2},
+        {"Menu: Bluetooth GaggiMate link linked", [](UIManager& u) { menu(u, 2); u.menu_screen.debug_show_ble_variant(3); }, 2},
+        {"Menu: Bluetooth off", [](UIManager& u) { menu(u, 2); u.menu_screen.debug_show_ble_variant(4); }, 2},
     };
     *count = sizeof(kScenarios) / sizeof(kScenarios[0]);
     return kScenarios;

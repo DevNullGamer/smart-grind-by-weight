@@ -4,6 +4,7 @@
 #include "../../logging/grind_logging.h"
 #include "../../system/statistics_manager.h"
 #include "../../hardware/hardware_manager.h"
+#include "../ble_status_view.h"
 #include "../generated/screens.h"
 #include "grinding_screen.h"
 #include "../event_bridge_lvgl.h"
@@ -52,9 +53,9 @@ void MenuScreen::create_menu_ui() {
 
     LOG_BLE("[%lums MENU] Creating menu UI\n", millis());
 
-    // The frame (header with back button and title, content container), the root list and the Display, Grind
-    // Settings and Hardware board pages come from eez/ui.eez-project (chg029-M1, M2); the other sub-pages are
-    // still built by hand
+    // The frame (header with back button and title, content container), the root list and the Bluetooth, Display,
+    // Grind Settings, Hardware board and Logs & Data pages come from eez/ui.eez-project (chg029-M1 to M3); the other
+    // sub-pages are still built by hand
     create_screen_menu_frame();
     screen = adopt_eez_panel(objects.menu_frame, objects.menu_frame_panel, lv_screen_active());
     lv_obj_set_hidden(screen, true);  // the menu starts hidden; show() reveals it
@@ -70,6 +71,8 @@ void MenuScreen::create_menu_ui() {
     nav_.set_frame(title_label, content);
     nav_.register_page(MenuPage::ROOT, root_panel);
 
+    create_screen_menu_bluetooth();
+    nav_.register_page(MenuPage::BLUETOOTH, adopt_eez_panel(objects.menu_bluetooth, objects.menu_bluetooth_panel, content));
     create_screen_menu_display();
     nav_.register_page(MenuPage::DISPLAY_PAGE, adopt_eez_panel(objects.menu_display, objects.menu_display_panel, content));
     create_screen_menu_grind();
@@ -77,15 +80,17 @@ void MenuScreen::create_menu_ui() {
     create_screen_menu_board();
     nav_.register_page(MenuPage::BOARD, adopt_eez_panel(objects.menu_board, objects.menu_board_panel, content));
     board_status_label = objects.menu_board_status_value;
+    create_screen_menu_data();
+    nav_.register_page(MenuPage::DATA, adopt_eez_panel(objects.menu_data, objects.menu_data_panel, content));
     bind_setting_widgets();
+    bind_bluetooth_widgets();
+    bind_data_widgets();
 
     nav_.build_column_pages();  // the pages that are still hand-built get a plain scrolling column
 
     create_info_page(nav_.panel(MenuPage::INFO));
-    create_bluetooth_page(nav_.panel(MenuPage::BLUETOOTH));
     create_wifi_page(nav_.panel(MenuPage::WIFI));
     create_scale_page(nav_.panel(MenuPage::SCALE));
-    create_data_page(nav_.panel(MenuPage::DATA));
     create_stats_page(nav_.panel(MenuPage::STATS));
     create_diagnostics_page(nav_.panel(MenuPage::DIAGNOSTICS));
 
@@ -213,6 +218,52 @@ void MenuScreen::debug_open_page(int index) {
         lv_obj_scroll_to_y(shown, 0, LV_ANIM_OFF);
         lv_obj_scroll_to_y(lv_obj_get_parent(shown), 0, LV_ANIM_OFF);
     }
+}
+
+// Made-up Bluetooth states for the demo scenarios (display only; the page applies them as it applies the real state)
+void MenuScreen::debug_show_ble_variant(int index) {
+    if (!screen || index < 0 || index >= kDebugBleVariantCount) return;
+
+    BleStatusInput in;
+    in.tx_preset = BleTxPreset::TX_MEDIUM;
+    switch (index) {
+        case 0:  // Bluetooth on, nobody connected
+            in.link_mode = BleLinkMode::FULL;
+            in.enabled = true;
+            in.timeout_remaining_ms = 25UL * 60UL * 1000UL;
+            in.tx_known = true;
+            in.tx_dbm = 9;
+            break;
+        case 1:  // Bluetooth on, a client connected
+            in.link_mode = BleLinkMode::FULL;
+            in.enabled = true;
+            in.connected = true;
+            in.timeout_remaining_ms = 24UL * 60UL * 1000UL;
+            in.rssi_known = true;
+            in.rssi_dbm = -62;
+            in.tx_known = true;
+            in.tx_dbm = 9;
+            break;
+        case 2:  // GaggiMate link on, no client yet
+            in.link_mode = BleLinkMode::LINK_ONLY;
+            in.tx_known = true;
+            in.tx_dbm = 9;
+            break;
+        case 3:  // GaggiMate link, handshake done
+            in.link_mode = BleLinkMode::LINK_ONLY;
+            in.connected = true;
+            in.link_handshaken = true;
+            in.rssi_known = true;
+            in.rssi_dbm = -71;
+            in.tx_known = true;
+            in.tx_dbm = 9;
+            break;
+        default:  // everything off: no read-back, the chosen preset shows
+            break;
+    }
+    BleStatusView view;
+    ble_status_view_build(in, &view);
+    apply_ble_status_view(view);
 }
 
 bool MenuScreen::debug_scroll_step(int dir) {

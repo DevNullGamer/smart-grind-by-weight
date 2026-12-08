@@ -1,4 +1,4 @@
-// MenuScreen: Logs & Data and Lifetime Stats pages.
+// MenuScreen: Logs & Data (the layout is the project page menu_data) and Lifetime Stats pages.
 #include "menu_screen.h"
 #include <Arduino.h>
 #include "../../config/constants.h"
@@ -7,32 +7,20 @@
 #include "../../system/statistics_manager.h"
 #include "../event_bridge_lvgl.h"
 #include "../components/blocking_overlay.h"
+#include "../generated/screens.h"
 #include "menu_widgets.h"
 
 
 using namespace menu_ui;
 
-void MenuScreen::create_data_page(lv_obj_t* parent) {
-    init_column_page(parent);
+// Slots of the Logs & Data page (the Logging switch is a table row, menu_bindings.cpp binds it)
+void MenuScreen::bind_data_widgets() {
+    sessions_label = objects.menu_data_sessions_value;
+    events_label = objects.menu_data_events_value;
+    measurements_label = objects.menu_data_metrics_value;
+    purge_button = objects.menu_data_btn_purge;
+    reset_button = objects.menu_data_btn_reset;
 
-    create_description_label(parent, "Saved grind logs stored on the grinder for export/analysis.");
-
-    create_setting_toggle_row(parent, ToggleSetting::LOGGING);
-
-    // Log data section
-    create_separator(parent, "Log Data");
-    create_data_label(parent, "Sessions:", &sessions_label);
-    create_data_label(parent, "Events:", &events_label);
-    create_data_label(parent, "Metrics:", &measurements_label);
-
-    // Reset separator
-    create_separator(parent, "Reset");
-
-    purge_button = create_button(parent, "Purge Logs", lv_color_hex(THEME_COLOR_WARNING));
-    lv_obj_set_style_margin_bottom(purge_button, 10, 0);
-    reset_button = create_button(parent, "Factory Reset", lv_color_hex(THEME_COLOR_ERROR));
-
-    // Register events for the buttons (done here because widgets are created lazily)
     using ET = EventBridgeLVGL::EventType;
     bind_event(purge_button, LV_EVENT_CLICKED, ET::MENU_PURGE);
     bind_event(reset_button, LV_EVENT_CLICKED, ET::MENU_RESET);

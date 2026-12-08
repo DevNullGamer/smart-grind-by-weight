@@ -19,7 +19,9 @@ enum ScreensEnum {
     SCREEN_ID_MENU_DISPLAY = 6,
     SCREEN_ID_MENU_GRIND = 7,
     SCREEN_ID_MENU_BOARD = 8,
-    _SCREEN_ID_LAST = 8
+    SCREEN_ID_MENU_BLUETOOTH = 9,
+    SCREEN_ID_MENU_DATA = 10,
+    _SCREEN_ID_LAST = 10
 };
 
 typedef struct _objects_t {
@@ -31,6 +33,8 @@ typedef struct _objects_t {
     lv_obj_t *menu_display;
     lv_obj_t *menu_grind;
     lv_obj_t *menu_board;
+    lv_obj_t *menu_bluetooth;
+    lv_obj_t *menu_data;
     lv_obj_t *ota_failed_panel;
     lv_obj_t *ota_failed_title;
     lv_obj_t *ota_failed_message;
@@ -112,6 +116,28 @@ typedef struct _objects_t {
     lv_obj_t *menu_board_rg_board_override_opt1_label;
     lv_obj_t *menu_board_rg_board_override_opt2;
     lv_obj_t *menu_board_rg_board_override_opt2_label;
+    lv_obj_t *menu_bluetooth_panel;
+    lv_obj_t *menu_bluetooth_sw_enabled_label;
+    lv_obj_t *menu_bluetooth_sw_enabled;
+    lv_obj_t *menu_bluetooth_sw_ble_startup_label;
+    lv_obj_t *menu_bluetooth_sw_ble_startup;
+    lv_obj_t *menu_bluetooth_sw_jgbw_link_label;
+    lv_obj_t *menu_bluetooth_sw_jgbw_link;
+    lv_obj_t *menu_bluetooth_status;
+    lv_obj_t *menu_bluetooth_timer;
+    lv_obj_t *menu_bluetooth_signal_value;
+    lv_obj_t *menu_bluetooth_tx_value;
+    lv_obj_t *menu_bluetooth_sl_ble_tx_power_label;
+    lv_obj_t *menu_bluetooth_sl_ble_tx_power;
+    lv_obj_t *menu_bluetooth_btn_remove_dose;
+    lv_obj_t *menu_data_panel;
+    lv_obj_t *menu_data_sw_logging_label;
+    lv_obj_t *menu_data_sw_logging;
+    lv_obj_t *menu_data_sessions_value;
+    lv_obj_t *menu_data_events_value;
+    lv_obj_t *menu_data_metrics_value;
+    lv_obj_t *menu_data_btn_purge;
+    lv_obj_t *menu_data_btn_reset;
 } objects_t;
 
 extern objects_t objects;
@@ -139,6 +165,12 @@ void tick_screen_menu_grind();
 
 void create_screen_menu_board();
 void tick_screen_menu_board();
+
+void create_screen_menu_bluetooth();
+void tick_screen_menu_bluetooth();
+
+void create_screen_menu_data();
+void tick_screen_menu_data();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

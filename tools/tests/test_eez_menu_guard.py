@@ -58,11 +58,12 @@ KINDS = {
     "radio": ("RadioSetting", "radio_slot", "rg", "LVGLContainerWidget", "kRadioDefs"),
 }
 
-# Enumerators whose page is not an EEZ page yet (their case returns `nullptr`; the hand-built page creates the widget).
-# Remove an entry in the batch that converts its page (M3: Bluetooth and Logs & Data).
+# Enumerators whose page is not an EEZ page yet (their case returns `nullptr`; a hand-built page creates the widget).
+# Empty since M3 (Bluetooth and Logs & Data were the last): every table row sits on an EEZ page. The mechanism stays
+# (fixture tests below) for a row added before its page converts; an entry must be removed in the batch that converts it.
 PENDING_BINDINGS = {
-    "toggle": {"BLE_STARTUP", "LOGGING", "JGBW_LINK"},
-    "slider": {"BLE_TX_POWER"},
+    "toggle": set(),
+    "slider": set(),
     "radio": set(),
 }
 NULLPTR = "nullptr"

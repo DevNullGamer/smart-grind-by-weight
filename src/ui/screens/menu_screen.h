@@ -12,6 +12,7 @@
 #include "menu_nav.h"
 
 class GrindingScreen;  // Forward declaration
+struct BleStatusView;  // ui/ble_status_view.h
 
 class MenuScreen {
 private:
@@ -122,6 +123,9 @@ public:
     void update_info(const WeightSensor* weight_sensor, unsigned long uptime_ms, size_t free_heap);
     void update_diagnostics(WeightSensor* weight_sensor);
     void update_ble_status();
+    // Shows a Bluetooth page state (texts, visibilities, Enabled switch); update_ble_status() builds it from the
+    // BluetoothManager, the screen demo from a made-up state (ui/ble_status_view.h)
+    void apply_ble_status_view(const BleStatusView& view);
     // Shows the Bluetooth page row that removes the GaggiMate profile (Profile Dose) only while one exists
     void set_dose_profile_row_visible(bool profile_exists);
     void refresh_statistics(bool show_overlay = true);
@@ -189,6 +193,10 @@ public:
     void debug_open_page(int index);
     // Scrolls the shown page by about one screen (dir > 0 down, dir < 0 up); false when it is already at that end
     bool debug_scroll_step(int dir);
+    // Shows made-up Bluetooth states on the Bluetooth page (display only; nothing touches the Bluetooth stack):
+    // 0 on and advertising, 1 on and connected, 2 GaggiMate link listening, 3 GaggiMate link linked, 4 off
+    static constexpr int kDebugBleVariantCount = 5;
+    void debug_show_ble_variant(int index);
 #endif
 
 private:
@@ -196,23 +204,22 @@ private:
     bool is_page_current(MenuPage page) const;  // menu visible and `page` is the one on screen
     void on_page_changed(MenuPage page);        // page-entry duties (statistics, scale, WiFi window)
     void create_info_page(lv_obj_t* parent);
-    void create_bluetooth_page(lv_obj_t* parent);
+    // Take the named widgets of the Bluetooth and Logs & Data pages from the project (the table rows are bound by
+    // bind_setting_widgets()) and wire their events
+    void bind_bluetooth_widgets();  // menu_screen_bluetooth.cpp
+    void bind_data_widgets();       // menu_screen_data.cpp
     // Binds the table-driven widgets of the EEZ pages (menu_bindings.cpp): finds each widget by its identifier, sets
     // the slider range and touch area, wires the events and fills setting_*_[] (a null slot is a page still hand-built)
     void bind_setting_widgets();
     void bind_setting_toggle(ToggleSetting id, lv_obj_t* toggle);                         // menu_screen_settings.cpp
     void bind_setting_slider(SliderSetting id, lv_obj_t* slider, lv_obj_t* label);        // menu_screen_settings.cpp
     void bind_setting_radio(RadioSetting id, lv_obj_t* group);                            // menu_screen_settings.cpp
-    // Label + switch row / label + slider row of a table-driven setting on a hand-built page (menu_screen_settings.cpp)
-    void create_setting_toggle_row(lv_obj_t* parent, ToggleSetting id);
-    void create_setting_slider_row(lv_obj_t* parent, SliderSetting id);
     void create_scale_page(lv_obj_t* parent);
     void create_wifi_page(lv_obj_t* parent);
     void apply_wifi_update_toggles();  // Receive / Confirm switch states and greying (menu_screen_wifi.cpp)
     void update_wifi_firmware();       // Firmware section: Latest row, buttons, notice (menu_screen_wifi.cpp)
     // Opens/closes the BLE provisioning window to match "WiFi page is the current page of the visible menu"
     void sync_wifi_provisioning_window();
-    void create_data_page(lv_obj_t* parent);
     void create_stats_page(lv_obj_t* parent);
     void create_diagnostics_page(lv_obj_t* parent);
 };

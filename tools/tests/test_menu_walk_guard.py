@@ -137,7 +137,7 @@ def test_row_page_pattern_catches_a_wrong_page():
 
 # --------------------------------------------------------------------------- every safe table row is walked (chg029-M2)
 
-# Rows the walk deliberately never drives: the GaggiMate link starts the BLE stack, the TX power drives the radio (M3),
+# Rows the walk deliberately never drives: the GaggiMate link starts the BLE stack, the TX power drives the radio,
 # the board override changes which pins the next boot uses
 WALK_SKIPPED_SETTINGS = {
     "ToggleSetting": {"JGBW_LINK"},

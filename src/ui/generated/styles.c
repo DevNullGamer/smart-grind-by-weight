@@ -612,6 +612,114 @@ void remove_style_menu_data_value(lv_obj_t *obj) {
 };
 
 //
+// Style: menu_button
+//
+
+void init_style_menu_button_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_radius(style, 20);
+    lv_style_set_bg_opa(style, LV_OPA_COVER);
+    lv_style_set_bg_color(style, lv_color_hex(0x666666));
+    lv_style_set_text_color(style, lv_color_hex(0xffffff));
+    lv_style_set_text_font(style, &lv_font_montserrat_28);
+    lv_style_set_border_width(style, 0);
+    lv_style_set_pad_left(style, 20);
+    lv_style_set_pad_right(style, 20);
+};
+
+lv_style_t *get_style_menu_button_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_menu_button_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void add_style_menu_button(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_menu_button_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+void remove_style_menu_button(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_menu_button_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+//
+// Style: menu_data_row_stacked
+//
+
+void init_style_menu_data_row_stacked_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_bg_opa(style, LV_OPA_TRANSP);
+    lv_style_set_border_width(style, 0);
+    lv_style_set_pad_left(style, 10);
+    lv_style_set_pad_right(style, 14);
+    lv_style_set_pad_top(style, 2);
+    lv_style_set_pad_bottom(style, 2);
+    lv_style_set_margin_left(style, 0);
+    lv_style_set_margin_top(style, 0);
+    lv_style_set_margin_right(style, 0);
+    lv_style_set_margin_bottom(style, 0);
+    lv_style_set_layout(style, LV_LAYOUT_FLEX);
+    lv_style_set_flex_flow(style, LV_FLEX_FLOW_COLUMN);
+    lv_style_set_flex_main_place(style, LV_FLEX_ALIGN_START);
+    lv_style_set_flex_cross_place(style, LV_FLEX_ALIGN_CENTER);
+    lv_style_set_flex_track_place(style, LV_FLEX_ALIGN_CENTER);
+};
+
+lv_style_t *get_style_menu_data_row_stacked_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_menu_data_row_stacked_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void add_style_menu_data_row_stacked(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_menu_data_row_stacked_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+void remove_style_menu_data_row_stacked(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_menu_data_row_stacked_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+//
+// Style: menu_data_value_stacked
+//
+
+void init_style_menu_data_value_stacked_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_text_font(style, &lv_font_montserrat_24);
+    lv_style_set_text_color(style, lv_color_hex(0xcccccc));
+    lv_style_set_text_align(style, LV_TEXT_ALIGN_RIGHT);
+    lv_style_set_margin_top(style, 4);
+};
+
+lv_style_t *get_style_menu_data_value_stacked_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_menu_data_value_stacked_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void add_style_menu_data_value_stacked(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_menu_data_value_stacked_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+void remove_style_menu_data_value_stacked(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_menu_data_value_stacked_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+//
 //
 //
 
@@ -634,6 +742,9 @@ void add_style(lv_obj_t *obj, int32_t styleIndex) {
         add_style_menu_data_row,
         add_style_menu_data_name,
         add_style_menu_data_value,
+        add_style_menu_button,
+        add_style_menu_data_row_stacked,
+        add_style_menu_data_value_stacked,
     };
     add_style_funcs[styleIndex](obj);
 }
@@ -657,6 +768,9 @@ void remove_style(lv_obj_t *obj, int32_t styleIndex) {
         remove_style_menu_data_row,
         remove_style_menu_data_name,
         remove_style_menu_data_value,
+        remove_style_menu_button,
+        remove_style_menu_data_row_stacked,
+        remove_style_menu_data_value_stacked,
     };
     remove_style_funcs[styleIndex](obj);
 }

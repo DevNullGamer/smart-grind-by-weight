@@ -28,13 +28,6 @@ void MenuScreen::bind_setting_toggle(ToggleSetting id, lv_obj_t* toggle) {
     bind_event(toggle, LV_EVENT_VALUE_CHANGED, setting_toggle_event(id));
 }
 
-// Rows of pages that are not EEZ pages yet (menu_bindings.cpp binds the project's)
-void MenuScreen::create_setting_toggle_row(lv_obj_t* parent, ToggleSetting id) {
-    lv_obj_t* toggle = nullptr;
-    create_toggle_row(parent, toggle_setting_def(id).label, &toggle);
-    bind_setting_toggle(id, toggle);
-}
-
 void MenuScreen::refresh_setting_toggles() {
     for (size_t i = 0; i < TOGGLE_SETTING_COUNT; i++) {
         lv_obj_t* toggle = setting_toggles_[i];
@@ -69,16 +62,6 @@ void MenuScreen::bind_setting_slider(SliderSetting id, lv_obj_t* slider, lv_obj_
     setting_slider_labels_[i] = label;
     bind_event(slider, LV_EVENT_VALUE_CHANGED, setting_slider_event(id, false));
     bind_event(slider, LV_EVENT_RELEASED, setting_slider_event(id, true));
-}
-
-// Rows of pages that are not EEZ pages yet (menu_bindings.cpp binds the project's)
-void MenuScreen::create_setting_slider_row(lv_obj_t* parent, SliderSetting id) {
-    const SliderSettingDef& def = slider_setting_def(id);
-    lv_obj_t* label = nullptr;
-    lv_obj_t* slider = nullptr;
-    create_slider_row(parent, def.row_label, &label, &slider, lv_color_hex(def.color),
-                      static_cast<uint32_t>(def.min), static_cast<uint32_t>(def.max));
-    bind_setting_slider(id, slider, label);
 }
 
 void MenuScreen::set_setting_slider_label(SliderSetting id, int pos) {

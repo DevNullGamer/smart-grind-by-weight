@@ -90,6 +90,21 @@ lv_style_t *get_style_menu_data_value_MAIN_DEFAULT();
 void add_style_menu_data_value(lv_obj_t *obj);
 void remove_style_menu_data_value(lv_obj_t *obj);
 
+// Style: menu_button
+lv_style_t *get_style_menu_button_MAIN_DEFAULT();
+void add_style_menu_button(lv_obj_t *obj);
+void remove_style_menu_button(lv_obj_t *obj);
+
+// Style: menu_data_row_stacked
+lv_style_t *get_style_menu_data_row_stacked_MAIN_DEFAULT();
+void add_style_menu_data_row_stacked(lv_obj_t *obj);
+void remove_style_menu_data_row_stacked(lv_obj_t *obj);
+
+// Style: menu_data_value_stacked
+lv_style_t *get_style_menu_data_value_stacked_MAIN_DEFAULT();
+void add_style_menu_data_value_stacked(lv_obj_t *obj);
+void remove_style_menu_data_value_stacked(lv_obj_t *obj);
+
 #ifdef __cplusplus
 }
 #endif
