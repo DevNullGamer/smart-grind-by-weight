@@ -13,6 +13,7 @@
 
 class GrindingScreen;  // Forward declaration
 struct BleStatusView;  // ui/ble_status_view.h
+struct WifiPageView;   // ui/wifi_page_view.h
 
 class MenuScreen {
 private:
@@ -66,20 +67,25 @@ private:
     lv_obj_t* wifi_signal_label = nullptr;
     lv_obj_t* wifi_name_label = nullptr;
     lv_obj_t* wifi_setup_block = nullptr;      // shown while no credentials are stored
-    lv_obj_t* wifi_ble_warning_label = nullptr;
+    lv_obj_t* wifi_ble_warning_block = nullptr;  // "Turn Bluetooth on first.", inside the setup block
     lv_obj_t* wifi_manage_block = nullptr;     // shown while credentials are stored
     lv_obj_t* wifi_confirm_block = nullptr;    // Confirm description + toggle, hidden while Receive is off
     lv_obj_t* wifi_forget_button = nullptr;
     lv_obj_t* wifi_push_toggle = nullptr;      // "Receive": arms the push endpoint
     lv_obj_t* wifi_confirm_toggle = nullptr;   // "Confirm": every update needs a tap on INSTALL
-    lv_obj_t* wifi_listen_label = nullptr;     // "Listening: <name>.local" while Receive is on and the endpoint runs
+    lv_obj_t* wifi_listen_block = nullptr;     // container of the listening text, shown while Receive is on and the endpoint runs
+    lv_obj_t* wifi_listen_label = nullptr;     // "Listening: <name>.local"
     lv_obj_t* wifi_web_toggle = nullptr;       // "Web": switches the web interface (page and API) on or off
-    lv_obj_t* wifi_web_label = nullptr;        // "Web interface: <name>.local and the IP" while it is on and the server runs
+    lv_obj_t* wifi_web_block = nullptr;        // container of the web text, shown while the web interface is on and the server runs
+    lv_obj_t* wifi_web_label = nullptr;        // "Web interface: <name>.local and the IP"
     // Firmware section (pull update)
     lv_obj_t* wifi_fw_latest_label = nullptr;  // "Latest:" value
     lv_obj_t* wifi_beta_toggle = nullptr;      // include prereleases
     lv_obj_t* wifi_check_button = nullptr;
+    lv_obj_t* wifi_check_label = nullptr;      // caption of the Check button ("Checking..." while it runs)
     lv_obj_t* wifi_install_button = nullptr;   // only visible while a fresh AVAILABLE result exists
+    lv_obj_t* wifi_install_label = nullptr;    // caption of the Install button ("Install v<version>")
+    lv_obj_t* wifi_notice_block = nullptr;     // container of the notice, hidden while there is nothing to say
     lv_obj_t* wifi_fw_notice_label = nullptr;  // refusal / error text under the buttons
     PullFailure wifi_pull_notice = PullFailure::NONE;  // refusal of the user's last tap, expires after UPDATE_PULL_NOTICE_MS
     uint32_t wifi_pull_notice_ms = 0;
@@ -197,6 +203,11 @@ public:
     // 0 on and advertising, 1 on and connected, 2 GaggiMate link listening, 3 GaggiMate link linked, 4 off
     static constexpr int kDebugBleVariantCount = 5;
     void debug_show_ble_variant(int index);
+    // Shows made-up WiFi page states (display only; the radio, the server and the update engine are not touched):
+    // 0 not set up with Bluetooth off, 1 not set up, 2 connecting, 3 connected, 4 connected with Receive and Web on,
+    // 5 waiting to retry, 6 update available, 7 check failed, 8 checking with a refused tap, 9 install failed
+    static constexpr int kDebugWifiVariantCount = 10;
+    void debug_show_wifi_variant(int index);
 #endif
 
 private:
@@ -215,8 +226,11 @@ private:
     void bind_setting_slider(SliderSetting id, lv_obj_t* slider, lv_obj_t* label);        // menu_screen_settings.cpp
     void bind_setting_radio(RadioSetting id, lv_obj_t* group);                            // menu_screen_settings.cpp
     void create_scale_page(lv_obj_t* parent);
-    void create_wifi_page(lv_obj_t* parent);
-    void apply_wifi_update_toggles();  // Receive / Confirm switch states and greying (menu_screen_wifi.cpp)
+    void bind_wifi_widgets();          // takes the named slots of the WiFi page and wires its events (menu_screen_wifi.cpp)
+    void apply_wifi_update_toggles();  // Receive / Confirm switch states and greying from WiFiManager (menu_screen_wifi.cpp)
+    void apply_wifi_toggle_states(const WifiPageView& view);
+    void apply_wifi_view(const WifiPageView& view);       // texts, tones, blocks and the Firmware section of a view
+    void apply_wifi_firmware_view(const PullPageView& view);
     void update_wifi_firmware();       // Firmware section: Latest row, buttons, notice (menu_screen_wifi.cpp)
     // Opens/closes the BLE provisioning window to match "WiFi page is the current page of the visible menu"
     void sync_wifi_provisioning_window();

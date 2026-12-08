@@ -21,7 +21,8 @@ enum ScreensEnum {
     SCREEN_ID_MENU_BOARD = 8,
     SCREEN_ID_MENU_BLUETOOTH = 9,
     SCREEN_ID_MENU_DATA = 10,
-    _SCREEN_ID_LAST = 10
+    SCREEN_ID_MENU_WIFI = 11,
+    _SCREEN_ID_LAST = 11
 };
 
 typedef struct _objects_t {
@@ -35,6 +36,7 @@ typedef struct _objects_t {
     lv_obj_t *menu_board;
     lv_obj_t *menu_bluetooth;
     lv_obj_t *menu_data;
+    lv_obj_t *menu_wifi;
     lv_obj_t *ota_failed_panel;
     lv_obj_t *ota_failed_title;
     lv_obj_t *ota_failed_message;
@@ -138,6 +140,38 @@ typedef struct _objects_t {
     lv_obj_t *menu_data_metrics_value;
     lv_obj_t *menu_data_btn_purge;
     lv_obj_t *menu_data_btn_reset;
+    lv_obj_t *menu_wifi_panel;
+    lv_obj_t *menu_wifi_status_value;
+    lv_obj_t *menu_wifi_network_value;
+    lv_obj_t *menu_wifi_ip_value;
+    lv_obj_t *menu_wifi_signal_value;
+    lv_obj_t *menu_wifi_name_value;
+    lv_obj_t *menu_wifi_setup_block;
+    lv_obj_t *menu_wifi_ble_warning_block;
+    lv_obj_t *menu_wifi_ble_warning_block_text;
+    lv_obj_t *menu_wifi_manage_block;
+    lv_obj_t *menu_wifi_btn_forget;
+    lv_obj_t *menu_wifi_sw_web_label;
+    lv_obj_t *menu_wifi_sw_web;
+    lv_obj_t *menu_wifi_web_block;
+    lv_obj_t *menu_wifi_web_block_text;
+    lv_obj_t *menu_wifi_sw_receive_label;
+    lv_obj_t *menu_wifi_sw_receive;
+    lv_obj_t *menu_wifi_confirm_block;
+    lv_obj_t *menu_wifi_sw_confirm_label;
+    lv_obj_t *menu_wifi_sw_confirm;
+    lv_obj_t *menu_wifi_listen_block;
+    lv_obj_t *menu_wifi_listen_block_text;
+    lv_obj_t *menu_wifi_installed_value;
+    lv_obj_t *menu_wifi_latest_value;
+    lv_obj_t *menu_wifi_sw_beta_label;
+    lv_obj_t *menu_wifi_sw_beta;
+    lv_obj_t *menu_wifi_btn_check;
+    lv_obj_t *menu_wifi_btn_check_label;
+    lv_obj_t *menu_wifi_btn_install;
+    lv_obj_t *menu_wifi_btn_install_label;
+    lv_obj_t *menu_wifi_notice_block;
+    lv_obj_t *menu_wifi_notice_block_text;
 } objects_t;
 
 extern objects_t objects;
@@ -171,6 +205,9 @@ void tick_screen_menu_bluetooth();
 
 void create_screen_menu_data();
 void tick_screen_menu_data();
+
+void create_screen_menu_wifi();
+void tick_screen_menu_wifi();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

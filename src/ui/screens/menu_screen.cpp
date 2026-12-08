@@ -54,7 +54,7 @@ void MenuScreen::create_menu_ui() {
     LOG_BLE("[%lums MENU] Creating menu UI\n", millis());
 
     // The frame (header with back button and title, content container), the root list and the Bluetooth, Display,
-    // Grind Settings, Hardware board and Logs & Data pages come from eez/ui.eez-project (chg029-M1 to M3); the other
+    // Grind Settings, Hardware board, Logs & Data and WiFi pages come from eez/ui.eez-project (chg029-M1 to M4); the other
     // sub-pages are still built by hand
     create_screen_menu_frame();
     screen = adopt_eez_panel(objects.menu_frame, objects.menu_frame_panel, lv_screen_active());
@@ -82,14 +82,16 @@ void MenuScreen::create_menu_ui() {
     board_status_label = objects.menu_board_status_value;
     create_screen_menu_data();
     nav_.register_page(MenuPage::DATA, adopt_eez_panel(objects.menu_data, objects.menu_data_panel, content));
+    create_screen_menu_wifi();
+    nav_.register_page(MenuPage::WIFI, adopt_eez_panel(objects.menu_wifi, objects.menu_wifi_panel, content));
     bind_setting_widgets();
     bind_bluetooth_widgets();
     bind_data_widgets();
+    bind_wifi_widgets();
 
     nav_.build_column_pages();  // the pages that are still hand-built get a plain scrolling column
 
     create_info_page(nav_.panel(MenuPage::INFO));
-    create_wifi_page(nav_.panel(MenuPage::WIFI));
     create_scale_page(nav_.panel(MenuPage::SCALE));
     create_stats_page(nav_.panel(MenuPage::STATS));
     create_diagnostics_page(nav_.panel(MenuPage::DIAGNOSTICS));
@@ -209,6 +211,11 @@ void MenuScreen::debug_open_page(int index) {
 
     // Same path a user takes: root list first, the opened page on top of it
     nav_.show_root();
+    if (index == static_cast<int>(MenuPage::WIFI)) {
+        // A WiFi variant may have left its switch states behind: the plain page shows the (cached) RAM state again
+        apply_wifi_update_toggles();
+        lv_obj_remove_state(wifi_beta_toggle, LV_STATE_CHECKED);
+    }
     if (index > 0) nav_.open(static_cast<MenuPage>(index));
     lv_obj_update_layout(screen);
 

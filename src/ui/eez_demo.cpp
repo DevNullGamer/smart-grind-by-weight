@@ -484,6 +484,18 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
         {"Menu: Bluetooth GaggiMate link listening", [](UIManager& u) { menu(u, 2); u.menu_screen.debug_show_ble_variant(2); }, 2},
         {"Menu: Bluetooth GaggiMate link linked", [](UIManager& u) { menu(u, 2); u.menu_screen.debug_show_ble_variant(3); }, 2},
         {"Menu: Bluetooth off", [](UIManager& u) { menu(u, 2); u.menu_screen.debug_show_ble_variant(4); }, 2},
+
+        // WiFi page states (made-up display states through MenuScreen::debug_show_wifi_variant)
+        {"Menu: WiFi state: not set up, Bluetooth off", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(0); }, 3},
+        {"Menu: WiFi state: not set up", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(1); }, 3},
+        {"Menu: WiFi state: connecting", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(2); }, 3},
+        {"Menu: WiFi state: connected", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(3); }, 3},
+        {"Menu: WiFi state: connected, Receive and Web on", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(4); }, 3},
+        {"Menu: WiFi state: waiting to retry", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(5); }, 3},
+        {"Menu: WiFi state: update available", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(6); }, 3},
+        {"Menu: WiFi state: check failed", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(7); }, 3},
+        {"Menu: WiFi state: checking, tap refused", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(8); }, 3},
+        {"Menu: WiFi state: install failed", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(9); }, 3},
     };
     *count = sizeof(kScenarios) / sizeof(kScenarios[0]);
     return kScenarios;
