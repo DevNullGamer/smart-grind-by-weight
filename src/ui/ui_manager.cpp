@@ -9,6 +9,7 @@
 #include "../controllers/grind_mode_traits.h"
 #include "../controllers/grind_rpm.h"
 #include "menu_walk_debug.h"
+#include "eez_demo.h"
 #include <utility>
 // Static instance pointer for grind event callbacks
 UIManager* UIManager::instance = nullptr;
@@ -49,7 +50,11 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
     create_ui();
 
     // Register controller event hooks now that the UI elements exist
+#if DEBUG_EEZ_SCREEN_DEMO
+    // Screen demo: display-only. No controller binds an event, so no touch can start a grind or change a setting.
+#else
     register_controller_events();
+#endif
 
     refresh_auto_action_settings();
     refresh_ble_tx_power_setting();  // boot: before main() enables Bluetooth
@@ -79,6 +84,10 @@ void UIManager::init(HardwareManager* hw_mgr, StateMachine* sm,
     if (board().variant == BoardVariant::UNKNOWN) {
         show_board_picker();
     }
+
+#if DEBUG_EEZ_SCREEN_DEMO
+    eez_demo_start(this);
+#endif
 }
 
 void UIManager::create_ui() {
@@ -135,6 +144,12 @@ void UIManager::create_ui() {
 
 void UIManager::update() {
     if (!initialized) return;
+
+#if DEBUG_EEZ_SCREEN_DEMO
+    // Screen demo: the screens stay exactly as eez_demo.cpp left them. No controller runs, so nothing is served from
+    // the web panel or the GaggiMate link mailbox, no auto-start is evaluated and the screen never dims.
+    return;
+#endif
 
     // Update diagnostics controller
     if (diagnostics_controller_) {

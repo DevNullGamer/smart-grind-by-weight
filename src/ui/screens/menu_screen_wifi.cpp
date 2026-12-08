@@ -130,10 +130,18 @@ void MenuScreen::sync_wifi_provisioning_window() {
     if (want_open == wifi_page_active) return;
 
     wifi_page_active = want_open;
+#if !DEBUG_EEZ_SCREEN_DEMO
+    // Screen demo: the page opens and closes like any other, but the BLE provisioning window is never opened
     WiFiManager::set_provisioning_window(want_open);
+#endif
     LOG_BLE("[UI] WiFi page %s (provisioning window %s)\n", want_open ? "entered" : "left",
             want_open ? "open" : "closed");
+#if DEBUG_EEZ_SCREEN_DEMO
+    // reload_wifi_page() opens the WiFi namespace read-write (get_ssid); the demo shows the RAM state only
+    if (want_open) update_wifi_page();
+#else
     if (want_open) reload_wifi_page();
+#endif
 }
 
 void MenuScreen::reload_wifi_page() {

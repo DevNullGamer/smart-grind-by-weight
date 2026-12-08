@@ -185,6 +185,10 @@ void MenuScreen::create_menu_ui() {
     }
 
 
+#if DEBUG_EEZ_SCREEN_DEMO
+    root_page = main_page;
+#endif
+
     // Set main page as active (menu will be the landing page)
     lv_menu_set_page(menu, main_page);
 
@@ -255,5 +259,46 @@ bool MenuScreen::is_info_page_current() const { return is_page_current(info_page
 bool MenuScreen::is_diagnostics_page_current() const { return is_page_current(diagnostics_page); }
 bool MenuScreen::is_ble_page_current() const { return is_page_current(bluetooth_page); }
 bool MenuScreen::is_wifi_page_current() const { return is_page_current(wifi_page); }
+
+#if DEBUG_EEZ_SCREEN_DEMO
+void MenuScreen::debug_open_page(int index) {
+    lv_obj_t* const pages[kDebugPageCount] = {nullptr,     info_page,       bluetooth_page, wifi_page,
+                                              display_page, grind_mode_page, board_page,     scale_page,
+                                              data_page,    stats_page,      diagnostics_page};
+    if (!menu || !root_page || index < 0 || index >= kDebugPageCount) return;
+
+    // Same history a user has: root at depth 1, the opened page on top of it
+    lv_menu_set_page(menu, nullptr);  // empty page clears the history
+    lv_menu_set_page(menu, root_page);
+    if (index > 0) lv_menu_set_page(menu, pages[index]);
+    lv_obj_update_layout(menu);
+
+    // A page keeps its scroll position while stored: every scenario starts at the top
+    lv_obj_t* shown = lv_menu_get_cur_main_page(menu);
+    if (shown) {
+        lv_obj_scroll_to_y(shown, 0, LV_ANIM_OFF);
+        lv_obj_scroll_to_y(lv_obj_get_parent(shown), 0, LV_ANIM_OFF);
+    }
+}
+
+bool MenuScreen::debug_scroll_step(int dir) {
+    lv_obj_t* shown = menu ? lv_menu_get_cur_main_page(menu) : nullptr;
+    if (!shown || dir == 0) return false;
+
+    // The page scrolls (init_column_page); its container is tried too for pages that do not
+    lv_obj_t* const candidates[] = {shown, lv_obj_get_parent(shown)};
+    for (lv_obj_t* obj : candidates) {
+        const int32_t room = dir > 0 ? lv_obj_get_scroll_bottom(obj) : lv_obj_get_scroll_top(obj);
+        if (room <= 0) continue;
+        constexpr int32_t kOverlapPx = 60;  // keep the last row of the previous view on screen
+        int32_t step = lv_obj_get_height(obj) - kOverlapPx;
+        if (step < 100) step = 100;
+        if (step > room) step = room;
+        lv_obj_scroll_by(obj, 0, dir > 0 ? -step : step, LV_ANIM_OFF);
+        return true;
+    }
+    return false;
+}
+#endif
 
 LV_DEPRECATIONS_IGNORE_END

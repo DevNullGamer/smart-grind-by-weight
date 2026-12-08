@@ -102,6 +102,9 @@ EventBridgeLVGL::EventType MenuScreen::setting_radio_event(RadioSetting id) {
 
 // Shared by all radio groups: user_data carries the EventType, the controller handler reads the selection
 static void setting_radio_callback(int selected_index, void* user_data) {
+#if DEBUG_EEZ_SCREEN_DEMO
+    return;  // Screen demo: a radio tap changes the look only, never a setting
+#endif
     EventBridgeLVGL::handle_event(
         static_cast<EventBridgeLVGL::EventType>(reinterpret_cast<uintptr_t>(user_data)), nullptr);
 }

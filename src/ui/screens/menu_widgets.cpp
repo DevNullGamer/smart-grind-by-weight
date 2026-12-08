@@ -1,4 +1,5 @@
 #include "menu_widgets.h"
+#include "../../config/constants.h"
 
 // lv_menu is deprecated since LVGL 9.6 (removed in v10); replacing it is tracked separately
 // (chg006 item 23). All deprecation warnings are suppressed in this file, not only lv_menu ones.
@@ -193,6 +194,12 @@ void init_column_page(lv_obj_t* parent) {
 }
 
 void bind_event(lv_obj_t* obj, lv_event_code_t code, EventBridgeLVGL::EventType type) {
+#if DEBUG_EEZ_SCREEN_DEMO
+    // Screen demo: the menu binds navigation only (lv_menu's own page and back events); no action row, setting
+    // widget or button raises an event.
+    (void)obj; (void)code; (void)type;
+    return;
+#endif
     if (!obj) return;
     lv_obj_add_event_cb(obj, EventBridgeLVGL::dispatch_event, code,
                         reinterpret_cast<void*>(static_cast<intptr_t>(type)));

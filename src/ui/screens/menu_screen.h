@@ -26,6 +26,9 @@ private:
     lv_obj_t* scale_page = nullptr;
     lv_obj_t* board_page = nullptr;
     lv_obj_t* wifi_page = nullptr;
+#if DEBUG_EEZ_SCREEN_DEMO
+    lv_obj_t* root_page = nullptr;  // the main list (the demo opens pages without a tap on its rows)
+#endif
 
     // Info tab elements
     lv_obj_t* uptime_label = nullptr;
@@ -183,6 +186,19 @@ public:
     lv_obj_t* get_wifi_beta_toggle() const { return wifi_beta_toggle; }
     lv_obj_t* get_wifi_check_button() const { return wifi_check_button; }
     lv_obj_t* get_wifi_install_button() const { return wifi_install_button; }
+
+#if DEBUG_EEZ_SCREEN_DEMO
+    // Screen demo only (ui/eez_demo.cpp). Opens a page scrolled to the top. lv_menu_set_page() still sends
+    // VALUE_CHANGED, so changing_page_callback runs as on the grinder: statistics refresh (Data and Stats pages,
+    // with the LOADING STATISTICS overlay), scale reset, an unhandled MENU_SCALE_OPEN (log only) and the WiFi
+    // window check (no BLE window in the demo). Nothing writes or drives hardware.
+    // 0 = root list, then Info, Bluetooth, WiFi, Display, Grind Settings, Hardware board, Scale, Logs & Data,
+    // Lifetime Stats, Diagnostics (kDebugPageCount entries). The menu must already be shown.
+    static constexpr int kDebugPageCount = 11;
+    void debug_open_page(int index);
+    // Scrolls the shown page by about one screen (dir > 0 down, dir < 0 up); false when it is already at that end
+    bool debug_scroll_step(int dir);
+#endif
 
 private:
     void create_menu_ui();

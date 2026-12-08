@@ -3,6 +3,7 @@
 #include <functional>
 #include <cstdint>
 #include <memory>
+#include "../config/constants.h"
 #include "../controllers/grind_start_check.h"
 #include "../controllers/motor_test_check.h"
 #include "components/blocking_overlay.h"
@@ -70,6 +71,9 @@ class UIManager {
     friend class WifiUpdateUIController;
     friend class PortalUIController;
     friend class JgbwUIController;
+#if DEBUG_EEZ_SCREEN_DEMO
+    friend class EezDemo;  // bench demo (ui/eez_demo.cpp): sets the display mode and tab only
+#endif
 
 private:
     HardwareManager* hardware_manager = nullptr;

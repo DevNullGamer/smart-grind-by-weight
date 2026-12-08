@@ -81,6 +81,18 @@
     #error "DEBUG_GRINDER_DEADMAN_AUTORUN is for the deadman-test env only (needs DEBUG_GRINDER_DEADMAN_TEST=1)"
 #endif
 
+// Screen demo (bench aid for the EEZ Studio conversion, chg029, ui/eez_demo.cpp). When 1, the UI is display-only:
+// the controllers' events are not registered, UIManager::update() does nothing, the grinder is locked out, and the
+// BOOT button (short = next, long = back) or serial (n, p, r, l, <number>) steps through a fixed list of scenarios of
+// every screen, printing "[EEZ-DEMO] n/N <name>". Nothing is written to NVS. Only the ...-eez-demo env sets it.
+// Override with build flag.
+#ifndef DEBUG_EEZ_SCREEN_DEMO
+    #define DEBUG_EEZ_SCREEN_DEMO 0
+#endif
+#if DEBUG_EEZ_SCREEN_DEMO && (DEBUG_RMT_PULSE_SELFTEST || DEBUG_GRINDER_DEADMAN_TEST || DEBUG_GRINDER_DEADMAN_AUTORUN || DEBUG_BLE_ENABLE_STRESS || DEBUG_WIFI_HEAP_SPIKE || DEBUG_WIFI_DEV_CREDS || DEBUG_MENU_WALK || DEBUG_PULL_AUTORUN || DEBUG_BOOT_FAIL_TEST || DEBUG_UPDATE_PROMPT_AUTOREPLY || DEBUG_ENABLE_LOADCELL_MOCK)
+    #error "DEBUG_EEZ_SCREEN_DEMO is for the eez-demo env only (it cannot be combined with the other debug envs' flags)"
+#endif
+
 // Menu walk (bench test harness, ui/menu_walk_debug.cpp). ~8 s after boot an lv_timer opens every menu page, drives
 // every setting widget through its real LVGL event, checks NVS with an independent raw Preferences read and logs
 // "[MENUWALK]" lines. It writes NVS on the device (restores it afterwards) and switches the UI state: bench boards
@@ -88,15 +100,8 @@
 #ifndef DEBUG_MENU_WALK
     #define DEBUG_MENU_WALK 0
 #endif
-#if DEBUG_MENU_WALK && (DEBUG_RMT_PULSE_SELFTEST || DEBUG_GRINDER_DEADMAN_TEST || DEBUG_BLE_ENABLE_STRESS || DEBUG_WIFI_HEAP_SPIKE || DEBUG_WIFI_DEV_CREDS)
+#if DEBUG_MENU_WALK && (DEBUG_RMT_PULSE_SELFTEST || DEBUG_GRINDER_DEADMAN_TEST || DEBUG_BLE_ENABLE_STRESS || DEBUG_WIFI_HEAP_SPIKE || DEBUG_WIFI_DEV_CREDS || DEBUG_EEZ_SCREEN_DEMO)
     #error "DEBUG_MENU_WALK is for the menu-walk env only (it cannot be combined with the other debug envs' flags)"
-#endif
-
-// OTA update failed screen demo (bench aid for the EEZ Studio pilot, chg028). When 1, setup() does not read the
-// expected-version marker and boots straight into OTA_UPDATE_FAILED with the fixed build "123". NVS is not
-// touched, and OK returns to READY as in the real flow. Only the ...-eez-pilot env sets it. Override with build flag.
-#ifndef DEBUG_OTA_FAILED_SCREEN_DEMO
-    #define DEBUG_OTA_FAILED_SCREEN_DEMO 0
 #endif
 
 // Core debug logging settings
