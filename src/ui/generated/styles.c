@@ -720,6 +720,52 @@ void remove_style_menu_data_value_stacked(lv_obj_t *obj) {
 };
 
 //
+// Style: progress_arc
+//
+
+void init_style_progress_arc_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_arc_color(style, lv_color_hex(0x333333));
+    lv_style_set_arc_width(style, 12);
+};
+
+lv_style_t *get_style_progress_arc_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_progress_arc_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void init_style_progress_arc_INDICATOR_DEFAULT(lv_style_t *style) {
+    lv_style_set_arc_color(style, lv_color_hex(0xff3d00));
+    lv_style_set_arc_width(style, 12);
+};
+
+lv_style_t *get_style_progress_arc_INDICATOR_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_progress_arc_INDICATOR_DEFAULT(style);
+    }
+    return style;
+};
+
+void add_style_progress_arc(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_progress_arc_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_add_style(obj, get_style_progress_arc_INDICATOR_DEFAULT(), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+};
+
+void remove_style_progress_arc(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_progress_arc_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_remove_style(obj, get_style_progress_arc_INDICATOR_DEFAULT(), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+};
+
+//
 //
 //
 
@@ -745,6 +791,7 @@ void add_style(lv_obj_t *obj, int32_t styleIndex) {
         add_style_menu_button,
         add_style_menu_data_row_stacked,
         add_style_menu_data_value_stacked,
+        add_style_progress_arc,
     };
     add_style_funcs[styleIndex](obj);
 }
@@ -771,6 +818,7 @@ void remove_style(lv_obj_t *obj, int32_t styleIndex) {
         remove_style_menu_button,
         remove_style_menu_data_row_stacked,
         remove_style_menu_data_value_stacked,
+        remove_style_progress_arc,
     };
     remove_style_funcs[styleIndex](obj);
 }

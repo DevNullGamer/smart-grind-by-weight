@@ -3,54 +3,27 @@
 #include <lvgl.h>
 #include <Arduino.h>
 #include <utility>
+#include "../generated/screens.h"
 #include "../ui_helpers.h"
 
 // Static instance
 BlockingOperationOverlay* BlockingOperationOverlay::g_instance = nullptr;
 
 void BlockingOperationOverlay::init() {
-    // Create overlay (initially hidden)
-    overlay = lv_obj_create(lv_screen_active());
-    lv_obj_set_size(overlay, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_bg_color(overlay, lv_color_hex(THEME_COLOR_BACKGROUND), 0);
-    lv_obj_set_style_bg_opa(overlay, THEME_OPACITY_OVERLAY, 0);
-    lv_obj_set_style_border_width(overlay, 0, 0);
-    lv_obj_set_style_pad_all(overlay, 0, 0);
-    lv_obj_center(overlay);
-    
+    // The layout comes from eez/ui.eez-project (page "blocking_overlay", chg029): full-screen overlay, centred
+    // message with "Please Wait...", and the STOP button (a child of the overlay so it is reachable while the
+    // overlay swallows all other touches; hidden unless show_with_stop() is used). The message width (240) is set
+    // at run time in show_and_execute() and show_with_stop(), as before.
+    create_screen_blocking_overlay();
+
+    overlay = adopt_eez_panel(objects.blocking_overlay, objects.blocking_overlay_panel);
+    label = objects.blocking_overlay_message;
+    stop_button = objects.blocking_overlay_stop_button;
+
     // Ensure overlay is always on top by moving to foreground
     lv_obj_move_to_index(overlay, -1);
 
-    lv_obj_t* content = lv_obj_create(overlay);
-    lv_obj_set_style_bg_opa(content, LV_OPA_TRANSP, 0);
-    lv_obj_set_size(content, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_border_width(content, 0, 0);
-    lv_obj_set_style_pad_all(content, 0, 0);
-    lv_obj_set_style_pad_gap(content, 5, 0);
-    lv_obj_center(content);
-
-    lv_obj_set_layout(content, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(content, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    
-    // Create main label
-    label = lv_label_create(content);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_32, 0);
-    lv_obj_set_style_text_color(label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-
-    lv_obj_t * wait_label = lv_label_create(content);
-    lv_label_set_text(wait_label, "Please Wait...");
-    lv_obj_set_style_text_font(wait_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(wait_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
-    lv_obj_set_style_text_align(wait_label, LV_TEXT_ALIGN_CENTER, 0);
-    
-    // STOP button (hidden unless show_with_stop() is used); a child of the overlay so it is
-    // reachable while the overlay swallows all other touches
-    stop_button = create_button(overlay, "STOP", lv_color_hex(THEME_COLOR_ERROR), 200, 70, &lv_font_montserrat_28);
-    lv_obj_align(stop_button, LV_ALIGN_BOTTOM_MID, 0, -40);
     lv_obj_add_event_cb(stop_button, stop_button_cb, LV_EVENT_CLICKED, this);
-    lv_obj_set_hidden(stop_button, true);
     stop_callback = nullptr;
 
     // Hide initially

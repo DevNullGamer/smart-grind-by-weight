@@ -25,7 +25,10 @@ enum ScreensEnum {
     SCREEN_ID_MENU_INFO = 12,
     SCREEN_ID_MENU_STATS = 13,
     SCREEN_ID_MENU_DIAG = 14,
-    _SCREEN_ID_LAST = 14
+    SCREEN_ID_OTA_PROGRESS = 15,
+    SCREEN_ID_BLOCKING_OVERLAY = 16,
+    SCREEN_ID_GRIND_ARC = 17,
+    _SCREEN_ID_LAST = 17
 };
 
 typedef struct _objects_t {
@@ -43,6 +46,9 @@ typedef struct _objects_t {
     lv_obj_t *menu_info;
     lv_obj_t *menu_stats;
     lv_obj_t *menu_diag;
+    lv_obj_t *ota_progress;
+    lv_obj_t *blocking_overlay;
+    lv_obj_t *grind_arc;
     lv_obj_t *ota_failed_panel;
     lv_obj_t *ota_failed_title;
     lv_obj_t *ota_failed_message;
@@ -206,6 +212,22 @@ typedef struct _objects_t {
     lv_obj_t *menu_diag_noise_level_value;
     lv_obj_t *menu_diag_calibration_hint;
     lv_obj_t *menu_diag_motor_latency_value;
+    lv_obj_t *ota_progress_panel;
+    lv_obj_t *ota_progress_title;
+    lv_obj_t *ota_progress_arc;
+    lv_obj_t *ota_progress_percentage_font56;
+    lv_obj_t *ota_progress_status;
+    lv_obj_t *blocking_overlay_panel;
+    lv_obj_t *blocking_overlay_content;
+    lv_obj_t *blocking_overlay_message;
+    lv_obj_t *blocking_overlay_wait;
+    lv_obj_t *blocking_overlay_stop_button;
+    lv_obj_t *blocking_overlay_stop_label;
+    lv_obj_t *grind_arc_panel;
+    lv_obj_t *grind_arc_profile;
+    lv_obj_t *grind_arc_target;
+    lv_obj_t *grind_arc_arc;
+    lv_obj_t *grind_arc_weight_font56;
 } objects_t;
 
 extern objects_t objects;
@@ -251,6 +273,15 @@ void tick_screen_menu_stats();
 
 void create_screen_menu_diag();
 void tick_screen_menu_diag();
+
+void create_screen_ota_progress();
+void tick_screen_ota_progress();
+
+void create_screen_blocking_overlay();
+void tick_screen_blocking_overlay();
+
+void create_screen_grind_arc();
+void tick_screen_grind_arc();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

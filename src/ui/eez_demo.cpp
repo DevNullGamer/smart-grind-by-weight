@@ -496,6 +496,18 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
         {"Menu: WiFi state: check failed", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(7); }, 3},
         {"Menu: WiFi state: checking, tap refused", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(8); }, 3},
         {"Menu: WiFi state: install failed", [](UIManager& u) { menu(u, 3); u.menu_screen.debug_show_wifi_variant(9); }, 3},
+
+        // Arc family stress states (chg029 Batch 2): long and wide texts through the converted arc and overlay layouts
+        {"OTA progress: long status text", [](UIManager& u) { ota(u, false, 12, "Receiving update, keep the grinder powered and do not touch the screen"); }, -1},
+        {"Overlay: long message wraps (CALIBRATING)", [](UIManager& u) { overlay(u, "CALIBRATING THE SCALE, PLEASE DO NOT TOUCH THE GRINDER", false); }, -1},
+        {"Overlay: long message with STOP button", [](UIManager& u) { overlay(u, "MOTOR RUNNING, STOP THE TEST WITH THE BUTTON BELOW\n2.4 s", true); }, -1},
+        {"Grind: long profile name and target text",
+         [](UIManager& u) {
+             grind(u, UIState::GRINDING, GrindMode::WEIGHT, "A LONG PROFILE NAME", 18.0f, 8.4f, 47,
+                   "Target: 18.0g with a long note that wraps");
+         }, -1},
+        {"Grind: three-digit weight, 87 percent",
+         [](UIManager& u) { grind(u, UIState::GRINDING, GrindMode::WEIGHT, "CUSTOM", 120.0f, 104.5f, 87, nullptr); }, -1},
     };
     *count = sizeof(kScenarios) / sizeof(kScenarios[0]);
     return kScenarios;

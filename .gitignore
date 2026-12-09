@@ -33,3 +33,6 @@ tools/web-flasher/firmware/
 
 # Claude Code agent worktrees and local settings
 .claude/worktrees/
+
+# EEZ Studio per-user editor layout
+eez/*-ui-state

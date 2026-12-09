@@ -46,8 +46,11 @@ MENU_PAGE_PREFIXES = {
 PAGE_PREFIXES.update(MENU_PAGE_PREFIXES)
 
 # Converted screens must not build widgets in C++ (layout has one source of truth: the project). Allowlist of
-# (source file name -> create calls that stay hand-written as a documented fix-up). Empty until a batch needs one.
-WIDGET_CREATE_ALLOWLIST = {}
+# (source file name -> create calls that stay hand-written as a documented fix-up).
+WIDGET_CREATE_ALLOWLIST = {
+    # a timer, not a widget: the overlay runs show_and_execute()'s operation 100 ms after it is shown
+    "blocking_overlay.cpp": {"lv_timer_create"},
+}
 WIDGET_CREATE = re.compile(r"\blv_\w+_create\s*\(")
 # Hand-written builder helpers (they wrap lv_*_create) are forbidden in converted screens as well
 HELPER_HEADERS = (UI_SRC / "ui_helpers.h", UI_SRC / "screens" / "menu_widgets.h")
@@ -497,3 +500,181 @@ def test_helper_builders_are_forbidden_in_converted_screens(tmp_path):
         assert widget_construction_problems([dirty]), call
     commented = _fake_source(tmp_path, "// create_button(p, 1);\nvoid f(){}")
     assert widget_construction_problems([commented]) == []
+
+
+# --------------------------------------------------------------------------- (8) chg029 Batch 2: arc family
+
+# 56 and 60 pt fonts cannot come out of Studio's headless export (probe P1, decision F-B): the label carries a stand-in
+# size in the project, its identifier ends in _font56 / _font60, and the owning screen sets the real font after adopt.
+CUSTOM_FONT_ID = re.compile(r"_font(56|60)$")
+# The arc recipe of OTAScreen and GrindingScreenArc (theme.h): 200 px, 12 px track (TRACK) and indicator (PRIMARY)
+ARC_PAGES = ("ota_progress", "grind_arc")
+ARC_WIDTH_PX = 12
+# Style calls the three screens of this batch may make after adopt (unplanned drift fails). Run-time text and
+# visibility calls are not style calls and are not listed.
+POST_ADOPT_STYLE_CALLS = {
+    "ota_screen.cpp": {"lv_obj_remove_style", "lv_obj_set_style_text_font"},
+    "grinding_screen_arc.cpp": {"lv_obj_remove_style", "lv_obj_set_style_text_font"},
+    "blocking_overlay.cpp": set(),
+}
+STYLE_CALL = re.compile(r"\b(lv_obj_(?:remove_style|add_style|set_style_\w+)|lv_obj_set_size|lv_obj_align|lv_obj_center)\s*\(")
+
+
+def _widgets(node):
+    """Every widget dict (type LVGL*) below `node`, depth first."""
+    found = []
+    if isinstance(node, dict):
+        if str(node.get("type", "")).startswith("LVGL"):
+            found.append(node)
+        for value in node.values():
+            found.extend(_widgets(value))
+    elif isinstance(node, list):
+        for item in node:
+            found.extend(_widgets(item))
+    return found
+
+
+def _page_widgets(name, data=None):
+    page = next(p for p in (data or _project())["userPages"] if p["name"] == name)
+    return {w["identifier"]: w for w in _widgets(page["components"][0]["children"]) if w.get("identifier")}
+
+
+def custom_font_problems(data=None, files_by_page=None):
+    """Every *_font56/_font60 widget needs `member = objects.<id>;` and `lv_obj_set_style_text_font(member, &lv_font_montserrat_NN, ..)`
+    in the single source that adopts its page; the project holds only a stand-in size (an enabled font)."""
+    data = data or _project()
+    names = [p["name"] for p in data["userPages"]]
+    files_by_page = files_by_page or converted_screen_files(names)
+    problems = []
+    for name in names:
+        for ident, widget in _page_widgets(name, data).items():
+            match = CUSTOM_FONT_ID.search(ident)
+            if not match:
+                continue
+            size = match.group(1)
+            files = files_by_page.get(name, [])
+            if len(files) != 1:
+                problems.append(f"{ident}: expected one source adopting page {name!r}")
+                continue
+            code = _strip_comments(files[0].read_text(encoding="utf-8"))
+            member = re.search(rf"\b(\w+)\s*=\s*objects\.{ident}\s*;", code)
+            if not member:
+                problems.append(f"{files[0].name}: never copies objects.{ident} into a member")
+            elif not re.search(
+                rf"\blv_obj_set_style_text_font\(\s*{member.group(1)}\s*,\s*&lv_font_montserrat_{size}\s*,", code
+            ):
+                problems.append(f"{files[0].name}: {member.group(1)} ({ident}) needs lv_obj_set_style_text_font(.., &lv_font_montserrat_{size}, ..)")
+            font = widget.get("localStyles", {}).get("definition", {}).get("MAIN", {}).get("DEFAULT", {}).get("text_font")
+            if font not in ("MONTSERRAT_32", "MONTSERRAT_36"):
+                problems.append(f"{ident}: project stand-in font {font!r} is not an enabled size")
+    return problems
+
+
+def test_custom_fonts_are_set_in_cpp_and_never_generated():
+    assert custom_font_problems() == []
+    assert not used_fonts(_generated_code()) & {56, 60}, "56/60 pt must stay in C++ (probe P1)"
+    assert any(CUSTOM_FONT_ID.search(i) for page in ARC_PAGES for i in _page_widgets(page)), "no *_font56 label; guard vacuous"
+
+
+def test_custom_font_guard_catches_mutations(tmp_path):
+    data = {"userPages": [{"name": "x", "components": [{"type": "LVGLScreenWidget", "children": [
+        {"type": "LVGLContainerWidget", "identifier": "x_panel", "children": [
+            {"type": "LVGLLabelWidget", "identifier": "x_value_font56",
+             "localStyles": {"definition": {"MAIN": {"DEFAULT": {"text_font": "MONTSERRAT_36"}}}}}]}]}]}]}
+    good = _fake_source(tmp_path, "void f(){ w = objects.x_value_font56; lv_obj_set_style_text_font(w, &lv_font_montserrat_56, 0); }")
+    assert custom_font_problems(data, {"x": [good]}) == []
+    wrong_size = _fake_source(tmp_path, "void f(){ w = objects.x_value_font56; lv_obj_set_style_text_font(w, &lv_font_montserrat_36, 0); }")
+    assert custom_font_problems(data, {"x": [wrong_size]})
+    missing = _fake_source(tmp_path, "void f(){ w = objects.x_value_font56; }")
+    assert custom_font_problems(data, {"x": [missing]})
+    other = _fake_source(tmp_path, "void f(){ w = objects.x_other; lv_obj_set_style_text_font(w, &lv_font_montserrat_56, 0); }")
+    assert custom_font_problems(data, {"x": [other]})
+
+
+def _theme_arc_style():
+    style = next(s for s in _project()["lvglStyles"]["styles"] if s["name"] == "progress_arc")
+    return style["definition"]["definition"]
+
+
+def test_progress_arc_style_equals_theme_and_has_no_knob():
+    definition = _theme_arc_style()
+    theme = theme_colors()
+    assert set(definition) == {"MAIN", "INDICATOR"}, "the knob is removed in C++; the shared style must not style it"
+    assert int(definition["MAIN"]["DEFAULT"]["arc_color"].lstrip("#"), 16) == theme["THEME_COLOR_TRACK"]
+    assert int(definition["INDICATOR"]["DEFAULT"]["arc_color"].lstrip("#"), 16) == theme["THEME_COLOR_PRIMARY"]
+    assert definition["MAIN"]["DEFAULT"]["arc_width"] == definition["INDICATOR"]["DEFAULT"]["arc_width"] == ARC_WIDTH_PX
+
+
+def test_progress_arcs_follow_the_recipe():
+    diameter = define_value(THEME_H, "THEME_PROGRESS_ARC_DIAMETER_PX")
+    for page in ARC_PAGES:
+        arcs = [w for w in _page_widgets(page).values() if w["type"] == "LVGLArcWidget"]
+        assert len(arcs) == 1, page
+        arc = arcs[0]
+        assert arc["useStyle"] == "progress_arc"
+        assert (arc["width"], arc["height"], arc["widthUnit"], arc["heightUnit"]) == (diameter, diameter, "px", "px")
+        assert (arc["rangeMin"], arc["rangeMax"], arc["value"]) == (0, 100, 0)
+        assert not arc.get("clickableFlag") and "CLICKABLE" not in arc["widgetFlags"].split("|")
+        assert not arc.get("useAngle")
+        assert "KNOB" not in arc.get("localStyles", {}).get("definition", {})
+
+
+def test_progress_arc_knob_is_removed_in_cpp_after_adopt():
+    for name, fixups in POST_ADOPT_STYLE_CALLS.items():
+        code = _strip_comments(next(UI_SRC.rglob(name)).read_text(encoding="utf-8"))
+        calls = {m.group(1) for m in STYLE_CALL.finditer(code)}
+        assert calls <= fixups, f"{name}: unplanned style calls {sorted(calls - fixups)} (layout belongs in the project)"
+        if "lv_obj_remove_style" in fixups:
+            assert re.search(r"lv_obj_remove_style\(\s*progress_arc\s*,\s*nullptr\s*,\s*LV_PART_KNOB\s*\)", code), name
+
+
+def test_ota_progress_panel_is_inert_and_outside_the_layout():
+    panel = _page_widgets("ota_progress")["ota_progress_panel"]
+    assert not panel["clickableFlag"] and "CLICKABLE" not in panel["widgetFlags"].split("|")
+    assert "IGNORE_LAYOUT" in panel["widgetFlags"].split("|")
+    assert (panel["width"], panel["widthUnit"], panel["height"], panel["heightUnit"]) == (100, "%", 80, "%")
+    code = _strip_comments((UI_SRC / "screens" / "ota_screen.cpp").read_text(encoding="utf-8"))
+    assert "lv_obj_align" not in code and "lv_obj_set_size" not in code, "size and alignment come from the project"
+
+
+def test_grind_arc_click_contract_with_the_controller():
+    widgets = _page_widgets("grind_arc")
+    panel = widgets["grind_arc_panel"]
+    assert panel["clickableFlag"] is True, "GrindingUIController attaches the layout-toggle click to this panel"
+    assert (panel["width"], panel["widthUnit"], panel["height"], panel["heightUnit"]) == (100, "%", 80, "%")
+    direct = [c for c in panel["children"] if str(c.get("type", "")).startswith("LVGL")]
+    assert [c["identifier"] for c in direct] == ["grind_arc_profile", "grind_arc_target", "grind_arc_arc"]
+    for child in direct:
+        assert not child.get("clickableFlag") and "CLICKABLE" not in child["widgetFlags"].split("|"), child["identifier"]
+    assert "get_arc_screen_obj" in (UI_SRC / "screens" / "grinding_screen.h").read_text(encoding="utf-8")
+
+
+def test_blocking_overlay_allowlist_is_limited_to_the_timer(tmp_path):
+    assert WIDGET_CREATE_ALLOWLIST["blocking_overlay.cpp"] == {"lv_timer_create"}
+    overlay_dir = tmp_path / "fake"
+    overlay_dir.mkdir()
+    ok = overlay_dir / "blocking_overlay.cpp"
+    ok.write_text("void f(){ t = lv_timer_create(cb, 100, nullptr); }", encoding="utf-8")
+    assert widget_construction_problems([ok], set()) == []
+    for call in ("lv_obj_create(p)", "lv_label_create(p)", "lv_button_create(p)"):
+        ok.write_text(f"void f(){{ lv_timer_create(cb, 100, nullptr); x = {call}; }}", encoding="utf-8")
+        problems = widget_construction_problems([ok], set())
+        assert len(problems) == 1 and call.split("(")[0] in problems[0], (call, problems)
+
+
+def test_blocking_overlay_matches_the_theme():
+    widgets = _page_widgets("blocking_overlay")
+    panel = widgets["blocking_overlay_panel"]
+    main = panel["localStyles"]["definition"]["MAIN"]["DEFAULT"]
+    assert define_value(THEME_H, "THEME_OPACITY_OVERLAY") == 204  # LV_OPA_80
+    assert main["bg_opa"] == "LV_OPA_80", "THEME_OPACITY_OVERLAY (204) is LV_OPA_80"
+    assert int(main["bg_color"].lstrip("#"), 16) == theme_colors()["THEME_COLOR_BACKGROUND"]
+    stop = widgets["blocking_overlay_stop_button"]
+    assert stop["hiddenFlag"] is True, "STOP is hidden unless show_with_stop() is used"
+    assert (stop["width"], stop["height"]) == (200, 70)
+    assert int(stop["localStyles"]["definition"]["MAIN"]["DEFAULT"]["bg_color"].lstrip("#"), 16) == theme_colors()["THEME_COLOR_ERROR"]
+    # the STOP button is a child of the overlay panel, not of the content container (reachable while the overlay swallows touches)
+    assert stop in panel["children"]
+    code = _strip_comments((UI_SRC / "components" / "blocking_overlay.cpp").read_text(encoding="utf-8"))
+    assert re.search(r"lv_obj_add_event_cb\(\s*stop_button\s*,\s*stop_button_cb\s*,\s*LV_EVENT_CLICKED", code)
+    assert "lv_obj_move_to_index(overlay, -1)" in code

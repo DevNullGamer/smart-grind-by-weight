@@ -105,6 +105,12 @@ lv_style_t *get_style_menu_data_value_stacked_MAIN_DEFAULT();
 void add_style_menu_data_value_stacked(lv_obj_t *obj);
 void remove_style_menu_data_value_stacked(lv_obj_t *obj);
 
+// Style: progress_arc
+lv_style_t *get_style_progress_arc_MAIN_DEFAULT();
+lv_style_t *get_style_progress_arc_INDICATOR_DEFAULT();
+void add_style_progress_arc(lv_obj_t *obj);
+void remove_style_progress_arc(lv_obj_t *obj);
+
 #ifdef __cplusplus
 }
 #endif
