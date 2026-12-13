@@ -65,7 +65,10 @@ ALLOWED_RECEIVER_SUFFIX = "_screen"
 ALLOWED_FREE_CALLS = {"lv_obj_add_state", "lv_color_hex", "lv_timer_create", "millis", "digitalRead", "pinMode",
                       "snprintf", "sizeof", "static_cast", "tick", "table", "announce", "go_to", "next", "back", "list",
                       "help", "poll_button", "poll_serial", "start", "eez_demo_start", "getInstance", "for", "if",
-                      "switch", "while", "return"}
+                      "switch", "while", "return",
+                      # chg029 batch 5 rebuild loop: read-only heap counters, a layout pass, the loop's two lambdas
+                      "heap_caps_get_free_size", "heap_caps_get_largest_free_block", "lv_obj_update_layout",
+                      "log_heap", "rebuild_once"}
 
 # (receiver, name) pairs that are derived-forbidden names but intended: lock_out is the safety call;
 # set_failure_info only sets the text of the Update Failed screen; the blocking overlay is a display (its STOP

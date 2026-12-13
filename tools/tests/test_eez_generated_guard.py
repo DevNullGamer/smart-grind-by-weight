@@ -32,6 +32,7 @@ PAGE_PREFIXES = {
     "edit": "edit",
     "calibration": "calibration",
     "autotune": "autotune",
+    "ready_profile": "ready_profile",
 }
 
 # chg029-M: the Menu pages. Not in the project until their batch lands; page_structure_problems tolerates a registered
@@ -44,12 +45,17 @@ MENU_PAGE_PREFIXES = {
     )
 }
 PAGE_PREFIXES.update(MENU_PAGE_PREFIXES)
+# Non-menu pages adopted into a parent other than the active screen
+TARGET_PARENT_PAGES = {"ready_profile"}
 
 # Converted screens must not build widgets in C++ (layout has one source of truth: the project). Allowlist of
 # (source file name -> create calls that stay hand-written as a documented fix-up).
 WIDGET_CREATE_ALLOWLIST = {
     # a timer, not a widget: the overlay runs show_and_execute()'s operation 100 ms after it is shown
     "blocking_overlay.cpp": {"lv_timer_create"},
+    # chg029 Batch 5: ReadyScreen keeps its tabview, the tab bar structure and the MENU page; only the profile pages
+    # come from the project (test_ready_screen_builds_only_the_tabs_in_cpp pins this list)
+    "ready_screen.cpp": {"lv_obj_create", "lv_tabview_create", "lv_label_create"},
 }
 WIDGET_CREATE = re.compile(r"\blv_\w+_create\s*\(")
 # Hand-written builder helpers (they wrap lv_*_create) are forbidden in converted screens as well
@@ -229,8 +235,10 @@ def adopt_problems(page_names, files_by_page):
         prefix = PAGE_PREFIXES[name]
         if "create_screens" in code:
             problems.append(f"{files[0].name}: calls create_screens")
-        # menu pages must use the target-parent form adopt_eez_panel(screen, panel, parent); other pages may use either
-        parent_arg = r"(,\s*[^,()]+(\([^()]*\))?[^,()]*)" if name in MENU_PAGE_PREFIXES else r"(,\s*[^,()]+(\([^()]*\))?[^,()]*)?"
+        # menu pages and the Ready profile page (adopted into a tab) must use the target-parent form
+        # adopt_eez_panel(screen, panel, parent); other pages may use either
+        needs_parent = name in MENU_PAGE_PREFIXES or name in TARGET_PARENT_PAGES
+        parent_arg = r"(,\s*[^,()]+(\([^()]*\))?[^,()]*)" if needs_parent else r"(,\s*[^,()]+(\([^()]*\))?[^,()]*)?"
         if not re.search(
             rf"\badopt_eez_panel\(\s*objects\.{name}\s*,\s*objects\.{prefix}_panel\s*{parent_arg}\)",
             code,
@@ -487,7 +495,8 @@ def test_adopt_helper_has_target_parent_variant_and_null_safe_second_call():
 
 def test_builder_helpers_are_listed_from_headers():
     names = builder_helper_names()
-    assert {"create_button", "create_profile_label", "create_data_label"} <= names
+    assert {"create_button", "create_data_label"} <= names
+    assert "create_profile_label" not in names, "removed in chg029 Batch 5 (ReadyScreen uses the ready_profile page)"
     assert "create_dual_button_row" not in names, "removed in chg029 Batch 4 (no caller left)"
     assert {"create_separator", "create_toggle_row", "create_slider_row", "create_block"} <= names
 
@@ -496,7 +505,7 @@ def test_helper_builders_are_forbidden_in_converted_screens(tmp_path):
     clean = _fake_source(tmp_path, "void f(){ set_label_text_if_changed(l, \"x\"); create_screen_confirm(); }")
     assert widget_construction_problems([clean]) == []
     for call in ("create_button(p, \"x\")", "create_data_label(p, \"a\", &b)",
-                 "create_profile_label (p, &a, &b)", "create_toggle_row(p, \"t\", &o)"):
+                 "create_toggle_row(p, \"t\", &o)"):
         dirty = _fake_source(tmp_path, f"void f(){{ {call}; }}")
         assert widget_construction_problems([dirty]), call
     commented = _fake_source(tmp_path, "// create_button(p, 1);\nvoid f(){}")
@@ -720,7 +729,7 @@ def test_edit_and_calibration_buttons_follow_the_old_dual_row_recipe():
             assert widgets[row]["useStyle"] == "dialog_row", row
 
 
-def test_edit_label_block_follows_create_profile_label():
+def test_edit_label_block_follows_the_profile_label_recipe():
     widgets = _page_widgets("edit")
     theme = theme_colors()
     block = widgets["edit_profile_block"]
@@ -843,3 +852,87 @@ def test_autotune_has_no_widget_construction_left():
     code = _strip_comments((UI_SRC / "screens" / "autotune_screen.cpp").read_text(encoding="utf-8"))
     assert "lv_textarea_create" not in code and "create_dual_button_row" not in code
     assert "lv_obj_align_to" not in code, "the console position is absolute in the project"
+
+
+# --------------------------------------------------------------------------- (11) chg029 Batch 5: Ready profile page
+
+READY_PROFILE_SLOTS = {"name_label": "ready_profile_name", "weight_label": "ready_profile_weight_font60",
+                       "grind_label": "ready_profile_grind"}
+
+
+def _ready_profile_function(code):
+    """Body of ReadyScreen::create_profile_page()."""
+    return code.split("void ReadyScreen::create_profile_page(", 1)[1].split("\n}\n", 1)[0]
+
+
+def _ready_code():
+    return _strip_comments((UI_SRC / "screens" / "ready_screen.cpp").read_text(encoding="utf-8"))
+
+
+def test_ready_profile_page_follows_the_old_profile_label_recipe():
+    widgets = _page_widgets("ready_profile")
+    theme = theme_colors()
+    panel = widgets["ready_profile_panel"]
+    main = _local(panel)
+    assert (panel["width"], panel["widthUnit"], panel["heightUnit"]) == (100, "%", "content")
+    assert main["layout"] == "FLEX" and main["flex_flow"] == "COLUMN"
+    assert (main["flex_main_place"], main["flex_cross_place"], main["flex_track_place"]) == ("START", "CENTER", "CENTER")
+    assert main["bg_opa"] == "LV_OPA_TRANSP" and main["border_width"] == 0
+    assert all(main[key] == 0 for key in ("pad_left", "pad_top", "pad_right", "pad_bottom", "pad_row", "pad_column"))
+    assert [c["identifier"] for c in panel["children"]] == list(READY_PROFILE_SLOTS.values())
+    name, weight, grind = (widgets[i] for i in READY_PROFILE_SLOTS.values())
+    assert (_local(name)["text_font"], _hex(_local(name)["text_color"])) == ("MONTSERRAT_32", theme["THEME_COLOR_SECONDARY"])
+    assert _hex(_local(weight)["text_color"]) == theme["THEME_COLOR_TEXT_PRIMARY"]
+    assert (_local(grind)["text_font"], _local(grind)["text_align"]) == ("MONTSERRAT_24", "CENTER")
+    assert _hex(_local(grind)["text_color"]) == theme["THEME_COLOR_TEXT_SECONDARY"]
+    assert grind["hiddenFlag"] is True and grind["longMode"] == "CLIP" and (grind["width"], grind["widthUnit"]) == (100, "%")
+    # the long-press handler is attached to the weight label and the name is tapped too: both are clickable
+    for label in (name, weight):
+        assert label["clickableFlag"] is True and "CLICKABLE" in label["widgetFlags"].split("|")
+    assert not grind.get("clickableFlag") and "CLICKABLE" not in grind["widgetFlags"].split("|")
+
+
+def test_ready_profile_page_equals_the_edit_profile_block():
+    """The Edit screen's profile block is the same recipe; both must stay in step (the two screens show one profile)."""
+    ready, edit = _page_widgets("ready_profile"), _page_widgets("edit")
+    pairs = (("ready_profile_panel", "edit_profile_block"), ("ready_profile_name", "edit_profile"),
+             ("ready_profile_weight_font60", "edit_weight_font60"), ("ready_profile_grind", "edit_grind"))
+    for ready_id, edit_id in pairs:
+        assert _local(ready[ready_id]) == _local(edit[edit_id]), (ready_id, edit_id)
+
+
+def test_ready_screen_instantiates_the_page_once_per_tab_and_copies_slots_at_once():
+    code = _ready_code()
+    assert len(re.findall(r"\bcreate_screen_ready_profile\s*\(", code)) == 1
+    body = _ready_profile_function(code)
+    assert body.index("create_screen_ready_profile(") < body.index("adopt_eez_panel(")
+    assert re.search(r"adopt_eez_panel\(\s*objects\.ready_profile\s*,\s*objects\.ready_profile_panel\s*,\s*parent\s*\)", body)
+    copies = {m.group(1): m.group(2) for m in re.finditer(r"lv_obj_t\*\s+(\w+)\s*=\s*objects\.(ready_profile_\w+)\s*;", body)}
+    assert copies == READY_PROFILE_SLOTS, copies
+    # `objects` is overwritten by the next tab's call: nothing may read it outside this function after the copies
+    outside = code.replace(body, "")
+    assert "objects.ready_profile" not in outside
+    last_copy = max(body.index(f"= objects.{ident};") for ident in READY_PROFILE_SLOTS.values())
+    assert "objects.ready_profile" not in body[last_copy + 40:], "read a slot after the copies"
+    assert re.search(r"weight_labels\[profile_index\]\s*=\s*weight_label\s*;", body)
+    assert re.search(r"grind_labels\[profile_index\]\s*=\s*grind_label\s*;", body)
+
+
+def test_ready_screen_builds_only_the_tabs_in_cpp():
+    assert WIDGET_CREATE_ALLOWLIST["ready_screen.cpp"] == {"lv_obj_create", "lv_tabview_create", "lv_label_create"}
+    code = _ready_code()
+    assert "create_profile_label" not in code
+    body = _ready_profile_function(code)
+    assert not WIDGET_CREATE.search(body), "the profile page is built by the project, not in create_profile_page()"
+    style_calls = {m.group(1) for m in STYLE_CALL.finditer(body)}
+    # the 60 pt font (F-B) and the tab's own flex layout (the tab is a LVGL tabview page, not part of the project)
+    assert style_calls == {"lv_obj_set_style_text_font", "lv_obj_set_style_pad_gap"}, f"fix-ups: {sorted(style_calls)}"
+    assert re.search(r"lv_obj_set_style_text_font\(\s*weight_label\s*,\s*&lv_font_montserrat_60\s*,", body)
+    # tab labels stay in create(), the grind line toggle stays hand-written
+    assert 'tab_names[USER_PROFILE_COUNT] = {"Single", "Double", "Custom", "Profile"}' in code
+    assert "lv_obj_is_hidden(label) == show_line" in code
+
+
+def test_ready_profile_page_leaves_clickability_to_the_project():
+    body = _ready_profile_function(_ready_code())
+    assert "lv_obj_set_clickable" not in body, "the name and weight labels are clickable in the project"

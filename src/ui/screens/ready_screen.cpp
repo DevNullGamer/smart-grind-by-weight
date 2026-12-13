@@ -2,6 +2,7 @@
 #include <Arduino.h>
 #include "../../config/constants.h"
 #include "../../controllers/grind_mode_traits.h"
+#include "../generated/screens.h"
 #include "../ui_helpers.h"
 
 void ReadyScreen::create(bool with_dose_page) {
@@ -77,15 +78,26 @@ void ReadyScreen::create_profile_page(lv_obj_t* parent, int profile_index, const
     lv_obj_set_flex_align(parent, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_gap(parent, 0, 0);
 
-    lv_obj_t* name_label;
-    (void)create_profile_label(parent, &name_label, &weight_labels[profile_index], &grind_labels[profile_index]);
+    // The page layout comes from eez/ui.eez-project (page "ready_profile", chg029): name, weight and grind line in
+    // one column. The generated builder runs once per profile page and overwrites its slots in `objects` each time,
+    // so every pointer is copied out right here. The name and weight labels are clickable in the project.
+    create_screen_ready_profile();
+    adopt_eez_panel(objects.ready_profile, objects.ready_profile_panel, parent);
+
+    lv_obj_t* name_label = objects.ready_profile_name;
+    lv_obj_t* weight_label = objects.ready_profile_weight_font60;
+    lv_obj_t* grind_label = objects.ready_profile_grind;
+    weight_labels[profile_index] = weight_label;
+    grind_labels[profile_index] = grind_label;
+
+    // Studio has no 60 pt font (the project carries a 36 pt stand-in): set the real one here
+    lv_obj_set_style_text_font(weight_label, &lv_font_montserrat_60, 0);
+
     lv_label_set_text(name_label, profile_name);
-    lv_obj_set_clickable(name_label, true);
-    
+
     char weight_text[16];
     snprintf(weight_text, sizeof(weight_text), SYS_WEIGHT_DISPLAY_FORMAT, weight);
-    lv_label_set_text(weight_labels[profile_index], weight_text);
-    lv_obj_set_clickable(weight_labels[profile_index], true);
+    lv_label_set_text(weight_label, weight_text);
 }
 
 void ReadyScreen::create_menu_page(lv_obj_t* parent) {

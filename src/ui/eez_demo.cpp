@@ -25,6 +25,7 @@
 
 #include <Arduino.h>
 #include <cstdio>
+#include <esp_heap_caps.h>
 #include "../hardware/hardware_manager.h"
 #include "components/blocking_overlay.h"
 #include "ui_manager.h"
@@ -55,6 +56,7 @@ public:
     static void calibration(UIManager& ui, CalibrationStep step);
     static void autotune_console(UIManager& ui, int lines);
     static void menu(UIManager& ui, int page);
+    static void ready_rebuild_loop(UIManager& ui, int count);
 
 private:
     static const Scenario* table(size_t* count);
@@ -255,6 +257,37 @@ void EezDemo::menu(UIManager& ui, int page) {
     } else if (sensor && page == 10) {
         ui.menu_screen.update_diagnostics(sensor);
     }
+}
+
+// Leak check for the generated READY profile page (chg029 batch 5): ReadyUIController::sync_pages() rebuilds the READY
+// screen at run time, and every rebuild builds each profile page from the generated builder (a temporary screen that
+// adopt_eez_panel deletes again). The loop alternates with and without the PROFILE page, ends where it started and logs
+// the free heap before, after a warm-up rebuild and after `count` rebuilds. Display-only: no event, motor or NVS path.
+void EezDemo::ready_rebuild_loop(UIManager& ui, int count) {
+    ready(ui, 0, GrindMode::WEIGHT, false);
+    const bool start_with_dose_page = ui.ready_screen.has_dose_page();
+    auto log_heap = [](const char* stage) {
+        Serial.printf("[HEAP] ready rebuild %s: internal free %u, largest block %u, PSRAM free %u, PSRAM largest block %u\n",
+                      stage, static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                      static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
+                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
+                      static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)));
+    };
+    auto rebuild_once = [&ui](bool with_dose_page) {
+        ui.ready_screen.rebuild(with_dose_page);
+        lv_obj_update_layout(ui.ready_screen.get_screen());  // the layout pass allocates like a real frame
+    };
+
+    log_heap("before");
+    rebuild_once(!start_with_dose_page);  // warm-up: first use of the builder may allocate once (caches, screen list)
+    rebuild_once(start_with_dose_page);
+    log_heap("after warm-up");
+    for (int i = 0; i < count; i++) {
+        rebuild_once(i % 2 == 0);
+    }
+    rebuild_once(start_with_dose_page);
+    log_heap("after loop");
+    Serial.printf("[EEZ-DEMO] ready rebuild loop: %d rebuilds done (compare the three [HEAP] lines)\n", count);
 }
 
 //------------------------------------------------------------------------------
@@ -565,6 +598,32 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
                  "The scale reading stayed flat during every pulse, the verification run was aborted twice and "
                  "the motor never produced a measurable grounds weight");
          }, -1},
+
+        // Ready profile page (chg029 batch 5): grind line shown on a page that normally has none, the PROFILE page
+        // without its line, widest texts, and the rebuild leak check (watch the three [HEAP] lines on serial)
+        {"Ready: SINGLE page with a grind line",
+         [](UIManager& u) {
+             ready(u, 0, GrindMode::WEIGHT, false);
+             u.ready_screen.update_grind_size_text(0, "Grind: 14.5 um\n600 rpm");
+         }, -1},
+        {"Ready: PROFILE page without a grind line",
+         [](UIManager& u) {
+             ready(u, 3, GrindMode::WEIGHT, true);
+             u.ready_screen.update_grind_size_text(USER_DOSE_PROFILE_INDEX, "");
+         }, -1},
+        {"Ready: PROFILE page, grind line shown then hidden again",
+         [](UIManager& u) {
+             ready(u, 3, GrindMode::WEIGHT, true);
+             u.ready_screen.update_grind_size_text(USER_DOSE_PROFILE_INDEX, "Grind: 14.5 um\n600 rpm");
+             u.ready_screen.update_grind_size_text(USER_DOSE_PROFILE_INDEX, nullptr);
+         }, -1},
+        {"Ready: CUSTOM page, three-digit weight",
+         [](UIManager& u) {
+             ready(u, 2, GrindMode::WEIGHT, false);
+             const float values[USER_PROFILE_COUNT] = {18.0f, 36.0f, 120.5f, 18.0f};
+             u.ready_screen.update_profile_values(values, GrindMode::WEIGHT);
+         }, -1},
+        {"Ready: rebuild loop x50 (heap check on serial)", [](UIManager& u) { ready_rebuild_loop(u, 50); }, -1},
     };
     *count = sizeof(kScenarios) / sizeof(kScenarios[0]);
     return kScenarios;
