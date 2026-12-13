@@ -165,6 +165,35 @@ def test_every_mapped_setter_is_emitted():
     assert not set(export.FLAG_SETTERS) & export.FLAGS_WITHOUT_SETTER
 
 
+# --------------------------------------------------------------------------- label long modes
+
+
+@pytest.mark.parametrize("old,new", [
+    ("LV_LABEL_LONG_WRAP", "LV_LABEL_LONG_MODE_WRAP"),
+    ("LV_LABEL_LONG_DOT", "LV_LABEL_LONG_MODE_DOTS"),
+    ("LV_LABEL_LONG_CLIP", "LV_LABEL_LONG_MODE_CLIP"),
+    ("LV_LABEL_LONG_SCROLL", "LV_LABEL_LONG_MODE_SCROLL"),
+    ("LV_LABEL_LONG_SCROLL_CIRCULAR", "LV_LABEL_LONG_MODE_SCROLL_CIRCULAR"),
+])
+def test_long_modes_are_renamed(old, new):
+    assert export.normalise_long_modes(f"lv_label_set_long_mode(o, {old});") == f"lv_label_set_long_mode(o, {new});"
+
+
+def test_long_modes_scroll_circular_not_split():
+    out = export.normalise_long_modes("a LV_LABEL_LONG_SCROLL_CIRCULAR b LV_LABEL_LONG_SCROLL c")
+    assert out == "a LV_LABEL_LONG_MODE_SCROLL_CIRCULAR b LV_LABEL_LONG_MODE_SCROLL c"
+
+
+def test_long_modes_new_names_untouched():
+    text = "LV_LABEL_LONG_MODE_DOTS LV_LABEL_LONG_MODE_WRAP LV_LABEL_LONG_MODE_SCROLL_CIRCULAR"
+    assert export.normalise_long_modes(text) == text
+
+
+def test_long_modes_second_pass_changes_nothing():
+    once = export.normalise_long_modes("LV_LABEL_LONG_DOT LV_LABEL_LONG_SCROLL_CIRCULAR LV_LABEL_LONG_WRAP")
+    assert export.normalise_long_modes(once) == once
+
+
 # --------------------------------------------------------------------------- theme colours
 
 THEME = """\

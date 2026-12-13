@@ -610,7 +610,7 @@
                           "flex_grow": 1,
                           "layout": "FLEX",
                           "flex_flow": "COLUMN",
-                          "flex_main_place": "CENTER",
+                          "flex_main_place": "START",
                           "flex_cross_place": "CENTER",
                           "flex_track_place": "CENTER"
                         }
@@ -620,6 +620,7 @@
                   "groupIndex": 0,
                   "clickableFlag": true,
                   "containerVersion": 1,
+                  "flagScrollbarMode": "auto",
                   "flagScrollDirection": "ver",
                   "identifier": "confirm_message_container"
                 },
@@ -1082,7 +1083,7 @@
                           "flex_grow": 1,
                           "layout": "FLEX",
                           "flex_flow": "COLUMN",
-                          "flex_main_place": "CENTER",
+                          "flex_main_place": "START",
                           "flex_cross_place": "CENTER",
                           "flex_track_place": "CENTER"
                         }
@@ -1092,6 +1093,7 @@
                   "groupIndex": 0,
                   "clickableFlag": true,
                   "containerVersion": 1,
+                  "flagScrollbarMode": "auto",
                   "flagScrollDirection": "ver",
                   "identifier": "purge_confirm_message_container"
                 },
@@ -7570,7 +7572,15 @@
                       "disabledStateType": "literal",
                       "states": "",
                       "localStyles": {
-                        "objID": "5a40b88e-1845-5b30-a0c9-af642eecda5b"
+                        "objID": "5a40b88e-1845-5b30-a0c9-af642eecda5b",
+                        "definition": {
+                          "MAIN": {
+                            "DEFAULT": {
+                              "text_font": "MONTSERRAT_24",
+                              "flex_grow": 1
+                            }
+                          }
+                        }
                       },
                       "groupIndex": 0,
                       "text": "GaggiMate link",
@@ -16748,7 +16758,7 @@
               "left": 0,
               "top": 0,
               "width": 100,
-              "height": 80,
+              "height": 100,
               "customInputs": [],
               "customOutputs": [],
               "style": {
@@ -16984,8 +16994,8 @@
                       "pad_top": 20,
                       "pad_right": 20,
                       "pad_bottom": 20,
-                      "pad_row": 30,
-                      "pad_column": 30,
+                      "pad_row": 20,
+                      "pad_column": 20,
                       "layout": "FLEX",
                       "flex_flow": "COLUMN",
                       "flex_main_place": "CENTER",
@@ -17420,8 +17430,8 @@
                   "type": "LVGLLabelWidget",
                   "left": 0,
                   "top": 0,
-                  "width": 0,
-                  "height": 32,
+                  "width": 100,
+                  "height": 35,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -17434,8 +17444,8 @@
                   "eventHandlers": [],
                   "leftUnit": "px",
                   "topUnit": "px",
-                  "widthUnit": "content",
-                  "heightUnit": "content",
+                  "widthUnit": "%",
+                  "heightUnit": "px",
                   "children": [],
                   "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
                   "hiddenFlagType": "literal",
@@ -17449,7 +17459,8 @@
                       "MAIN": {
                         "DEFAULT": {
                           "text_font": "MONTSERRAT_32",
-                          "text_color": "#aaaaaa"
+                          "text_color": "#aaaaaa",
+                          "text_align": "CENTER"
                         }
                       }
                     }
@@ -17457,7 +17468,7 @@
                   "groupIndex": 0,
                   "text": "DOUBLE",
                   "textType": "literal",
-                  "longMode": "WRAP",
+                  "longMode": "DOT",
                   "recolor": false,
                   "clickableFlag": false,
                   "identifier": "grind_arc_profile"
@@ -17467,8 +17478,8 @@
                   "type": "LVGLLabelWidget",
                   "left": 0,
                   "top": 0,
-                  "width": 200,
-                  "height": 32,
+                  "width": 100,
+                  "height": 54,
                   "customInputs": [],
                   "customOutputs": [],
                   "style": {
@@ -17481,8 +17492,8 @@
                   "eventHandlers": [],
                   "leftUnit": "px",
                   "topUnit": "px",
-                  "widthUnit": "px",
-                  "heightUnit": "content",
+                  "widthUnit": "%",
+                  "heightUnit": "px",
                   "children": [],
                   "widgetFlags": "CLICK_FOCUSABLE|GESTURE_BUBBLE|PRESS_LOCK|SCROLLABLE|SCROLL_CHAIN_HOR|SCROLL_CHAIN_VER|SCROLL_ELASTIC|SCROLL_MOMENTUM|SCROLL_WITH_ARROW|SNAPPABLE",
                   "hiddenFlagType": "literal",
@@ -17505,7 +17516,7 @@
                   "groupIndex": 0,
                   "text": "Target: 18.0g",
                   "textType": "literal",
-                  "longMode": "WRAP",
+                  "longMode": "DOT",
                   "recolor": false,
                   "clickableFlag": false,
                   "identifier": "grind_arc_target"
@@ -17637,8 +17648,8 @@
                       "pad_top": 20,
                       "pad_right": 20,
                       "pad_bottom": 20,
-                      "pad_row": 30,
-                      "pad_column": 30,
+                      "pad_row": 16,
+                      "pad_column": 16,
                       "layout": "FLEX",
                       "flex_flow": "COLUMN",
                       "flex_main_place": "CENTER",

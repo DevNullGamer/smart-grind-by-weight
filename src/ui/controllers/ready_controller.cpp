@@ -24,11 +24,14 @@ void ReadyUIController::refresh_profiles() {
     }
     ui_manager_->ready_screen.update_profile_values(values, ui_manager_->current_mode);
 
-    // Grind size and rpm lines per profile page (hidden until one exists). Event-driven like the values, not per frame.
+    // Grind size and rpm line (hidden until one exists). Only the dose profile carries one (chg029 F1), so the other
+    // pages always get "". Event-driven like the values, not per frame.
     for (int i = 0; i < USER_PROFILE_COUNT; ++i) {
-        char text[GRIND_SIZE_TEXT_BUF];
-        grind_info_format(text, sizeof(text), ui_manager_->profile_controller->get_grind_size(i),
-                          ui_manager_->profile_controller->get_grind_rpm(i));
+        char text[GRIND_SIZE_TEXT_BUF] = "";
+        if (i == USER_DOSE_PROFILE_INDEX) {
+            grind_info_format(text, sizeof(text), ui_manager_->profile_controller->get_grind_size(i),
+                              ui_manager_->profile_controller->get_grind_rpm(i));
+        }
         ui_manager_->ready_screen.update_grind_size_text(i, text);
     }
 }

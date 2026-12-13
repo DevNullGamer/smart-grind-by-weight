@@ -49,6 +49,7 @@ void ConfirmScreen::show(const char* title, const char* message,
     }
     
     lv_obj_set_hidden(screen, false);
+    layout_dialog_message(objects.confirm_message_container, message_label);
     visible = true;
 }
 

@@ -49,6 +49,18 @@ lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot) {
     return adopt_eez_panel(screen_slot, panel_slot, lv_screen_active());
 }
 
+void layout_dialog_message(lv_obj_t* container, lv_obj_t* label) {
+    if (!container || !label) return;
+    lv_obj_set_style_pad_top(container, 0, 0);
+    lv_obj_update_layout(container);
+    const int32_t free_height = lv_obj_get_content_height(container) - lv_obj_get_height(label);
+    if (free_height > 0) {
+        lv_obj_set_style_pad_top(container, free_height / 2, 0);  // fits: centre it
+    }
+    lv_obj_update_layout(container);
+    lv_obj_scroll_to_y(container, 0, LV_ANIM_OFF);
+}
+
 bool set_label_text_if_changed(lv_obj_t* label, const char* text) {
     if (!label || !text) return false;
     const char* current = lv_label_get_text(label);

@@ -266,10 +266,13 @@ void UIManager::switch_to_state(UIState new_state) {
             edit_screen.set_mode(current_mode);
             edit_screen.update_target(edit_target);
             {
-                char grind_text[GRIND_SIZE_TEXT_BUF];
+                // Only the dose profile carries a grind size and rpm line (chg029 F1)
+                char grind_text[GRIND_SIZE_TEXT_BUF] = "";
                 const int profile = profile_controller->get_current_profile();
-                grind_info_format(grind_text, sizeof(grind_text), profile_controller->get_grind_size(profile),
-                                  profile_controller->get_grind_rpm(profile));
+                if (profile == USER_DOSE_PROFILE_INDEX) {
+                    grind_info_format(grind_text, sizeof(grind_text), profile_controller->get_grind_size(profile),
+                                      profile_controller->get_grind_rpm(profile));
+                }
                 edit_screen.update_grind_size_text(grind_text);
             }
             break;

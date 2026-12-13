@@ -6,7 +6,7 @@
     python3 tools/eez/export.py --sync-colors  # offline: rewrite the project's colour list from src/config/theme.h
 
 The generated files are never edited by hand. Everything that must differ from Studio's raw output is done
-here, deterministically (`normalise_text`, `normalise_includes`, `normalise_flags`), so a second export is byte-identical.
+here, deterministically (`normalise_text`, `normalise_includes`, `normalise_flags`, `normalise_long_modes`), so a second export is byte-identical.
 
 Studio is located via $EEZ_STUDIO_EXE, then the default install path of the OS. The headless flag
 `--build-project` is undocumented and pinned to the Studio version in EXPECTED_STUDIO_NOTE; the export fails
@@ -171,6 +171,15 @@ def normalise_flags(text, name):
         return _rewrite_flag_call(match, text, name)
 
     return _FLAG_TOKEN_RE.sub(replace, text)
+
+
+# Studio emits the LVGL 8/9.0 label long-mode names; LVGL 9.6.0 spells them LV_LABEL_LONG_MODE_* (DOT became DOTS)
+_LONG_MODE_RE = re.compile(r"(?<![A-Za-z0-9_])LV_LABEL_LONG_(WRAP|DOT|SCROLL_CIRCULAR|SCROLL|CLIP)(?![A-Za-z0-9_])")
+
+
+def normalise_long_modes(text):
+    """Rewrite Studio's LV_LABEL_LONG_<mode> constants to the 9.6.0 names (chg029 fix batch 1). Idempotent."""
+    return _LONG_MODE_RE.sub(lambda m: "LV_LABEL_LONG_MODE_" + ("DOTS" if m.group(1) == "DOT" else m.group(1)), text)
 
 
 def find_studio():
@@ -353,7 +362,7 @@ def export(project_file, generated_dir):
                 continue
             text = normalise_text(path.read_bytes()).decode("utf-8")
             if path.suffix in (".c", ".h"):
-                text = normalise_flags(normalise_includes(text), path.name)
+                text = normalise_long_modes(normalise_flags(normalise_includes(text), path.name))
             files[path.name] = text.encode("utf-8")
     if not files:
         raise ExportError("EEZ Studio produced no files")

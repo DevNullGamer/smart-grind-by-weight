@@ -33,6 +33,7 @@ void PurgeConfirmScreen::show() {
     }
     lv_obj_set_hidden(screen, false);
     lv_obj_move_to_index(screen, -1);  // Bring to front, above all other UI elements
+    layout_dialog_message(objects.purge_confirm_message_container, message_label);
     visible = true;
 }
 
@@ -49,5 +50,6 @@ bool PurgeConfirmScreen::is_checkbox_checked() const {
 void PurgeConfirmScreen::set_message(const char* message) {
     if (message_label && message) {
         lv_label_set_text(message_label, message);
+        if (visible) layout_dialog_message(objects.purge_confirm_message_container, message_label);
     }
 }

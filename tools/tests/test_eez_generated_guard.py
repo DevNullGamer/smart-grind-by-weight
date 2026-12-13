@@ -632,7 +632,7 @@ def test_ota_progress_panel_is_inert_and_outside_the_layout():
     panel = _page_widgets("ota_progress")["ota_progress_panel"]
     assert not panel["clickableFlag"] and "CLICKABLE" not in panel["widgetFlags"].split("|")
     assert "IGNORE_LAYOUT" in panel["widgetFlags"].split("|")
-    assert (panel["width"], panel["widthUnit"], panel["height"], panel["heightUnit"]) == (100, "%", 80, "%")
+    assert (panel["width"], panel["widthUnit"], panel["height"], panel["heightUnit"]) == (100, "%", 100, "%")
     code = _strip_comments((UI_SRC / "screens" / "ota_screen.cpp").read_text(encoding="utf-8"))
     assert "lv_obj_align" not in code and "lv_obj_set_size" not in code, "size and alignment come from the project"
 

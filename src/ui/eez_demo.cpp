@@ -269,17 +269,21 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
         {"Ready: CUSTOM page (weight mode)", [](UIManager& u) { ready(u, 2, GrindMode::WEIGHT, false); }, -1},
         {"Ready: MENU page", [](UIManager& u) { ready(u, -1, GrindMode::WEIGHT, false); }, -1},
         {"Ready: DOUBLE page (time mode)", [](UIManager& u) { ready(u, 1, GrindMode::TIME, false); }, -1},
-        {"Ready: SINGLE page with grind size and rpm",
+        {"Ready: SINGLE page (time mode)", [](UIManager& u) { ready(u, 0, GrindMode::TIME, false); }, -1},
+        // Only the dose profile (PROFILE page) shows a grind size and rpm line (chg029 F1)
+        {"Ready: PROFILE page (GaggiMate dose, with grind size and rpm)",
          [](UIManager& u) {
-             ready(u, 0, GrindMode::WEIGHT, false);
-             u.ready_screen.update_grind_size_text(0, "Grind: 14.5 um\n600 rpm");
+             ready(u, 3, GrindMode::WEIGHT, true);
+             u.ready_screen.update_grind_size_text(USER_DOSE_PROFILE_INDEX, "Grind: 14.5 um\n600 rpm");
          }, -1},
-        {"Ready: PROFILE page (GaggiMate dose)", [](UIManager& u) { ready(u, 3, GrindMode::WEIGHT, true); }, -1},
         {"Ready: MENU page (with PROFILE page)", [](UIManager& u) { ready(u, -1, GrindMode::WEIGHT, true); }, -1},
 
         // Edit
-        {"Edit: weight mode with grind line",
-         [](UIManager& u) { edit(u, GrindMode::WEIGHT, 18.0f, "Grind: 14.5 um\n600 rpm"); }, -1},
+        {"Edit: Profile Dose, weight mode with grind line",
+         [](UIManager& u) {
+             edit(u, GrindMode::WEIGHT, 18.0f, "Grind: 14.5 um\n600 rpm");
+             u.edit_screen.update_profile_name("PROFILE");
+         }, -1},
         {"Edit: weight mode without grind line", [](UIManager& u) { edit(u, GrindMode::WEIGHT, 21.5f, ""); }, -1},
         {"Edit: time mode", [](UIManager& u) { edit(u, GrindMode::TIME, 12.5f, ""); }, -1},
 
@@ -464,10 +468,13 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
         {"Menu: main list", [](UIManager& u) { menu(u, 0); }, 0},
         {"Menu: Info", [](UIManager& u) { menu(u, 1); }, 1},
         {"Menu: Bluetooth", [](UIManager& u) { menu(u, 2); }, 2},
-        {"Menu: Bluetooth with GaggiMate profile row",
+        // The Remove button is the last row, below the fold: this scenario starts scrolled to the end (chg029 F6)
+        {"Menu: Bluetooth with GaggiMate profile row (scrolled to the button)",
          [](UIManager& u) {
              menu(u, 2);
              u.menu_screen.set_dose_profile_row_visible(true);
+             for (int i = 0; i < 10 && u.menu_screen.debug_scroll_step(1); i++) {
+             }
          }, 2},
         {"Menu: WiFi (not set up)", [](UIManager& u) { menu(u, 3); }, 3},
         {"Menu: Display", [](UIManager& u) { menu(u, 4); }, 4},

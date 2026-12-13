@@ -282,6 +282,7 @@ void MenuScreen::debug_show_ble_variant(int index) {
 bool MenuScreen::debug_scroll_step(int dir) {
     lv_obj_t* shown = screen ? nav_.current_panel() : nullptr;
     if (!shown || dir == 0) return false;
+    lv_obj_update_layout(screen);  // a scenario may have shown or hidden a row since the last layout pass
 
     // The page scrolls (init_column_page); its container is tried too for pages that do not
     lv_obj_t* const candidates[] = {shown, lv_obj_get_parent(shown)};

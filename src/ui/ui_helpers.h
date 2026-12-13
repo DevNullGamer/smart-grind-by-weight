@@ -20,6 +20,11 @@ lv_obj_t* create_button(lv_obj_t* parent, const char* text,
 lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot, lv_obj_t* parent);
 lv_obj_t* adopt_eez_panel(lv_obj_t*& screen_slot, lv_obj_t*& panel_slot);
 
+// Dialog message area (chg029 F3): the container lays its content out from the top (flex main place START), so a long
+// message scrolls to its true first line. A short message is centred vertically with top padding instead. Scrolls to
+// the top. Call after the label text is set and the owning panel is visible (the layout is updated here).
+void layout_dialog_message(lv_obj_t* container, lv_obj_t* label);
+
 // lv_label_set_text reallocates and invalidates on every call. Per-frame code must set label
 // text through this helper. Returns true if the text changed (null-safe).
 bool set_label_text_if_changed(lv_obj_t* label, const char* text);

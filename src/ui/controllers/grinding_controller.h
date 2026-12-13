@@ -66,6 +66,8 @@ private:
     lv_obj_t* grind_icon_ = nullptr;
     lv_obj_t* pulse_button_ = nullptr;
     lv_obj_t* pulse_icon_ = nullptr;
+    lv_obj_t* grind_label_ = nullptr;   // CANCEL caption, shown instead of the icon in PURGE_CONFIRM (chg029 F2)
+    lv_obj_t* pulse_label_ = nullptr;   // CONTINUE caption, same
     lv_timer_t* grind_complete_timer_ = nullptr;
     lv_timer_t* grind_timeout_timer_ = nullptr;
     bool chart_updates_enabled_ = false;

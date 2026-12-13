@@ -38,6 +38,13 @@ void GrindingUIController::build_controls() {
     lv_obj_center(grind_icon_);
     lv_obj_set_style_text_font(grind_icon_, &lv_font_montserrat_24, 0);
 
+    // Text caption of the purge confirm buttons (chg029 F2); the icon is hidden while it shows
+    grind_label_ = lv_label_create(grind_button_);
+    lv_label_set_text_static(grind_label_, "CANCEL");
+    lv_obj_set_style_text_font(grind_label_, &lv_font_montserrat_14, 0);
+    lv_obj_center(grind_label_);
+    lv_obj_set_hidden(grind_label_, true);
+
     pulse_button_ = lv_button_create(lv_screen_active());
     lv_obj_set_size(pulse_button_, 100, 100);
     lv_obj_align(pulse_button_, LV_ALIGN_BOTTOM_MID, 60, -10);
@@ -50,6 +57,12 @@ void GrindingUIController::build_controls() {
     lv_image_set_src(pulse_icon_, LV_SYMBOL_PLUS);
     lv_obj_center(pulse_icon_);
     lv_obj_set_style_text_font(pulse_icon_, &lv_font_montserrat_32, 0);
+
+    pulse_label_ = lv_label_create(pulse_button_);
+    lv_label_set_text_static(pulse_label_, "CONTINUE");
+    lv_obj_set_style_text_font(pulse_label_, &lv_font_montserrat_14, 0);
+    lv_obj_center(pulse_label_);
+    lv_obj_set_hidden(pulse_label_, true);
 
     lv_obj_set_hidden(pulse_button_, true);
 }
@@ -326,9 +339,13 @@ void GrindingUIController::update_grind_button_icon() {
         return;
     }
 
-    if (ui_manager_->state_machine->is_state(UIState::PURGE_CONFIRM)) {
-        // During purge confirm, show STOP icon (user can cancel the grind)
-        lv_image_set_src(grind_icon_, LV_SYMBOL_STOP);
+    // The text caption belongs to PURGE_CONFIRM only; every other state shows the icon (chg029 F2)
+    const bool purge_confirm = ui_manager_->state_machine->is_state(UIState::PURGE_CONFIRM);
+    lv_obj_set_hidden(grind_icon_, purge_confirm);
+    if (grind_label_) lv_obj_set_hidden(grind_label_, !purge_confirm);
+
+    if (purge_confirm) {
+        // During purge confirm, the button reads CANCEL (user can cancel the grind)
         lv_obj_set_style_bg_color(grind_button_, lv_color_hex(THEME_COLOR_ERROR), 0);
     } else if (ui_manager_->state_machine->is_state(UIState::GRINDING)) {
         lv_image_set_src(grind_icon_, LV_SYMBOL_STOP);
@@ -377,9 +394,12 @@ void GrindingUIController::update_button_layout() {
             lv_obj_align(pulse_button_, LV_ALIGN_BOTTOM_MID, 60, -10);
             lv_obj_set_hidden(pulse_button_, false);
 
+            // The CONTINUE caption replaces the icon in PURGE_CONFIRM only (chg029 F2)
+            lv_obj_set_hidden(pulse_icon_, in_purge_confirm);
+            if (pulse_label_) lv_obj_set_hidden(pulse_label_, !in_purge_confirm);
+
             if (in_purge_confirm) {
                 // Purge confirm: pulse button acts as CONTINUE (always enabled)
-                lv_image_set_src(pulse_icon_, LV_SYMBOL_OK);
                 lv_obj_set_style_bg_color(pulse_button_, lv_color_hex(THEME_COLOR_SUCCESS), 0);
                 lv_obj_remove_state(pulse_button_, LV_STATE_DISABLED);
                 lv_obj_set_style_bg_opa(pulse_button_, LV_OPA_COVER, 0);
@@ -402,6 +422,9 @@ void GrindingUIController::update_button_layout() {
         lv_obj_align(grind_button_, LV_ALIGN_BOTTOM_MID, 0, -10);
         if (pulse_button_) {
             lv_obj_set_hidden(pulse_button_, true);
+            // Back to the icon, for the next time the pulse button shows (time mode pulse)
+            if (pulse_icon_) lv_obj_set_hidden(pulse_icon_, false);
+            if (pulse_label_) lv_obj_set_hidden(pulse_label_, true);
         }
     }
 }
