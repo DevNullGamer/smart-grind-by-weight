@@ -29,7 +29,9 @@ enum ScreensEnum {
     SCREEN_ID_OTA_PROGRESS = 16,
     SCREEN_ID_BLOCKING_OVERLAY = 17,
     SCREEN_ID_GRIND_ARC = 18,
-    _SCREEN_ID_LAST = 18
+    SCREEN_ID_EDIT = 19,
+    SCREEN_ID_CALIBRATION = 20,
+    _SCREEN_ID_LAST = 20
 };
 
 typedef struct _objects_t {
@@ -51,6 +53,8 @@ typedef struct _objects_t {
     lv_obj_t *ota_progress;
     lv_obj_t *blocking_overlay;
     lv_obj_t *grind_arc;
+    lv_obj_t *edit;
+    lv_obj_t *calibration;
     lv_obj_t *ota_failed_panel;
     lv_obj_t *ota_failed_title;
     lv_obj_t *ota_failed_message;
@@ -234,6 +238,37 @@ typedef struct _objects_t {
     lv_obj_t *grind_arc_target;
     lv_obj_t *grind_arc_arc;
     lv_obj_t *grind_arc_weight_font56;
+    lv_obj_t *edit_panel;
+    lv_obj_t *edit_top_row;
+    lv_obj_t *edit_save_btn;
+    lv_obj_t *edit_save_label;
+    lv_obj_t *edit_cancel_btn;
+    lv_obj_t *edit_cancel_label;
+    lv_obj_t *edit_profile_block;
+    lv_obj_t *edit_profile;
+    lv_obj_t *edit_weight_font60;
+    lv_obj_t *edit_grind;
+    lv_obj_t *edit_bottom_row;
+    lv_obj_t *edit_minus_btn;
+    lv_obj_t *edit_minus_label;
+    lv_obj_t *edit_plus_btn;
+    lv_obj_t *edit_plus_label;
+    lv_obj_t *calibration_panel;
+    lv_obj_t *calibration_top_row;
+    lv_obj_t *calibration_ok_button;
+    lv_obj_t *calibration_ok_label;
+    lv_obj_t *calibration_cancel_button;
+    lv_obj_t *calibration_cancel_label;
+    lv_obj_t *calibration_title;
+    lv_obj_t *calibration_instruction;
+    lv_obj_t *calibration_weight_font56;
+    lv_obj_t *calibration_noise_status;
+    lv_obj_t *calibration_noise_metric;
+    lv_obj_t *calibration_bottom_row;
+    lv_obj_t *calibration_minus_btn;
+    lv_obj_t *calibration_minus_label;
+    lv_obj_t *calibration_plus_btn;
+    lv_obj_t *calibration_plus_label;
 } objects_t;
 
 extern objects_t objects;
@@ -291,6 +326,12 @@ void tick_screen_blocking_overlay();
 
 void create_screen_grind_arc();
 void tick_screen_grind_arc();
+
+void create_screen_edit();
+void tick_screen_edit();
+
+void create_screen_calibration();
+void tick_screen_calibration();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);

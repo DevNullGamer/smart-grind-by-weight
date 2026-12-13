@@ -3,77 +3,31 @@
 #include <cmath>
 #include <limits>
 #include "../../config/constants.h"
+#include "../generated/screens.h"
 #include "../ui_helpers.h"
 
-namespace {
-void set_button_label_text(lv_obj_t* button, const char* text) {
-    if (!button) return;
-    lv_obj_t* label = lv_obj_get_child(button, 0);
-    if (label) {
-        lv_label_set_text(label, text);
-    }
-}
-}
-
 void CalibrationScreen::create() {
-    screen = lv_obj_create(lv_screen_active());
-    lv_obj_set_size(screen, LV_PCT(100), LV_PCT(100));
-    lv_obj_align(screen, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(screen, 0, 0);
-    lv_obj_set_style_pad_all(screen, 0, 0);
-    lv_obj_set_style_pad_ver(screen, 6, 0);
+    // The layout comes from eez/ui.eez-project (page "calibration", chg029): OK/cancel row, title, instruction,
+    // weight, noise labels (hidden) and the minus/plus row (hidden). set_step() drives texts and visibility.
+    create_screen_calibration();
 
-    top_button_row = create_dual_button_row(screen, &ok_button, &cancel_button, LV_SYMBOL_OK, LV_SYMBOL_CLOSE, lv_color_hex(THEME_COLOR_SUCCESS), lv_color_hex(THEME_COLOR_NEUTRAL), 80, &lv_font_montserrat_32);
+    screen = adopt_eez_panel(objects.calibration, objects.calibration_panel);
 
-    // Title label (center top)
-    title_label = lv_label_create(screen);
-    lv_label_set_text(title_label, "CALIBRATION");
-    lv_obj_set_style_text_font(title_label, &lv_font_montserrat_36, 0);
-    lv_obj_set_style_text_color(title_label, lv_color_hex(THEME_COLOR_SECONDARY), 0);
-    lv_obj_align(title_label, LV_ALIGN_CENTER, 0, -90);
+    top_button_row = objects.calibration_top_row;
+    ok_button = objects.calibration_ok_button;
+    cancel_button = objects.calibration_cancel_button;
+    ok_label = objects.calibration_ok_label;
+    cancel_label = objects.calibration_cancel_label;
+    title_label = objects.calibration_title;
+    instruction_label = objects.calibration_instruction;
+    weight_label = objects.calibration_weight_font56;
+    noise_status_label = objects.calibration_noise_status;
+    noise_metric_label = objects.calibration_noise_metric;
+    minus_btn = objects.calibration_minus_btn;
+    plus_btn = objects.calibration_plus_btn;
 
-    // Instruction label (center)
-    instruction_label = lv_label_create(screen);
-    lv_label_set_text(instruction_label, "Remove all weight");
-    lv_obj_set_style_text_font(instruction_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(instruction_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
-    lv_obj_set_style_text_align(instruction_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(instruction_label, LV_ALIGN_CENTER, 0, -20);
-
-    // Weight label (center) - current weight or calibration weight
-    weight_label = lv_label_create(screen);
-    lv_label_set_text(weight_label, "0");
+    // Studio has no 56 pt font (the project carries a 36 pt stand-in): set the real one here
     lv_obj_set_style_text_font(weight_label, &lv_font_montserrat_56, 0);
-    lv_obj_set_style_text_color(weight_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
-    lv_obj_align(weight_label, LV_ALIGN_CENTER, 0, 55);
-
-    // Noise check information labels (hidden by default)
-    noise_status_label = lv_label_create(screen);
-    lv_label_set_text(noise_status_label, "Status: Checking...");
-    lv_obj_set_style_text_font(noise_status_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(noise_status_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
-    lv_obj_set_style_text_align(noise_status_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(noise_status_label, LV_ALIGN_CENTER, 0, 60);
-    lv_obj_set_hidden(noise_status_label, true);
-
-    noise_metric_label = lv_label_create(screen);
-    lv_label_set_text(noise_metric_label, "Std Dev: --");
-    lv_obj_set_style_text_font(noise_metric_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(noise_metric_label, lv_color_hex(THEME_COLOR_TEXT_SECONDARY), 0);
-    lv_obj_set_style_text_align(noise_metric_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(noise_metric_label, LV_ALIGN_CENTER, 0, 105);
-    lv_obj_set_hidden(noise_metric_label, true);
-
-    lv_obj_t* bottom_button_row = create_dual_button_row(screen, &minus_btn, &plus_btn, LV_SYMBOL_MINUS, LV_SYMBOL_PLUS, lv_color_hex(THEME_COLOR_PRIMARY), lv_color_hex(THEME_COLOR_PRIMARY), 100, &lv_font_montserrat_32);
-    lv_obj_align(bottom_button_row, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_hidden(minus_btn, true);
-    lv_obj_set_hidden(plus_btn, true);
-
-    // Hidden weight input (keeping for compatibility but not used in UI)
-    weight_input = lv_textarea_create(screen);
-    lv_obj_set_size(weight_input, 1, 1);
-    lv_obj_set_hidden(weight_input, true);
 
     current_step = CAL_STEP_EMPTY;
     calibration_weight = 20.0f; // Default calibration weight
@@ -174,12 +128,7 @@ void CalibrationScreen::update_current_weight(float weight) {
 void CalibrationScreen::update_calibration_weight(float weight) {
     calibration_weight = weight;
     
-    // Update the weight_input for compatibility
-    char weight_text[16];
-    snprintf(weight_text, sizeof(weight_text), "%.1f", weight);
-    lv_textarea_set_text(weight_input, weight_text);
-    
-    // Also update the main weight label if we're in the weight step
+    // Update the main weight label if we're in the weight step
     if (current_step == CAL_STEP_WEIGHT) {
         char weight_display[16];
         snprintf(weight_display, sizeof(weight_display), SYS_WEIGHT_DISPLAY_FORMAT, weight);
@@ -235,9 +184,13 @@ void CalibrationScreen::set_ok_button_enabled(bool enabled) {
 }
 
 void CalibrationScreen::set_ok_button_text(const char* text) {
-    set_button_label_text(ok_button, text);
+    if (ok_label) {
+        lv_label_set_text(ok_label, text);
+    }
 }
 
 void CalibrationScreen::set_cancel_button_text(const char* text) {
-    set_button_label_text(cancel_button, text);
+    if (cancel_label) {
+        lv_label_set_text(cancel_label, text);
+    }
 }

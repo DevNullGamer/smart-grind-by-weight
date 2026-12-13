@@ -318,6 +318,8 @@ def orphan_problems(data, cpp_texts):
     problems = []
     widgets = project_widgets(data)
     for ident in sorted(widgets):
+        if widgets[ident][0] not in MENU_PREFIXES:  # the other converted screens (Edit, Calibration, ...) have their own getters
+            continue
         if not FUNCTIONAL_ID.search(ident) or _is_subwidget(ident, widgets):
             continue
         if ident not in referenced:

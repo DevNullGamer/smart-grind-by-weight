@@ -519,6 +519,28 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
         // Scale page weight texts (chg029-M6): the live weight in the 56 pt label, widest cases
         {"Menu: Scale, 123.4 g", [](UIManager& u) { menu(u, 7); u.menu_screen.update_scale_weight(123.4f); }, 7},
         {"Menu: Scale, negative weight", [](UIManager& u) { menu(u, 7); u.menu_screen.update_scale_weight(-1234.5f); }, 7},
+
+        // Edit and Calibration stress states (chg029 Batch 3): long name with the grind line, widest 56 pt texts
+        {"Edit: long profile name with grind line",
+         [](UIManager& u) {
+             edit(u, GrindMode::WEIGHT, 18.0f, "Grind: 14.5 um\n600 rpm");
+             u.edit_screen.update_profile_name("A VERY LONG PROFILE NAME");
+         }, -1},
+        {"Edit: three-digit weight",
+         [](UIManager& u) {
+             edit(u, GrindMode::WEIGHT, 120.5f, "");
+             u.edit_screen.update_profile_name("CUSTOM");
+         }, -1},
+        {"Calibration: step 1, wide raw value",
+         [](UIManager& u) {
+             calibration(u, CAL_STEP_EMPTY);
+             u.calibration_screen.update_current_weight(-1234567.0f);
+         }, -1},
+        {"Calibration: step 2, three-digit weight",
+         [](UIManager& u) {
+             calibration(u, CAL_STEP_WEIGHT);
+             u.calibration_screen.update_calibration_weight(150.5f);
+         }, -1},
     };
     *count = sizeof(kScenarios) / sizeof(kScenarios[0]);
     return kScenarios;

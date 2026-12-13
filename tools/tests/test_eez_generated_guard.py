@@ -516,6 +516,9 @@ POST_ADOPT_STYLE_CALLS = {
     "ota_screen.cpp": {"lv_obj_remove_style", "lv_obj_set_style_text_font"},
     "grinding_screen_arc.cpp": {"lv_obj_remove_style", "lv_obj_set_style_text_font"},
     "blocking_overlay.cpp": set(),
+    # chg029 Batch 3: the 60 pt weight (F-B); set_step() sets the top row's pad_hor and the noise status colour at run time
+    "edit_screen.cpp": {"lv_obj_set_style_text_font"},
+    "calibration_screen.cpp": {"lv_obj_set_style_text_font", "lv_obj_set_style_pad_hor", "lv_obj_set_style_text_color"},
 }
 STYLE_CALL = re.compile(r"\b(lv_obj_(?:remove_style|add_style|set_style_\w+)|lv_obj_set_size|lv_obj_align|lv_obj_center)\s*\(")
 
@@ -678,3 +681,74 @@ def test_blocking_overlay_matches_the_theme():
     code = _strip_comments((UI_SRC / "components" / "blocking_overlay.cpp").read_text(encoding="utf-8"))
     assert re.search(r"lv_obj_add_event_cb\(\s*stop_button\s*,\s*stop_button_cb\s*,\s*LV_EVENT_CLICKED", code)
     assert "lv_obj_move_to_index(overlay, -1)" in code
+
+
+# --------------------------------------------------------------------------- (9) chg029 Batch 3: Edit and Calibration
+
+BATCH3_SYMBOLS = {"ok": "", "close": "", "plus": "", "minus": ""}  # LV_SYMBOL_OK/CLOSE/PLUS/MINUS
+
+
+def _local(widget):
+    return widget.get("localStyles", {}).get("definition", {}).get("MAIN", {}).get("DEFAULT", {})
+
+
+def _hex(value):
+    return int(value.lstrip("#"), 16)
+
+
+def test_edit_and_calibration_buttons_follow_the_old_dual_row_recipe():
+    theme = theme_colors()
+    expected = {
+        "edit": (("save_btn", "SUCCESS", 80, "ok"), ("cancel_btn", "NEUTRAL", 80, "close"),
+                 ("minus_btn", "PRIMARY", 100, "minus"), ("plus_btn", "PRIMARY", 100, "plus")),
+        "calibration": (("ok_button", "SUCCESS", 80, "ok"), ("cancel_button", "NEUTRAL", 80, "close"),
+                        ("minus_btn", "PRIMARY", 100, "minus"), ("plus_btn", "PRIMARY", 100, "plus")),
+    }
+    for page, buttons in expected.items():
+        widgets = _page_widgets(page)
+        for name, colour, height, symbol in buttons:
+            button = widgets[f"{page}_{name}"]
+            style = _local(button)
+            assert button["useStyle"] == "dialog_button" and button["height"] == height, (page, name)
+            assert _hex(style["bg_color"]) == theme[f"THEME_COLOR_{colour}"], (page, name)
+            assert style["text_font"] == "MONTSERRAT_32" and style["flex_grow"] == 1, (page, name)
+            assert [c["text"] for c in button["children"]] == [BATCH3_SYMBOLS[symbol]], (page, name)
+        for row in (f"{page}_top_row", f"{page}_bottom_row"):
+            assert widgets[row]["useStyle"] == "dialog_row", row
+
+
+def test_edit_label_block_follows_create_profile_label():
+    widgets = _page_widgets("edit")
+    theme = theme_colors()
+    block = widgets["edit_profile_block"]
+    assert [c["identifier"] for c in block["children"]] == ["edit_profile", "edit_weight_font60", "edit_grind"]
+    grind = widgets["edit_grind"]
+    assert grind["hiddenFlag"] is True and grind["longMode"] == "CLIP" and (grind["width"], grind["widthUnit"]) == (100, "%")
+    assert _local(grind)["text_font"] == "MONTSERRAT_24" and _local(grind)["text_align"] == "CENTER"
+    assert _hex(_local(widgets["edit_profile"])["text_color"]) == theme["THEME_COLOR_SECONDARY"]
+    assert _hex(_local(widgets["edit_weight_font60"])["text_color"]) == theme["THEME_COLOR_TEXT_PRIMARY"]
+    assert _hex(_local(grind)["text_color"]) == theme["THEME_COLOR_TEXT_SECONDARY"]
+    assert _local(widgets["edit_panel"])["flex_main_place"] == "SPACE_BETWEEN"
+
+
+def test_calibration_absolute_positions_equal_the_old_lv_obj_align_calls():
+    widgets = _page_widgets("calibration")
+    centre_offsets = {"title": -90, "instruction": -20, "weight_font56": 55, "noise_status": 60, "noise_metric": 105}
+    for name, y in centre_offsets.items():
+        label = widgets[f"calibration_{name}"]
+        assert (label["left"], label["top"]) == (0, y), name
+        assert _local(label)["align"] == "CENTER", name
+    assert _local(widgets["calibration_bottom_row"])["align"] == "BOTTOM_MID"
+    assert not _local(widgets["calibration_panel"]).get("layout"), "the old screen had no layout: children are positioned absolutely"
+    for hidden in ("noise_status", "noise_metric", "minus_btn", "plus_btn"):
+        assert widgets[f"calibration_{hidden}"]["hiddenFlag"] is True, hidden
+    for shown in ("title", "instruction", "weight_font56", "ok_button", "cancel_button"):
+        assert not widgets[f"calibration_{shown}"].get("hiddenFlag"), shown
+
+
+def test_calibration_has_no_dead_weight_input_and_no_child_index_lookup():
+    header = (UI_SRC / "screens" / "calibration_screen.h").read_text(encoding="utf-8")
+    code = (UI_SRC / "screens" / "calibration_screen.cpp").read_text(encoding="utf-8")
+    assert "weight_input" not in header + code
+    assert "lv_obj_get_child(" not in code, "button captions are named slots (ok_label / cancel_label)"
+    assert not any("textarea" in i for i in _page_widgets("calibration"))
