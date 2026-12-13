@@ -1476,3 +1476,16 @@ Eight display fixes (F1-F8; scenario numbers = `EezDemo::table()` order, unchang
 - **F6:** scenario 55 starts scrolled to the end so the Remove GaggiMate profile button is on screen (the button itself was always shown by `set_dose_profile_row_visible`); `MenuScreen::debug_scroll_step()` now updates the layout first.
 - **F7:** the OTA progress panel is 100% high (was 80%) with 20 px row gap (was 30): up to four status lines fit without overflow. A short status now sits lower (the content is centred in the full screen).
 - **F8:** on the grind arc page the profile label is one line (35 px, width 100%, DOT) and the target label two lines (54 px, width 100%, DOT), row gap 16: profile + target + arc = 289 + 2 x 16 = 321 px of the 325 px panel, so a long text is cut with "..." instead of pushing the arc onto the STOP button. A one-line target now sits in the top half of its 54 px box.
+
+### Menu page Scale (chg029-M6)
+
+`menu_scale` (prefix `menu_scale_`) is an EEZ page, adopted into `menu_frame_content` like the M2-M5 pages. It was the last hand-built sub-page: `MenuScreen::create_scale_page()`, `MenuNav::build_column_pages()` and its `make_column_page()` are gone, so every `MenuNav` page is now a project panel. `MenuScreen::bind_scale_widgets()` (`menu_screen_scale.cpp`) takes the TARE button and wires `MENU_SCALE_TARE`.
+
+- **Layout (strict parity):** the panel is a flex column with padding 24 and row gap 28, all three places CENTER, scrollbar off. Children: the "Live weight" caption (24 pt, `THEME_COLOR_TEXT_SECONDARY`), the weight label (white, centred), a transparent spacer (100% wide, height 0, `flex_grow` 1) and the TARE button (`menu_button` style, 260 x 80, background `THEME_COLOR_PRIMARY`). No new shared style.
+- **56 pt font (decision F-B):** the weight label is `menu_scale_weight_font56` with a 36 pt stand-in in Studio; `MenuScreen::create_menu_ui()` (the one source that calls `create_screen_menu_scale()`) copies it into `scale_weight_label` and sets `lv_font_montserrat_56`. The guard `custom_font_problems` enforces this, as for the arc labels.
+- **Named slots:** `menu_scale_weight_font56` (live weight, `update_scale_weight()` / `reset_scale_display()`), `menu_scale_btn_tare` (event `MENU_SCALE_TARE`) and `menu_scale_subtitle` (static caption, never read by C++; naming it keeps an `obj0` slot out of `objects_t`). The spacer is unnamed.
+- **Stays in C++:** the weight text and its formatter, the event, and the page-entry duties in `MenuScreen::on_page_changed` (reset the display, raise `MENU_SCALE_OPEN` which tares).
+- **Demo:** scenario 7 ("Menu: Scale") is unchanged; scenarios 84 and 85 show a three-digit weight (123.4 g) and a negative four-digit one (-1234.5 g) through `update_scale_weight()` (display only).
+- **Walk env:** unchanged; the Scale row stays unwalked (entering the page tares).
+- **Look differences:** the spacer is no longer clickable (it was an unhandled clickable `lv_obj`; a touch on it now reaches the page).
+- **Cost:** main #877 vs #868: firmware.bin +224 B (2,576,800 to 2,577,024), `objects_t` +5 pointers (+20 B RAM); demo #878 and walk #879 build; no new warnings. Native 1003 tests and pytest 1217 pass.

@@ -214,20 +214,20 @@ private:
     void create_menu_ui();
     bool is_page_current(MenuPage page) const;  // menu visible and `page` is the one on screen
     void on_page_changed(MenuPage page);        // page-entry duties (statistics, scale, WiFi window)
-    // Take the named widgets of the Bluetooth, Logs & Data, Info, Lifetime Stats and Diagnostics pages from the project
-    // (the table rows are bound by bind_setting_widgets()) and wire their events
+    // Take the named widgets of the Bluetooth, Logs & Data, Info, Lifetime Stats, Diagnostics and Scale pages from the
+    // project (the table rows are bound by bind_setting_widgets()) and wire their events
     void bind_bluetooth_widgets();    // menu_screen_bluetooth.cpp
     void bind_data_widgets();         // menu_screen_data.cpp
     void bind_info_widgets();         // menu_screen_info.cpp
     void bind_stats_widgets();        // menu_screen_data.cpp
     void bind_diagnostics_widgets();  // menu_screen_diagnostics.cpp
+    void bind_scale_widgets();        // menu_screen_scale.cpp
     // Binds the table-driven widgets of the EEZ pages (menu_bindings.cpp): finds each widget by its identifier, sets
     // the slider range and touch area, wires the events and fills setting_*_[] (a null slot is a page still hand-built)
     void bind_setting_widgets();
     void bind_setting_toggle(ToggleSetting id, lv_obj_t* toggle);                         // menu_screen_settings.cpp
     void bind_setting_slider(SliderSetting id, lv_obj_t* slider, lv_obj_t* label);        // menu_screen_settings.cpp
     void bind_setting_radio(RadioSetting id, lv_obj_t* group);                            // menu_screen_settings.cpp
-    void create_scale_page(lv_obj_t* parent);
     void bind_wifi_widgets();          // takes the named slots of the WiFi page and wires its events (menu_screen_wifi.cpp)
     void apply_wifi_update_toggles();  // Receive / Confirm switch states and greying from WiFiManager (menu_screen_wifi.cpp)
     void apply_wifi_toggle_states(const WifiPageView& view);

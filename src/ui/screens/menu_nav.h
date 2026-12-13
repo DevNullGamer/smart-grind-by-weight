@@ -34,12 +34,10 @@ public:
     // Called after every page change (also when the page was already shown), as lv_menu's VALUE_CHANGED was
     using PageChangedCb = void (*)(MenuPage page, void* ctx);
 
-    // The root list comes from the EEZ project (menu_main); a page without a registered panel gets a plain
-    // scrolling column container under `content` in build_column_pages()
+    // Every page is a panel from the EEZ project (menu_frame_content holds them); a page without a registered panel
+    // cannot be shown
     void set_frame(lv_obj_t* title_label, lv_obj_t* content);
     void register_page(MenuPage page, lv_obj_t* panel);
-    // Builds the missing sub-page containers (same look as an lv_menu_page: transparent, no padding, no gap)
-    void build_column_pages();
     void set_changed_callback(PageChangedCb cb, void* ctx) { changed_cb_ = cb; changed_ctx_ = ctx; }
 
     void show_root() { show(MenuPage::ROOT); }

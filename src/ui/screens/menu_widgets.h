@@ -33,8 +33,7 @@ void wrap_button_text(lv_obj_t* button);
 void set_enabled(lv_obj_t* obj, bool enabled);
 void set_visible(lv_obj_t* obj, bool show);
 
-// Flex column layout with vertical scrolling shared by the menu sub-pages. The page container itself (no padding,
-// no gap, transparent: what lv_menu_page looked like) is made by MenuNav::build_column_pages().
+// Flex column layout with vertical scrolling for a hand-built menu sub-page (none left; every page is an EEZ panel)
 void init_column_page(lv_obj_t* parent);
 
 // Null-safe: routes the LVGL event `code` of obj to EventBridgeLVGL (user_data = event type)

@@ -515,6 +515,10 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
          }, -1},
         {"Grind: three-digit weight, 87 percent",
          [](UIManager& u) { grind(u, UIState::GRINDING, GrindMode::WEIGHT, "CUSTOM", 120.0f, 104.5f, 87, nullptr); }, -1},
+
+        // Scale page weight texts (chg029-M6): the live weight in the 56 pt label, widest cases
+        {"Menu: Scale, 123.4 g", [](UIManager& u) { menu(u, 7); u.menu_screen.update_scale_weight(123.4f); }, 7},
+        {"Menu: Scale, negative weight", [](UIManager& u) { menu(u, 7); u.menu_screen.update_scale_weight(-1234.5f); }, 7},
     };
     *count = sizeof(kScenarios) / sizeof(kScenarios[0]);
     return kScenarios;

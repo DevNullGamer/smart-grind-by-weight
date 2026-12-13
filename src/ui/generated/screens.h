@@ -25,10 +25,11 @@ enum ScreensEnum {
     SCREEN_ID_MENU_INFO = 12,
     SCREEN_ID_MENU_STATS = 13,
     SCREEN_ID_MENU_DIAG = 14,
-    SCREEN_ID_OTA_PROGRESS = 15,
-    SCREEN_ID_BLOCKING_OVERLAY = 16,
-    SCREEN_ID_GRIND_ARC = 17,
-    _SCREEN_ID_LAST = 17
+    SCREEN_ID_MENU_SCALE = 15,
+    SCREEN_ID_OTA_PROGRESS = 16,
+    SCREEN_ID_BLOCKING_OVERLAY = 17,
+    SCREEN_ID_GRIND_ARC = 18,
+    _SCREEN_ID_LAST = 18
 };
 
 typedef struct _objects_t {
@@ -46,6 +47,7 @@ typedef struct _objects_t {
     lv_obj_t *menu_info;
     lv_obj_t *menu_stats;
     lv_obj_t *menu_diag;
+    lv_obj_t *menu_scale;
     lv_obj_t *ota_progress;
     lv_obj_t *blocking_overlay;
     lv_obj_t *grind_arc;
@@ -212,6 +214,10 @@ typedef struct _objects_t {
     lv_obj_t *menu_diag_noise_level_value;
     lv_obj_t *menu_diag_calibration_hint;
     lv_obj_t *menu_diag_motor_latency_value;
+    lv_obj_t *menu_scale_panel;
+    lv_obj_t *menu_scale_subtitle;
+    lv_obj_t *menu_scale_weight_font56;
+    lv_obj_t *menu_scale_btn_tare;
     lv_obj_t *ota_progress_panel;
     lv_obj_t *ota_progress_title;
     lv_obj_t *ota_progress_arc;
@@ -273,6 +279,9 @@ void tick_screen_menu_stats();
 
 void create_screen_menu_diag();
 void tick_screen_menu_diag();
+
+void create_screen_menu_scale();
+void tick_screen_menu_scale();
 
 void create_screen_ota_progress();
 void tick_screen_ota_progress();
