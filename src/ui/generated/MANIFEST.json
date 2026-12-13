@@ -2,8 +2,8 @@
   "files": {
     "actions.h": "b68da3eef72ee2caf471d93ebd4ea3fd756dbab14a07c148dd845d8a664cc0d8",
     "fonts.h": "64ab2c2e6b2f7792bc5955bbbe1486fe4e0d5d71a34872813d20371c45d7f761",
-    "screens.c": "772ea0dcb4e3a0ba3c58922ac5e5c9e48914e0dffacc9c7348477c8ecb8a5ed2",
-    "screens.h": "d883cc856241e0bd3a5d889f4e7e10a4e67f4ee9ee0ae9976e4a6c628b9c7030",
+    "screens.c": "914bff63ec60e71d9f608ecda12199f95a650aec9fa5c28639958dd6698f6980",
+    "screens.h": "d8a6ddc0819c24c9dd134d16255c7a4a42e81aad2489eb3f8379941fe966fe38",
     "structs.h": "1b4960b3a2f5bcdec014c8451ab012a7e24732f926e8396d7c4e3d91cf3ad447",
     "styles.c": "0d258d90980387256f584670d776fe31dcabf68b980fa2dd080c1ccb195a9467",
     "styles.h": "95176790de3bcb2f1c77042d966e6e00abb4a330be8907ccbe272cee4bca1499",
@@ -12,5 +12,5 @@
   "generator": "EEZ Studio 0.27.1",
   "manifest_version": 1,
   "project": "eez/ui.eez-project",
-  "project_sha256": "61c076b6f1035f34838e9fab9b7dcf93005e5d7b025e7deb5aa0b8e51239cfe9"
+  "project_sha256": "da9be9a99d20a84a937c0e7cb064bf42e903d089d8198838e73863aa7d316f34"
 }

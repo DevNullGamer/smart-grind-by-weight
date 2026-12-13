@@ -118,27 +118,6 @@ lv_obj_t* create_profile_label(lv_obj_t* parent, lv_obj_t** profile_label, lv_ob
     return label_container;
 }
 
-lv_obj_t* create_dual_button_row(lv_obj_t* parent, lv_obj_t** left_button, lv_obj_t** right_button, const char* left_name, const char* right_name, lv_color_t left_color, lv_color_t right_color, int height, const lv_font_t* font){
-    lv_obj_t *row_container = lv_obj_create(parent);
-    lv_obj_set_size(row_container, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_opa(row_container, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(row_container, 0, 0);
-    lv_obj_set_style_pad_all(row_container, 0, 0);
-    
-    lv_obj_set_layout(row_container, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(row_container, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row_container, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_gap(row_container, 10, 0);
-
-    *left_button = create_button(row_container, left_name, left_color, -1, height, font);
-    lv_obj_set_flex_grow(*left_button, 1);
-
-    *right_button = create_button(row_container, right_name, right_color, -1, height, font);
-    lv_obj_set_flex_grow(*right_button, 1);
-
-    return row_container;
-}
-
 lv_obj_t* create_data_label(lv_obj_t* parent, const char* name, lv_obj_t** value_label, bool stacked) {
     lv_obj_t* container = lv_obj_create(parent);
     lv_obj_set_style_bg_opa(container, LV_OPA_TRANSP, 0);

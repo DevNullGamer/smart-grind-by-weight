@@ -487,14 +487,15 @@ def test_adopt_helper_has_target_parent_variant_and_null_safe_second_call():
 
 def test_builder_helpers_are_listed_from_headers():
     names = builder_helper_names()
-    assert {"create_button", "create_dual_button_row", "create_profile_label", "create_data_label"} <= names
+    assert {"create_button", "create_profile_label", "create_data_label"} <= names
+    assert "create_dual_button_row" not in names, "removed in chg029 Batch 4 (no caller left)"
     assert {"create_separator", "create_toggle_row", "create_slider_row", "create_block"} <= names
 
 
 def test_helper_builders_are_forbidden_in_converted_screens(tmp_path):
     clean = _fake_source(tmp_path, "void f(){ set_label_text_if_changed(l, \"x\"); create_screen_confirm(); }")
     assert widget_construction_problems([clean]) == []
-    for call in ("create_button(p, \"x\")", "create_dual_button_row(p, &a, &b, \"a\", \"b\")",
+    for call in ("create_button(p, \"x\")", "create_data_label(p, \"a\", &b)",
                  "create_profile_label (p, &a, &b)", "create_toggle_row(p, \"t\", &o)"):
         dirty = _fake_source(tmp_path, f"void f(){{ {call}; }}")
         assert widget_construction_problems([dirty]), call
@@ -519,6 +520,8 @@ POST_ADOPT_STYLE_CALLS = {
     # chg029 Batch 3: the 60 pt weight (F-B); set_step() sets the top row's pad_hor and the noise status colour at run time
     "edit_screen.cpp": {"lv_obj_set_style_text_font"},
     "calibration_screen.cpp": {"lv_obj_set_style_text_font", "lv_obj_set_style_pad_hor", "lv_obj_set_style_text_color"},
+    # chg029 Batch 4: the 56 pt result, and the run-time result layout (apply_result_layout, show_failure_screen)
+    "autotune_screen.cpp": {"lv_obj_set_style_text_font", "lv_obj_set_style_text_color", "lv_obj_align"},
 }
 STYLE_CALL = re.compile(r"\b(lv_obj_(?:remove_style|add_style|set_style_\w+)|lv_obj_set_size|lv_obj_align|lv_obj_center)\s*\(")
 
@@ -752,3 +755,91 @@ def test_calibration_has_no_dead_weight_input_and_no_child_index_lookup():
     assert "weight_input" not in header + code
     assert "lv_obj_get_child(" not in code, "button captions are named slots (ok_label / cancel_label)"
     assert not any("textarea" in i for i in _page_widgets("calibration"))
+
+
+# --------------------------------------------------------------------------- (10) chg029 Batch 4: AutoTune
+
+AUTOTUNE_TITLE_TOP_PX = 20      # lv_obj_align(title_label, TOP_MID, 0, 20)
+AUTOTUNE_TITLE_LINE_PX = 40     # line_height of lv_font_montserrat_36 (lvgl src/font/lv_font_montserrat_36.c); one line "Pulse Tune"
+AUTOTUNE_CONSOLE_GAP_PX = 15    # lv_obj_align_to(console, title, OUT_BOTTOM_MID, 0, 15)
+AUTOTUNE_RESULT_SLOTS = {"message_label": "autotune_message", "final_latency_label": "autotune_final_latency_font56",
+                         "previous_latency_label": "autotune_previous_latency"}
+
+
+def autotune_layout_calls(code):
+    """{member: (align, x, y)} of the lv_obj_align calls inside AutoTuneScreen::apply_result_layout()."""
+    body = code.split("void AutoTuneScreen::apply_result_layout()", 1)[1].split("\n}\n", 1)[0]
+    return {m.group(1): (m.group(2), int(m.group(3)), int(m.group(4)))
+            for m in re.finditer(r"lv_obj_align\(\s*(\w+)\s*,\s*LV_ALIGN_(\w+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*\)", body)}
+
+
+def test_autotune_result_positions_equal_apply_result_layout():
+    code = _strip_comments((UI_SRC / "screens" / "autotune_screen.cpp").read_text(encoding="utf-8"))
+    calls = autotune_layout_calls(code)
+    assert set(calls) == set(AUTOTUNE_RESULT_SLOTS), calls
+    widgets = _page_widgets("autotune")
+    for member, ident in AUTOTUNE_RESULT_SLOTS.items():
+        align, x, y = calls[member]
+        widget = widgets[ident]
+        assert (_local(widget)["align"], widget["left"], widget["top"]) == (align, x, y), (ident, "differs from apply_result_layout()")
+
+
+def test_autotune_console_sits_at_the_title_bottom_edge():
+    widgets = _page_widgets("autotune")
+    title = widgets["autotune_title"]
+    assert (title["top"], _local(title)["align"]) == (AUTOTUNE_TITLE_TOP_PX, "TOP_MID")
+    console = widgets["autotune_console"]
+    assert (console["left"], console["top"]) == (0, title["top"] + AUTOTUNE_TITLE_LINE_PX + AUTOTUNE_CONSOLE_GAP_PX)
+    assert (console["width"], console["height"], console["widthUnit"], console["heightUnit"]) == (280, 340, "px", "px")
+    assert "SCROLLABLE" not in console["widgetFlags"].split("|") and console["flagScrollbarMode"] == "off"
+
+
+def test_autotune_console_textarea_recipe():
+    widgets = _page_widgets("autotune")
+    theme = theme_colors()
+    text = widgets["autotune_console_text"]
+    style = _local(text)
+    assert text["type"] == "LVGLTextareaWidget" and (text["width"], text["height"]) == (280, 340)
+    assert text["maxTextLength"] == 0, "0 = unlimited: the console grows with the run (Studio's default would cut at 128)"
+    assert not text["oneLineMode"] and not text["passwordMode"] and text["text"] == ""
+    assert "EVENT_BUBBLE" in text["widgetFlags"].split("|")
+    assert style["text_font"] == "MONTSERRAT_24" and style["border_width"] == 1
+    assert _hex(style["text_color"]) == theme["THEME_COLOR_TEXT_PRIMARY"]
+    assert _hex(style["bg_color"]) == theme["THEME_COLOR_BACKGROUND"]
+    assert _hex(style["border_color"]) == theme["THEME_COLOR_TRACK"]
+    assert all(style[f"pad_{side}"] == 8 for side in ("left", "top", "right", "bottom"))
+    code = _strip_comments((UI_SRC / "screens" / "autotune_screen.cpp").read_text(encoding="utf-8"))
+    assert "lv_textarea_set_cursor_click_pos(console_textarea, false)" in code, "Studio has no cursor click property"
+    assert "lv_obj_scroll_to_y(console_textarea, LV_COORD_MAX" in code
+
+
+def test_autotune_result_labels_and_buttons_follow_the_old_recipe():
+    widgets = _page_widgets("autotune")
+    theme = theme_colors()
+    message, final, previous = (widgets[i] for i in AUTOTUNE_RESULT_SLOTS.values())
+    assert (message["width"], message["widthUnit"], message["longMode"]) == (280, "px", "WRAP")
+    assert _hex(_local(message)["text_color"]) == theme["THEME_COLOR_TEXT_PRIMARY"]
+    assert _hex(_local(previous)["text_color"]) == theme["THEME_COLOR_MUTED"]
+    assert _hex(_local(final)["text_color"]) == theme["THEME_COLOR_SUCCESS"], "success colour; the failure colour is set at run time"
+    for label in (message, previous):
+        assert _local(label)["text_font"] == "MONTSERRAT_24" and _local(label)["text_align"] == "CENTER"
+    result = widgets["autotune_result"]
+    assert (result["width"], result["widthUnit"], result["heightUnit"]) == (280, "px", "content")
+    assert _local(result)["align"] == "CENTER" and "SCROLLABLE" not in result["widgetFlags"].split("|")
+    for name, colour in (("cancel_button", "MUTED"), ("ok_button", "SUCCESS")):
+        button = widgets[f"autotune_{name}"]
+        assert button["useStyle"] == "dialog_button" and button["height"] == 80
+        assert _hex(_local(button)["bg_color"]) == theme[f"THEME_COLOR_{colour}"], name
+        assert _local(button)["text_font"] == "MONTSERRAT_32" and _local(button)["flex_grow"] == 1
+    row = widgets["autotune_button_row"]
+    assert row["useStyle"] == "dialog_row" and (row["width"], row["widthUnit"], row["top"]) == (280, "px", -10)
+    assert _local(row)["align"] == "BOTTOM_MID" and "SCROLLABLE" not in row["widgetFlags"].split("|")
+    panel = widgets["autotune_panel"]
+    assert "SCROLLABLE" not in panel["widgetFlags"].split("|") and panel["flagScrollbarMode"] == "off"
+    assert [c["identifier"] for c in panel["children"]] == ["autotune_title", "autotune_console", "autotune_result", "autotune_button_row"]
+
+
+def test_autotune_has_no_widget_construction_left():
+    code = _strip_comments((UI_SRC / "screens" / "autotune_screen.cpp").read_text(encoding="utf-8"))
+    assert "lv_textarea_create" not in code and "create_dual_button_row" not in code
+    assert "lv_obj_align_to" not in code, "the console position is absolute in the project"

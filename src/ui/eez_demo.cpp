@@ -541,6 +541,30 @@ const EezDemo::Scenario* EezDemo::table(size_t* count) {
              calibration(u, CAL_STEP_WEIGHT);
              u.calibration_screen.update_calibration_weight(150.5f);
          }, -1},
+
+        // Auto-Tune stress states (chg029 Batch 4): a console longer than its box (the last line must stay in view),
+        // a three-digit result, the longest failure text
+        {"Auto-Tune: console, scrolled to the last line",
+         [](UIManager& u) {
+             autotune_console(u, 99);
+             for (int i = 1; i <= 8; i++) {
+                 char line[48];
+                 snprintf(line, sizeof(line), "Extra verify run %d: 80 ms", i);
+                 u.autotune_screen.append_console_message(line);
+             }
+         }, -1},
+        {"Auto-Tune: success, three-digit latency",
+         [](UIManager& u) {
+             autotune_console(u, 0);
+             u.autotune_screen.show_success_screen(125.0f, 250.0f);
+         }, -1},
+        {"Auto-Tune: failure, longest message",
+         [](UIManager& u) {
+             autotune_console(u, 0);
+             u.autotune_screen.show_failure_screen(
+                 "The scale reading stayed flat during every pulse, the verification run was aborted twice and "
+                 "the motor never produced a measurable grounds weight");
+         }, -1},
     };
     *count = sizeof(kScenarios) / sizeof(kScenarios[0]);
     return kScenarios;

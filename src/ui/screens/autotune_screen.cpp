@@ -1,87 +1,32 @@
 #include "autotune_screen.h"
+#include "../generated/screens.h"
 #include "../ui_helpers.h"
 #include <Arduino.h>
 #include <algorithm>
 #include <cstring>
 
 void AutoTuneScreen::create() {
-    screen = lv_obj_create(lv_screen_active());
-    lv_obj_set_size(screen, LV_PCT(100), LV_PCT(100));
-    lv_obj_align(screen, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_bg_opa(screen, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(screen, 0, 0);
-    lv_obj_set_style_pad_all(screen, 0, 0);
-    lv_obj_set_style_pad_ver(screen, 6, 0);
-    lv_obj_set_scrollable(screen, false);
-    lv_obj_set_scrollbar_mode(screen, LV_SCROLLBAR_MODE_OFF);
+    // The layout comes from eez/ui.eez-project (page "autotune", chg029): title, console (container at the title's
+    // bottom edge + 15 px, textarea), result labels (success positions) and the cancel/OK row.
+    create_screen_autotune();
 
-    // Title label (shared across all screens)
-    title_label = lv_label_create(screen);
-    lv_label_set_text(title_label, "Pulse Tune");
-    lv_obj_set_style_text_font(title_label, &lv_font_montserrat_36, 0);
-    lv_obj_set_style_text_color(title_label, lv_color_hex(THEME_COLOR_ACCENT), 0);
-    lv_obj_set_style_text_align(title_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(title_label, LV_ALIGN_TOP_MID, 0, 20);
+    screen = adopt_eez_panel(objects.autotune, objects.autotune_panel);
 
-    // === Console Screen ===
-    console_container = lv_obj_create(screen);
-    lv_obj_set_size(console_container, THEME_CONTENT_WIDTH_PX, 340);
-    lv_obj_set_style_bg_opa(console_container, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(console_container, 0, 0);
-    lv_obj_set_style_pad_all(console_container, 0, 0);
-    lv_obj_set_scrollable(console_container, false);
-    lv_obj_set_scrollbar_mode(console_container, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_align_to(console_container, title_label, LV_ALIGN_OUT_BOTTOM_MID, 0, 15);
+    title_label = objects.autotune_title;
+    console_container = objects.autotune_console;
+    console_textarea = objects.autotune_console_text;
+    result_container = objects.autotune_result;
+    message_label = objects.autotune_message;
+    final_latency_label = objects.autotune_final_latency_font56;
+    previous_latency_label = objects.autotune_previous_latency;
+    button_row = objects.autotune_button_row;
+    cancel_button = objects.autotune_cancel_button;
+    ok_button = objects.autotune_ok_button;
 
-    console_textarea = lv_textarea_create(console_container);
-    lv_obj_set_size(console_textarea, THEME_CONTENT_WIDTH_PX, 340);
-    lv_textarea_set_text(console_textarea, "");
-    lv_obj_set_style_text_font(console_textarea, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(console_textarea, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
-    lv_obj_set_style_bg_color(console_textarea, lv_color_hex(THEME_COLOR_BACKGROUND), 0);
-    lv_obj_set_style_border_width(console_textarea, 1, 0);
-    lv_obj_set_style_border_color(console_textarea, lv_color_hex(THEME_COLOR_TRACK), 0);
-    lv_obj_set_style_pad_all(console_textarea, 8, 0);
-    lv_textarea_set_cursor_click_pos(console_textarea, false);
-    lv_obj_set_event_bubble(console_textarea, true);
-
-    // === Result Screen ===
-    result_container = lv_obj_create(screen);
-    lv_obj_set_size(result_container, THEME_CONTENT_WIDTH_PX, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_opa(result_container, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(result_container, 0, 0);
-    lv_obj_set_style_pad_all(result_container, 0, 0);
-    lv_obj_set_scrollable(result_container, false);
-    lv_obj_set_scrollbar_mode(result_container, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_align(result_container, LV_ALIGN_CENTER, 0, 0);
-
-    message_label = lv_label_create(result_container);
-    lv_label_set_text(message_label, "New Motor Latency:");
-    lv_obj_set_style_text_font(message_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(message_label, lv_color_hex(THEME_COLOR_TEXT_PRIMARY), 0);
-    lv_obj_set_style_text_align(message_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(message_label, THEME_CONTENT_WIDTH_PX);
-    lv_label_set_long_mode(message_label, LV_LABEL_LONG_MODE_WRAP);
-
-    final_latency_label = lv_label_create(result_container);
-    lv_label_set_text(final_latency_label, "110 ms");
+    // Studio has no 56 pt font (the project carries a 36 pt stand-in) and no property for the cursor click position
     lv_obj_set_style_text_font(final_latency_label, &lv_font_montserrat_56, 0);
-
-    previous_latency_label = lv_label_create(result_container);
-    lv_label_set_text(previous_latency_label, "Previous Value: 150 ms");
-    lv_obj_set_style_text_font(previous_latency_label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(previous_latency_label, lv_color_hex(THEME_COLOR_MUTED), 0);
-    lv_obj_set_style_text_align(previous_latency_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_textarea_set_cursor_click_pos(console_textarea, false);
     apply_result_layout();
-
-    // Buttons
-    button_row = create_dual_button_row(screen, &cancel_button, &ok_button,
-                                        LV_SYMBOL_CLOSE, LV_SYMBOL_OK,
-                                        lv_color_hex(THEME_COLOR_MUTED), lv_color_hex(THEME_COLOR_SUCCESS),
-                                        80, &lv_font_montserrat_32);
-    lv_obj_set_width(button_row, THEME_CONTENT_WIDTH_PX);
-    lv_obj_align(button_row, LV_ALIGN_BOTTOM_MID, 0, -10);
-    lv_obj_set_scrollable(button_row, false);
 
     visible = false;
     current_state = AutoTuneScreenState::CONSOLE;
@@ -99,7 +44,8 @@ void AutoTuneScreen::hide() {
 }
 
 // The layout and colour of the success screen. show_failure_screen() moves and recolours the result
-// labels, so every other result/console entry point restores this.
+// labels, so every other result/console entry point restores this. The offsets equal the positions of the
+// labels in the project page "autotune" (a guard compares them); the colour is a runtime assignment.
 void AutoTuneScreen::apply_result_layout() {
     lv_obj_align(message_label, LV_ALIGN_TOP_MID, 0, -60);
     lv_obj_align(final_latency_label, LV_ALIGN_CENTER, 0, 0);

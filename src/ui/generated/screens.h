@@ -31,7 +31,8 @@ enum ScreensEnum {
     SCREEN_ID_GRIND_ARC = 18,
     SCREEN_ID_EDIT = 19,
     SCREEN_ID_CALIBRATION = 20,
-    _SCREEN_ID_LAST = 20
+    SCREEN_ID_AUTOTUNE = 21,
+    _SCREEN_ID_LAST = 21
 };
 
 typedef struct _objects_t {
@@ -55,6 +56,7 @@ typedef struct _objects_t {
     lv_obj_t *grind_arc;
     lv_obj_t *edit;
     lv_obj_t *calibration;
+    lv_obj_t *autotune;
     lv_obj_t *ota_failed_panel;
     lv_obj_t *ota_failed_title;
     lv_obj_t *ota_failed_message;
@@ -269,6 +271,19 @@ typedef struct _objects_t {
     lv_obj_t *calibration_minus_label;
     lv_obj_t *calibration_plus_btn;
     lv_obj_t *calibration_plus_label;
+    lv_obj_t *autotune_panel;
+    lv_obj_t *autotune_title;
+    lv_obj_t *autotune_console;
+    lv_obj_t *autotune_console_text;
+    lv_obj_t *autotune_result;
+    lv_obj_t *autotune_message;
+    lv_obj_t *autotune_final_latency_font56;
+    lv_obj_t *autotune_previous_latency;
+    lv_obj_t *autotune_button_row;
+    lv_obj_t *autotune_cancel_button;
+    lv_obj_t *autotune_cancel_label;
+    lv_obj_t *autotune_ok_button;
+    lv_obj_t *autotune_ok_label;
 } objects_t;
 
 extern objects_t objects;
@@ -332,6 +347,9 @@ void tick_screen_edit();
 
 void create_screen_calibration();
 void tick_screen_calibration();
+
+void create_screen_autotune();
+void tick_screen_autotune();
 
 void tick_screen_by_id(enum ScreensEnum screenId);
 void tick_screen(int screen_index);
