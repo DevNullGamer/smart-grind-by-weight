@@ -187,8 +187,8 @@ def test_setting_limits_and_defaults_equal_the_firmware_constants():
     assert FIELDS["brightness_screensaver"]["default"] == round(macro(user, "USER_SCREEN_BRIGHTNESS_DIMMED") * 100)
     # Slider range of the menu (table row: min, max) matches the API limits
     table = read("src/system/menu_setting_table.cpp")
-    assert '"Brightness", THEME_COLOR_ACCENT, 0, 100,' in table
-    assert '"Screensaver", THEME_COLOR_WARNING, 0, 100,' in table
+    assert '"Brightness", 0, 100,' in table
+    assert '"Screensaver", 0, 100,' in table
 
     assert macro(grind, "GRIND_PURGE_AMOUNT_MIN_G") == LIMITS["purge_amount_min_g"] == FIELDS["purge_amount_g"]["min"]
     assert macro(grind, "GRIND_PURGE_AMOUNT_MAX_G") == LIMITS["purge_amount_max_g"] == FIELDS["purge_amount_g"]["max"]

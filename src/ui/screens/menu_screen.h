@@ -223,7 +223,7 @@ private:
     void bind_diagnostics_widgets();  // menu_screen_diagnostics.cpp
     void bind_scale_widgets();        // menu_screen_scale.cpp
     // Binds the table-driven widgets of the EEZ pages (menu_bindings.cpp): finds each widget by its identifier, sets
-    // the slider range and touch area, wires the events and fills setting_*_[] (a null slot is a page still hand-built)
+    // the slider range and touch area, wires the events and fills setting_*_[] (a null slot is a table row whose page does not bind it yet)
     void bind_setting_widgets();
     void bind_setting_toggle(ToggleSetting id, lv_obj_t* toggle);                         // menu_screen_settings.cpp
     void bind_setting_slider(SliderSetting id, lv_obj_t* slider, lv_obj_t* label);        // menu_screen_settings.cpp

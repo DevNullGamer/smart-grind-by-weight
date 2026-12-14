@@ -7,8 +7,8 @@ test_eez_generated_guard.py; this file reuses it for the menu pages.
 
 Rules (numbers as in plan-menu.md):
  1. every enumerator of ToggleSetting/SliderSetting/RadioSetting has a `case` in toggle_slot/slider_slot/radio_slot
-    that returns `objects.<id>`; no `default` (-Wswitch stays a backstop). An enumerator whose page is still
-    hand-built is listed in PENDING_BINDINGS and returns `nullptr` (remove it from the list when its page converts)
+    that returns `objects.<id>`; no `default` (-Wswitch stays a backstop). An enumerator whose page is not an
+    EEZ page yet is listed in PENDING_BINDINGS and returns `nullptr` (remove it from the list when its page converts)
  2. the identifier exists in the project with the right type and name (`<page>_sw_|_sl_|_rg_<enum_lower>`; toggle and
     slider have a `_label` slot, and slider_label_slot() returns exactly that one; radio: container whose children are
     exactly `count` buttons named `<id>_opt<i>`)

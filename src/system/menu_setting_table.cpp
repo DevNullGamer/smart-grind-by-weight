@@ -1,6 +1,5 @@
 #include "system/menu_setting_table.h"
 #include "bluetooth/ble_tx_power.h"
-#include "config/theme.h"
 #include "config/user.h"
 #include "system/menu_setting_models.h"
 #include "system/screen_power.h"
@@ -100,23 +99,23 @@ float live_brightness(int pos) { return brightness_fraction_from_percent(pos); }
 
 // Indexed by SliderSetting; the order is the enum order
 const SliderSettingDef kSliderDefs[SLIDER_SETTING_COUNT] = {
-    {"Brightness", THEME_COLOR_ACCENT, 0, 100, load_brightness_normal, clamp_brightness_pos,
+    {"Brightness", 0, 100, load_brightness_normal, clamp_brightness_pos,
      label_brightness_normal, store_brightness_normal, live_brightness, SliderAfter::NONE,
      "Normal brightness set to"},
-    {"Screensaver", THEME_COLOR_WARNING, 0, 100, load_brightness_screensaver, clamp_brightness_pos,
+    {"Screensaver", 0, 100, load_brightness_screensaver, clamp_brightness_pos,
      label_brightness_screensaver, store_brightness_screensaver, live_brightness,
      SliderAfter::RESTORE_NORMAL_BRIGHTNESS, "Screensaver brightness set to"},
-    {"Amount", THEME_COLOR_ACCENT, purge_slider_min(), purge_slider_max(), load_purge, clamp_purge_pos,
+    {"Amount", purge_slider_min(), purge_slider_max(), load_purge, clamp_purge_pos,
      label_purge, store_purge, nullptr, SliderAfter::NONE, "Grinder purge amount set to"},
-    {"Freshness", THEME_COLOR_ACCENT, 0, kFreshnessStepCount - 1, load_freshness, clamp_freshness_pos,
+    {"Freshness", 0, kFreshnessStepCount - 1, load_freshness, clamp_freshness_pos,
      label_freshness, store_freshness, nullptr, SliderAfter::NONE, "Grind freshness hours set to"},
-    {"Dim after", THEME_COLOR_ACCENT, 0, kDimMinutesStepCount - 1, load_screen_dim, clamp_dim_pos,
+    {"Dim after", 0, kDimMinutesStepCount - 1, load_screen_dim, clamp_dim_pos,
      label_screen_dim, store_screen_dim, nullptr, SliderAfter::RELOAD_SCREEN_TIMEOUTS,
      "Screen dim timeout set to"},
-    {"Screen off", THEME_COLOR_ACCENT, 0, kOffMinutesStepCount - 1, load_screen_off, clamp_off_pos,
+    {"Screen off", 0, kOffMinutesStepCount - 1, load_screen_off, clamp_off_pos,
      label_screen_off, store_screen_off, nullptr, SliderAfter::RELOAD_SCREEN_TIMEOUTS,
      "Screen off timeout set to"},
-    {"TX power", THEME_COLOR_ACCENT, 0, BLE_TX_PRESET_COUNT - 1, load_ble_tx_power, clamp_ble_tx_pos,
+    {"TX power", 0, BLE_TX_PRESET_COUNT - 1, load_ble_tx_power, clamp_ble_tx_pos,
      label_ble_tx_power, store_ble_tx_power, nullptr, SliderAfter::APPLY_BLE_TX_POWER,
      "Bluetooth TX power preset set to"},
 };

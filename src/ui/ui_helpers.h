@@ -33,8 +33,6 @@ void set_label_text_int(lv_obj_t* label, int32_t value, const char* unit = nullp
 
 void set_label_text_float(lv_obj_t* label, float value, const char* unit = nullptr);
 
-lv_obj_t* create_data_label(lv_obj_t* parent, const char* name, lv_obj_t** value_label, bool stacked = false);
-
 // Callback signature for radio button selection changes
 typedef void (*radio_button_callback_t)(int selected_index, void* user_data);
 

@@ -287,7 +287,7 @@ bool MenuScreen::debug_scroll_step(int dir) {
     if (!shown || dir == 0) return false;
     lv_obj_update_layout(screen);  // a scenario may have shown or hidden a row since the last layout pass
 
-    // The page scrolls (init_column_page); its container is tried too for pages that do not
+    // The page panel scrolls (the project sets its scroll direction); its container is tried too for pages that do not
     lv_obj_t* const candidates[] = {shown, lv_obj_get_parent(shown)};
     for (lv_obj_t* obj : candidates) {
         const int32_t room = dir > 0 ? lv_obj_get_scroll_bottom(obj) : lv_obj_get_scroll_top(obj);

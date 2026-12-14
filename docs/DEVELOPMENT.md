@@ -201,6 +201,27 @@ Pilot (chg028): the OTA update failed page is the first screen built in EEZ Stud
 - Studio is found at its default install path (Windows `%LOCALAPPDATA%\Programs\eezstudio\EEZ Studio.exe`, macOS `/Applications/EEZ Studio.app`). For another location set `EEZ_STUDIO_EXE` to the executable.
 - The export runs Studio with `ELECTRON_RUN_AS_NODE` removed from its environment. A shell that sets it (for example one started from an Electron app) makes Studio exit with "bad option".
 - Studio offers LVGL 9.5 at most, while the firmware pins 9.6.0. The export compiles against 9.6.0; a bump of the pin needs the same check.
+- Which screens are converted, and what C++ still sets after adopt: "EEZ Studio screen conversion (chg029), summary" in [DESIGN-NOTES.md](DESIGN-NOTES.md).
+
+### How to add a screen or menu row
+
+**New screen (a project page):**
+
+1. Register the page first in `PAGE_PREFIXES` in `tools/tests/test_eez_generated_guard.py` (`"name": "prefix"`). Every identifier on the page starts with `<prefix>_`; the page's one container is `<prefix>_panel`.
+2. In Studio, open `eez/ui.eez-project`, add a user page with the registered name and one screen holding only `<prefix>_panel`. Set border width, background opacity and all four paddings explicitly on the root panel (`root_panel_problems`). Give every widget the C++ touches a lowercase identifier. Use the shared styles (`lvglStyles`) and colours that equal `THEME_COLOR_*`.
+3. Save, run `python3 tools/eez/export.py`, then `python3 tools/eez/export.py --check`. Commit the project and the generated files together.
+4. Write the class. In `create()` call `create_screen_<name>()` once, then `screen = adopt_eez_panel(objects.<name>, objects.<prefix>_panel);` (`src/ui/ui_helpers.h`; menu pages and the READY profile page pass the parent as the third argument). Copy the named widgets into members. Do not call `create_screens()` or `ui_init()`, and write no `lv_*_create` call (`WIDGET_CREATE_ALLOWLIST`).
+5. Keep any fix-up to the allowlisted calls (`POST_ADOPT_STYLE_CALLS`). A 56 or 60 pt label is named `*_font56` / `*_font60`, gets a stand-in size in Studio, and its real font is set in C++ right after adopt (`custom_font_problems`).
+6. Add a demo scenario for every state of the screen to `kScenarios` in `src/ui/eez_demo.cpp`. Scenarios are display-only: no motor, NVS or controller call.
+7. Test: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python3 -m pytest tools/tests/test_eez_generated_guard.py tools/tests/test_eez_demo_guard.py`, then the full pytest run and the native tests. Build the main env and `waveshare-esp32s3-touch-amoled-164-eez-demo` (run `pio` from PowerShell, not Git Bash).
+
+**New menu row (a `menu_setting_table` row on a menu page):**
+
+1. Add the enumerator before `COUNT` in `ToggleSetting`, `SliderSetting` or `RadioSetting` (`src/system/menu_setting_table.h`) and its definition in `menu_setting_table.cpp`. The table is the single source of keys, ranges, labels and option texts.
+2. In Studio, add the widget to the page the row belongs to, with the identifier `<page>_sw_<enum_lower>` (switch, plus its `_label` text slot), `<page>_sl_<enum_lower>` (slider, plus `_label`) or `<page>_rg_<enum_lower>` (radio group whose children are exactly the N option buttons `_opt0` to `_optN-1`, each with `_opt<i>_label`). Its static text must equal the table text; change the table first, then copy the text into Studio. Then run the export.
+3. In `src/ui/screens/menu_bindings.cpp`, add a `case` in `toggle_slot`, `slider_slot`, `slider_label_slot` or `radio_slot` that returns `objects.<id>`. Do not add a `default`.
+4. Test: `tools/tests/test_eez_menu_guard.py` checks the case, the identifier, the type and the texts. `tools/tests/test_menu_walk_guard.py` requires every enumerator to be driven by the `waveshare-esp32s3-touch-amoled-164-menu-walk` env or listed in `WALK_SKIPPED_SETTINGS` with a reason. Add a demo scenario if the row has a new visible state.
+5. Do not hand-build the row in C++ and do not add a second key, range or label in C++.
 
 ## 📦 Release Process
 

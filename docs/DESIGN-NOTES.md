@@ -1529,3 +1529,80 @@ The profile pages of `ReadyScreen` (SINGLE, DOUBLE, CUSTOM, optional PROFILE) ar
 - **Leak investigation:** `sync_pages()` rebuilds the READY screen whenever the Profile Dose appears or disappears; each rebuild builds every profile page from the generated builder, which creates a temporary top-level screen (`lv_obj_create(0)`) that `adopt_eez_panel` deletes at once. Reading LVGL 9.6.0: a top-level screen is appended to `disp->screens` with `lv_realloc` and removed with `lv_realloc` to the smaller size on delete (`lv_obj_tree.c`), the panel and labels are owned by the tab and die with `lv_obj_delete(screen)` in `rebuild()`, labels start with `lv_label_set_text_static` and a later `lv_label_set_text` frees on delete. No static or cached allocation is added. The run-time proof is demo scenario 97 (below); the result of the bench run belongs here once measured.
 - **Demo:** scenarios 1-92 unchanged; 93-97 added: SINGLE page with a grind line, PROFILE page without one, PROFILE page with the line shown and hidden again, CUSTOM page with a three-digit weight, and "rebuild loop x50". The loop (`EezDemo::ready_rebuild_loop`) alternates `rebuild(with / without PROFILE page)` 50 times after a warm-up and logs `[HEAP] ready rebuild before | after warm-up | after loop: internal free, largest block, PSRAM free, PSRAM largest block`. Display-only (screen API, no events, motor or NVS). Acceptance: "after loop" equals "after warm-up" within a few bytes.
 - **Cost:** main #887 vs #884: firmware.bin +224 B (2,578,528 to 2,578,752), `objects_t` +5 pointers (+20 B RAM); demo #888 and walk #889 build; no new warnings (only the old WebServer, autotune and update_server ones). Native 1003 tests and pytest 1231 pass, ruff clean.
+
+## EEZ Studio screen conversion (chg029), summary
+
+Summary of the chg029 conversion as it stands after Batch 6. The batch sections above hold the detail and the measurements; this section is the overview. Project: `eez/ui.eez-project` has 22 user pages (`ota_update_failed`, `confirm`, `purge_confirm`, `ota_progress`, `blocking_overlay`, `grind_arc`, `edit`, `calibration`, `autotune`, `ready_profile`, and the 12 menu pages). The demo has 97 scenarios (`src/ui/eez_demo.cpp`).
+
+### Per-screen verdicts
+
+| Screen / component | Verdict | Why | Section |
+|---|---|---|---|
+| OtaUpdateFailedScreen | converted | pilot | "EEZ Studio pilot (chg028)" |
+| ConfirmScreen, PurgeConfirmScreen | converted fully | dialog family, no runtime layout | "Batch 1" |
+| OTAScreen, GrindingScreenArc | converted (layout, named widgets) | arc recipe shared; arc value and text set at run time | "Batch 2" |
+| BlockingOperationOverlay | converted fully | the 240 px message width is set at show time on purpose | "Batch 2" |
+| EditScreen, CalibrationScreen | converted fully | captions and hidden toggles set per step | "Batch 3" |
+| AutoTuneScreen | converted (layout) | the result layout is re-aligned at run time (`apply_result_layout`) | "Batch 4" |
+| ReadyScreen profile page | converted, one page per tab | the page is instantiated per tab | "Batch 5" |
+| ReadyScreen tabview, tab bar, rebuild, MENU page | kept hand-written | tabs are rebuilt when the Profile Dose appears or disappears; MENU page is a plain info label | "Batch 5" |
+| Menu frame and main list (`MenuNav`, `menu_frame`, `menu_main`) | converted; navigation logic kept in C++ | `lv_menu` replaced by `MenuNav` (QM1) | "Menu navigator (chg029-M1)" |
+| Menu pages Display, Grind Settings, Hardware board | converted | table-driven rows | "chg029-M2" |
+| Menu pages Bluetooth, Logs & Data | converted | `BleStatusView` seam for the status text | "chg029-M3" |
+| Menu page WiFi | converted | `WifiPageView` seam for the state | "chg029-M4" |
+| Menu pages Info, Lifetime Stats, Diagnostics | converted | read-only data pages | "chg029-M5" |
+| Menu page Scale | converted | 56 pt weight (F-B) | "chg029-M6" |
+| GrindingScreenChart | kept hand-written | Studio's chart widget is a create call only (P4): no axes, series or shift mode | probes P4 |
+| Round grind and pulse buttons (`grinding_controller`) | kept hand-written | captions and icons change with every state (fix batch 1, F2) | plan 3.13 |
+| Status icons (`status_indicator_controller`) | kept hand-written | created and shown from the controller's state | plan 3.14 |
+
+### Capability table (probes P1-P10, EEZ Studio 0.27.1, headless)
+
+Full evidence in `probes.md` in the chg029 request folder (`~/.claude/workspace/chgreq/smart-grind-by-weight/chg029/`, outside the repo).
+
+| Probe | Result for the conversion |
+|---|---|
+| P1 56/60 pt fonts | NO: headless export writes no `ui_font_*.c` for a custom size. 56/60 pt are set in C++ (F-B). |
+| P2 shared styles (`lvglStyles`), user widgets | YES. Styles are used via `useStyle`; user widgets work but are not used for table rows. |
+| P3 named colours | Studio emits theme-aware `lv_color_hex(theme_colors[...])` for names. The project uses literal `#rrggbb` equal to `theme.h` instead (guarded). |
+| P3 widget caps (long mode, flex grow, margins, symbols, checkbox scale, textarea parts) | YES. Symbols are written as raw UTF-8. |
+| P4 arc, tabview | YES (arc value and knob part, tabview position and bar size). |
+| P4 chart, menu, spangroup | create call only; no properties. |
+| P5 states and parts | YES: CHECKED and DISABLED selectors; KNOB, INDICATOR, CURSOR parts. `lv_obj_add_state` and friends need no normaliser. |
+| P6 margins, scroll direction, scrollbar mode, flex grow, label long mode | YES. |
+| P7 unnamed widgets, identifiers | YES. Unnamed widgets get no `objects` slot; a named one keeps its identifier. |
+| P8 shared styles survive headless | YES (lazy `lv_style_t`, nested `definition.definition` required). |
+| P9 switch size, slider range and value | YES. |
+| P10 build time (about 120 widgets) | YES: 13 s against a 120 s limit. |
+| Flags | Studio emits `lv_obj_add_flag` / `remove_flag` for non-default flags. `export.py::normalise_flags` rewrites them to the per-flag setters. |
+
+Only the flag calls need the normaliser. State, scroll and margin calls are emitted as they are (non-deprecated in 9.6.0).
+
+### Fix-up table (what C++ still sets after adopt, and why)
+
+| Where | C++ sets | Why |
+|---|---|---|
+| 56 pt: AutoTune final latency, Calibration weight, grind arc weight, OTA progress percentage, Scale weight | `lv_obj_set_style_text_font(.., &lv_font_montserrat_56)` | P1: no 56 pt font from Studio (F-B). Project holds a 36 pt stand-in; guard `custom_font_problems` |
+| 60 pt: Edit weight, READY profile weight | `lv_obj_set_style_text_font(.., &lv_font_montserrat_60)` | same (F-B) |
+| OTA progress and grind arc knob | `lv_obj_remove_style(arc, nullptr, LV_PART_KNOB)` | removing a style is not expressible in the project |
+| Arc value | `lv_arc_set_value` per update | run time |
+| Confirm, Purge confirm | title and confirm button colour; message layout (`layout_dialog_message`) | run-time kind of dialog; long message scroll (F3/F4) |
+| Calibration | top-row `pad_hor` per step, noise status colour | run-time step and level |
+| AutoTune | `apply_result_layout()` `lv_obj_align` numbers, final latency colour (SUCCESS / WARNING) | run-time result and failure layout; guard parses the numbers |
+| Blocking overlay | `lv_label_set_long_mode(WRAP)`, message width 240 at each show; STOP callback | a width in Studio would change the first `show()` |
+| READY profile page | tab `pad_gap` and the tab hierarchy (`ReadyScreen`) | tabview is hand-written |
+| Menu | back button `ext_click_area` 200; header spacer size from the back button; 20 px `ext_click_area` on the table switches and sliders, the Enabled and WiFi switches; slider range from the table; all events; switch, slider and radio state; slider label text | table is the source of ranges and labels; state is run time |
+| Menu status colours | WiFi status and firmware latest tones, Diagnostics status and noise level colours | run time |
+| Menu Info, Stats, Diagnostics text | formatters (unchanged) | run time |
+
+### Known preview differences (Studio versus the grinder)
+
+- The seven 56/60 pt labels show a 36 pt stand-in in Studio. The real size is set in C++; the preview is smaller than the grinder.
+- The AutoTune result colours: Studio shows the success colour; a failure sets WARNING at run time.
+- The Blocking overlay message width (240 px) and the initial texts (`""` instead of LVGL's "Text") are not in Studio.
+- Studio writes LVGL 9.5 (the project's `lvglVersion`); the firmware pins 9.6.0. The export compiles against 9.6.0.
+- Look differences are listed per batch: the radio selection fades over 80 ms (M2), the Scale spacer is no longer clickable (M6).
+
+### Pointers
+
+Per-batch sections: "EEZ Studio pilot (chg028)", "Batch 1: Confirm and Purge confirm", "Menu navigator (chg029-M1)", "Menu pages Display, Grind Settings, Hardware board (chg029-M2)", "Menu pages Bluetooth and Logs & Data (chg029-M3)", "Menu page WiFi (chg029-M4)", "Menu pages Info, Lifetime Stats and Diagnostics (chg029-M5)", "Arc family: OTA progress, Blocking overlay, Grind arc (chg029 Batch 2)", "chg029 fix batch 1", "Menu page Scale (chg029-M6)", "Edit and Calibration (chg029 batch 3)", "AutoTune (chg029 batch 4)", "Ready profile page (chg029 batch 5)". Demo: "Screen demo (chg029)". Editing and adding screens: `docs/DEVELOPMENT.md`.

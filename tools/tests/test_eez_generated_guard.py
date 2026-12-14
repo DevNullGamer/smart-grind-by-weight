@@ -495,19 +495,20 @@ def test_adopt_helper_has_target_parent_variant_and_null_safe_second_call():
 
 def test_builder_helpers_are_listed_from_headers():
     names = builder_helper_names()
-    assert {"create_button", "create_data_label"} <= names
+    assert names == {"create_button"}, "the only hand-written widget builder left (chg029 Batch 6 removed the menu ones)"
     assert "create_profile_label" not in names, "removed in chg029 Batch 5 (ReadyScreen uses the ready_profile page)"
     assert "create_dual_button_row" not in names, "removed in chg029 Batch 4 (no caller left)"
-    assert {"create_separator", "create_toggle_row", "create_slider_row", "create_block"} <= names
 
 
 def test_helper_builders_are_forbidden_in_converted_screens(tmp_path):
     clean = _fake_source(tmp_path, "void f(){ set_label_text_if_changed(l, \"x\"); create_screen_confirm(); }")
     assert widget_construction_problems([clean]) == []
-    for call in ("create_button(p, \"x\")", "create_data_label(p, \"a\", &b)",
-                 "create_toggle_row(p, \"t\", &o)"):
+    for call in ("create_button(p, \"x\")", "lv_label_create(p)"):
         dirty = _fake_source(tmp_path, f"void f(){{ {call}; }}")
         assert widget_construction_problems([dirty]), call
+    # a name from the helper list (here a stand-in for a future builder) is caught too
+    stand_in = _fake_source(tmp_path, "void f(){ create_row(p, \"t\"); }")
+    assert widget_construction_problems([stand_in], helper_names={"create_row"})
     commented = _fake_source(tmp_path, "// create_button(p, 1);\nvoid f(){}")
     assert widget_construction_problems([commented]) == []
 
@@ -697,7 +698,7 @@ def test_blocking_overlay_matches_the_theme():
 
 # --------------------------------------------------------------------------- (9) chg029 Batch 3: Edit and Calibration
 
-BATCH3_SYMBOLS = {"ok": "", "close": "", "plus": "", "minus": ""}  # LV_SYMBOL_OK/CLOSE/PLUS/MINUS
+BATCH3_SYMBOLS = {"ok": "\uf00c", "close": "\uf00d", "plus": "\uf067", "minus": "\uf068"}  # LV_SYMBOL_OK/CLOSE/PLUS/MINUS
 
 
 def _local(widget):
@@ -922,6 +923,9 @@ def test_ready_screen_builds_only_the_tabs_in_cpp():
     assert WIDGET_CREATE_ALLOWLIST["ready_screen.cpp"] == {"lv_obj_create", "lv_tabview_create", "lv_label_create"}
     code = _ready_code()
     assert "create_profile_label" not in code
+    # exactly the three constructions that remain in C++ (the screen, the tabview, one info label per tab), no more
+    for create in sorted(WIDGET_CREATE_ALLOWLIST["ready_screen.cpp"]):
+        assert len(re.findall(rf"\b{create}\s*\(", code)) == 1, f"{create} must appear exactly once in ready_screen.cpp"
     body = _ready_profile_function(code)
     assert not WIDGET_CREATE.search(body), "the profile page is built by the project, not in create_profile_page()"
     style_calls = {m.group(1) for m in STYLE_CALL.finditer(body)}

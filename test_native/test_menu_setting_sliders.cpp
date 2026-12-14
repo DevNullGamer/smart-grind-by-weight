@@ -53,26 +53,25 @@ public:
 struct Golden {
     SliderSetting id;
     const char* row_label;
-    uint32_t color;
     int min, max;
     const char* put;  // "float <ns>/<key>" or "int <ns>/<key>"
     SliderAfter after;
     bool live;
 };
 const Golden kGolden[] = {
-    {SliderSetting::BRIGHTNESS_NORMAL, "Brightness", 0x00AAFF, 0, 100, "float brightness/normal",
+    {SliderSetting::BRIGHTNESS_NORMAL, "Brightness", 0, 100, "float brightness/normal",
      SliderAfter::NONE, true},
-    {SliderSetting::BRIGHTNESS_SCREENSAVER, "Screensaver", 0xCC8800, 0, 100, "float brightness/screensaver",
+    {SliderSetting::BRIGHTNESS_SCREENSAVER, "Screensaver", 0, 100, "float brightness/screensaver",
      SliderAfter::RESTORE_NORMAL_BRIGHTNESS, true},
-    {SliderSetting::PURGE_AMOUNT, "Amount", 0x00AAFF, 1, 25, "float grinder/grinder_amt_g",
+    {SliderSetting::PURGE_AMOUNT, "Amount", 1, 25, "float grinder/grinder_amt_g",
      SliderAfter::NONE, false},
-    {SliderSetting::FRESHNESS, "Freshness", 0x00AAFF, 0, 8, "float grinder/freshness_hrs",
+    {SliderSetting::FRESHNESS, "Freshness", 0, 8, "float grinder/freshness_hrs",
      SliderAfter::NONE, false},
-    {SliderSetting::SCREEN_DIM_TIMEOUT, "Dim after", 0x00AAFF, 0, 7, "int screen/dim_min",
+    {SliderSetting::SCREEN_DIM_TIMEOUT, "Dim after", 0, 7, "int screen/dim_min",
      SliderAfter::RELOAD_SCREEN_TIMEOUTS, false},
-    {SliderSetting::SCREEN_OFF_TIMEOUT, "Screen off", 0x00AAFF, 0, 6, "int screen/off_min",
+    {SliderSetting::SCREEN_OFF_TIMEOUT, "Screen off", 0, 6, "int screen/off_min",
      SliderAfter::RELOAD_SCREEN_TIMEOUTS, false},
-    {SliderSetting::BLE_TX_POWER, "TX power", 0x00AAFF, 0, 3, "int bluetooth/tx_power",
+    {SliderSetting::BLE_TX_POWER, "TX power", 0, 3, "int bluetooth/tx_power",
      SliderAfter::APPLY_BLE_TX_POWER, false},
 };
 const size_t kRows = sizeof(kGolden) / sizeof(kGolden[0]);
@@ -135,11 +134,10 @@ static void test_hook_table_is_complete() {
     }
 }
 
-static void test_row_label_color_and_range() {
+static void test_row_label_and_range() {
     for (const Golden& g : kGolden) {
         const SliderSettingDef& d = slider_setting_def(g.id);
         TEST_ASSERT_EQUAL_STRING(g.row_label, d.row_label);
-        TEST_ASSERT_EQUAL_UINT32(g.color, d.color);
         TEST_ASSERT_EQUAL_INT(g.min, d.min);
         TEST_ASSERT_EQUAL_INT(g.max, d.max);
     }
@@ -288,7 +286,7 @@ static void test_live_brightness_is_clamped_fraction() {
 void run_menu_setting_sliders_tests() {
     RUN_TEST(test_table_covers_every_slider_in_order);
     RUN_TEST(test_hook_table_is_complete);
-    RUN_TEST(test_row_label_color_and_range);
+    RUN_TEST(test_row_label_and_range);
     RUN_TEST(test_label_text_at_each_position);
     RUN_TEST(test_store_writes_one_put_of_the_legacy_value);
     RUN_TEST(test_load_pos_defaults);

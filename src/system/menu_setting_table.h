@@ -68,7 +68,6 @@ enum class SliderAfter : unsigned char {
 // except live_brightness (only the brightness sliders preview on the display while dragged).
 struct SliderSettingDef {
     const char* row_label;
-    uint32_t color;  // 24-bit RGB of the slider indicator
     int min;
     int max;
     int (*load_pos)(const UiSettings& settings);               // stored value -> slider position
